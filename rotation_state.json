@@ -2,8 +2,8 @@
   "recent_line_keys": [],
   "recent_covers": [],
   "recent_categories": [
-    "mirror",
     "consequence",
+    "mirror",
     "two_stage_payoff",
     "mirror_two_stage",
     "identity",
@@ -24,6 +24,7 @@
     "series"
   ],
   "recent_backgrounds": [
+    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg1.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg3.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg6.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg2.mp4",
@@ -31,15 +32,14 @@
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg1.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg6.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg5.mp4",
-    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg4.mp4",
-    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg4.mp4"
+    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg4.mp4"
   ],
   "background_cursor": {
     "global": 2,
-    "scene_broken": 0,
+    "scene_broken": 1,
     "scene_dangerous": 3
   },
-  "updated_at": "2026-11-30T06:37:33",
+  "updated_at": "2026-11-30T08:30:19",
   "recent_series_intros": [
     "the work is simple.",
     "do this without negotiation."
@@ -762,9 +762,9 @@
     "some truths do not need more explanation. they need a decision followed by repetition."
   ],
   "recent_hashtags_v31_2": [
+    "#discipline #routine #focus #mindset #selfrespect",
     "#discipline #habits #standards #selfcontrol #growth",
     "#discipline #selfdiscipline #consistency #innerdiscipline #mentalstrength",
-    "#discipline #routine #focus #mindset #selfrespect",
     "#innerdiscipline #consistency #selfmastery #habits #growthmindset"
   ],
   "recent_hook_variants_v31_2": [
@@ -782,6 +782,10 @@
     "you know what this is."
   ],
   "recent_smart_scripts_v32": [
+    "your future pays. | every repeated delay borrows. | eventually the debt returns. | usually with fewer options.",
+    "you keep protecting it. | the excuse sounds reasonable. | the result keeps exposing it. | that is the pattern.",
+    "what most people miss. | is the first warning. | not the final failure. | not the public result. | the small private slip. | that stopped bothering them. | that is where the damage starts.",
+    "you called it tomorrow. | again. | then again. | then tomorrow became a pattern. | then the pattern became proof. | the problem is not time. | it is the standard. | that keeps moving.",
     "you saw it coming. | the warning was there. | the drop was there. | the old habit was there. | you did not lack clarity. | you delayed the truth. | then the result spoke. | that is the lesson.",
     "comfort has a cost. | it feels safe now. | it feels easy now. | it feels harmless now. | but repeated comfort becomes weakness. | repeated weakness becomes regret. | that is the price. | pay attention.",
     "the novelty dies. | the goal is still there. | the feeling is not. | now the work becomes real.",
@@ -807,13 +811,10 @@
     "the cost keeps growing. | small compromises stack. | stacked compromises become routine. | routine becomes direction.",
     "your excuse got better. | your discipline did not. | the words became convincing. | the pattern stayed the same.",
     "you saw the slide. | one exception became easier. | then another followed. | that is how standards fall.",
-    "the part after yes. | promises feel powerful. | repetition makes them expensive. | proof is what remains.",
-    "easy choices add up. | one is rarely the danger. | repetition is. | that is where weakness compounds.",
-    "you know the cost. | the habit keeps asking. | you keep saying later. | later is becoming your life.",
-    "you keep protecting it. | the excuse sounds reasonable. | the result keeps exposing it. | that is the pattern.",
-    "you made room for it. | first it was temporary. | then it became familiar. | familiar can still destroy standards."
+    "the part after yes. | promises feel powerful. | repetition makes them expensive. | proof is what remains."
   ],
   "recent_smart_final_scripts_v32": [
+    "your future pays. | every repeated delay borrows. | eventually the debt returns. | usually with fewer options.",
     "you saw it coming. | you delayed the truth. | then the result spoke. | that is the lesson.",
     "comfort has a cost. | repeated weakness becomes regret. | that is the price. | pay attention.",
     "you broke it quietly. | then trust got weaker. | then discipline felt harder. | that is the cost.",
@@ -842,14 +843,13 @@
     "you know the pattern. | another restart. | same routine. | different week.",
     "you knew earlier. | before the fall, before the result, before the excuse became normal, you knew when the first standard slipped, that is the place to return to, that is where you rebuild, quietly.",
     "excuses have interest. | one repeated delay. | one weak decision. | one comfortable lie at a time. | that is the trap.",
-    "the cost finds you. | even when you call it temporary. | the pattern still records it. | the result still follows. | that is why discipline matters before it hurts.",
-    "you keep moving it. | every time the mood changes. | then you wonder why discipline feels unstable. | it is unstable because you made it negotiable. | decide again."
+    "the cost finds you. | even when you call it temporary. | the pattern still records it. | the result still follows. | that is why discipline matters before it hurts."
   ],
   "recent_smart_concepts_v32": [
+    "procrastination",
     "consistency",
     "comfort",
     "standards",
-    "procrastination",
     "leadership",
     "emotional_control",
     "identity",
@@ -858,6 +858,7 @@
     "environment"
   ],
   "recent_smart_covers_v32": [
+    "nothing stays small",
     "the truth got quiet",
     "comfort sends a bill",
     "weakness compounds",
@@ -884,10 +885,10 @@
     "you felt that drop",
     "the real test",
     "what are you defending",
-    "you knew earlier",
-    "one more exception"
+    "you knew earlier"
   ],
   "recent_captions_v32": [
+    "the consequence of inconsistency is often invisible until someone else depends on your reliability.",
     "you learn your real standard by watching what survives inconvenience.",
     "some losses are created by what you repeatedly refuse to address.",
     "small decisions rarely announce their long-term cost. they become expensive when repetition turns them into a way of life.",
@@ -940,6 +941,7 @@
     "do not confuse intensity with reliability. a sustainable standard outlasts a dramatic burst of effort."
   ],
   "recent_caption_concepts_v32": [
+    "leadership",
     "standards",
     "identity",
     "procrastination",
