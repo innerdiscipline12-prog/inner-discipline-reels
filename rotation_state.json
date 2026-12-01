@@ -24,6 +24,7 @@
     "series"
   ],
   "recent_backgrounds": [
+    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg5.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg4.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg1.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg3.mp4",
@@ -31,15 +32,14 @@
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg2.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg5.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg1.mp4",
-    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg6.mp4",
-    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg5.mp4"
+    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg6.mp4"
   ],
   "background_cursor": {
     "global": 2,
     "scene_broken": 1,
-    "scene_dangerous": 4
+    "scene_dangerous": 5
   },
-  "updated_at": "2026-11-30T13:56:46",
+  "updated_at": "2026-12-01T16:12:17",
   "recent_series_intros": [
     "the work is simple.",
     "do this without negotiation."
@@ -762,10 +762,10 @@
     "some truths do not need more explanation. they need a decision followed by repetition."
   ],
   "recent_hashtags_v31_2": [
+    "#innerdiscipline #consistency #selfmastery #habits #growthmindset",
     "#discipline #habits #standards #selfcontrol #growth",
     "#discipline #routine #focus #mindset #selfrespect",
-    "#discipline #selfdiscipline #consistency #innerdiscipline #mentalstrength",
-    "#innerdiscipline #consistency #selfmastery #habits #growthmindset"
+    "#discipline #selfdiscipline #consistency #innerdiscipline #mentalstrength"
   ],
   "recent_hook_variants_v31_2": [
     "the result catches up.",
@@ -783,6 +783,11 @@
     "you know what this is."
   ],
   "recent_smart_scripts_v32": [
+    "you keep explaining. | the same pattern. | with better words. | you can make the excuse sound intelligent. | you can make delay sound strategic. | but the routine still knows. | what really happened. | so do you.",
+    "the real problem is quieter. | is not motivation. | motivation comes and goes. | the real problem is the routine. | you keep protecting. | with excuses. | that sound reasonable. | but still cost you.",
+    "the cost keeps growing. | small compromises stack. | stacked compromises become routine. | routine becomes direction.",
+    "the day you don't feel it. | nothing is wrong. | the mood simply left. | discipline continues anyway.",
+    "the boring part counts. | excitement cannot carry you. | systems have to. | that is what discipline proves.",
     "you keep lowering it. | with the same standard. | you already decided. | then the mood changed. | then the excuse sounded reasonable. | then the standard moved again. | that is why the result looks familiar. | nothing changed at the root.",
     "your excuse got better. | your discipline did not. | the words became convincing. | the pattern stayed the same.",
     "you saw the slide. | one exception became easier. | then another followed. | that is how standards fall.",
@@ -807,14 +812,10 @@
     "you felt the shift. | before the result changed. | before anyone noticed. | before the habit looked serious. | something in you already knew. | that was not random. | that was the first signal. | most people ignore it.",
     "the damage grows. | when you keep excusing it. | small habits become normal. | normal becomes identity. | identity becomes results. | then you call it life. | that is the danger. | correct it early.",
     "you watched it happen. | the routine got weaker. | the excuses got easier. | the standard moved lower. | you noticed it early. | then you called it temporary. | temporary became normal. | that is how drift wins.",
-    "the standard slipped. | not in one big failure. | not where people could see it. | it slipped in small private choices. | one exception became two. | two became normal. | normal became identity. | that is how it happens.",
-    "the second decision matters. | the first one feels powerful. | the next one feels ordinary. | ordinary is where standards live.",
-    "the first win fades. | the routine remains. | that is the real test. | keep the standard anyway.",
-    "what delay takes. | it takes time first. | then options. | eventually it takes trust.",
-    "you felt the warning. | the pattern was visible. | you delayed the correction. | now the habit feels normal.",
-    "the day you don't feel it. | nothing is wrong. | the mood simply left. | discipline continues anyway."
+    "the standard slipped. | not in one big failure. | not where people could see it. | it slipped in small private choices. | one exception became two. | two became normal. | normal became identity. | that is how it happens."
   ],
   "recent_smart_final_scripts_v32": [
+    "you keep explaining. | but the routine still knows. | what really happened. | so do you.",
     "you keep lowering the standard. | that is why the result looks familiar. | nothing changed at the root.",
     "your future pays. | every repeated delay borrows. | eventually the debt returns. | usually with fewer options.",
     "you saw it coming. | you delayed the truth. | then the result spoke. | that is the lesson.",
@@ -843,10 +844,10 @@
     "you're not confused. | it is obeying the truth. | when comfort argues back, that moment decides everything, not the speech.",
     "the moment you stop. | and the standard becomes visible. | that is where control begins for real.",
     "you know the pattern. | another restart. | same routine. | different week.",
-    "you knew earlier. | before the fall, before the result, before the excuse became normal, you knew when the first standard slipped, that is the place to return to, that is where you rebuild, quietly.",
-    "excuses have interest. | one repeated delay. | one weak decision. | one comfortable lie at a time. | that is the trap."
+    "you knew earlier. | before the fall, before the result, before the excuse became normal, you knew when the first standard slipped, that is the place to return to, that is where you rebuild, quietly."
   ],
   "recent_smart_concepts_v32": [
+    "excuses",
     "standards",
     "procrastination",
     "consistency",
@@ -854,11 +855,11 @@
     "leadership",
     "emotional_control",
     "identity",
-    "excuses",
     "recovery",
     "environment"
   ],
   "recent_smart_covers_v32": [
+    "you knew earlier",
     "no one had to tell you",
     "nothing stays small",
     "the truth got quiet",
@@ -885,10 +886,10 @@
     "excuses have interest",
     "the moment after commitment",
     "you felt that drop",
-    "the real test",
-    "what are you defending"
+    "the real test"
   ],
   "recent_captions_v32": [
+    "discipline gets clearer when you stop asking whether the task deserves your effort.",
     "your routine is not neutral. every repeated choice is teaching you what to expect from yourself.",
     "the consequence of inconsistency is often invisible until someone else depends on your reliability.",
     "you learn your real standard by watching what survives inconvenience.",
@@ -943,6 +944,7 @@
     "do not confuse intensity with reliability. a sustainable standard outlasts a dramatic burst of effort."
   ],
   "recent_caption_concepts_v32": [
+    "physical_effort",
     "consistency",
     "leadership",
     "standards",
