@@ -268,5 +268,15 @@
     "hook_family": "mirror",
     "retention_score": 9.3,
     "predicted_duration": 13.5
+  },
+  {
+    "video_id": "1138363265467280",
+    "post_id": "122158799691163183",
+    "output_base": "outputs/reel_v33_smart_completion_engine_v31_2_consequence_20261201_212256_20261201_212250_13140aac",
+    "published_at": "2026-12-01T21:25:43+00:00",
+    "category": "consequence",
+    "hook_family": "contrast",
+    "retention_score": 10.1,
+    "predicted_duration": 13.5
   }
 ]
