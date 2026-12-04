@@ -23,11 +23,19 @@ SEARCH_TIMEOUT = 18
 RECENT_LIMIT = 60
 
 MOOD_QUERIES = {
-    "broken": "man alone reflection emotional struggle cinematic",
-    "morning": "man waking sunrise morning routine cinematic",
-    "dangerous": "man intense training gym discipline cinematic",
-    "rebuild": "man focused deep work desk rebuilding life cinematic",
-    "challenge": "man writing goals journal accountability cinematic",
+    # Pixabay search works better with short, recognizable stock-footage terms.
+    "broken": "man thinking",
+    "morning": "morning routine",
+    "dangerous": "gym workout",
+    "rebuild": "man working",
+    "challenge": "writing journal",
+}
+MOOD_FALLBACK_QUERIES = {
+    "broken": "man alone",
+    "morning": "sunrise",
+    "dangerous": "fitness",
+    "rebuild": "working",
+    "challenge": "notebook",
 }
 
 STOP_WORDS = {
@@ -60,7 +68,10 @@ def build_search_query(script):
             useful.append(token)
         if len(useful) == 3:
             break
-    query = " ".join([base] + useful).strip()
+    # Add at most one script-specific term. Avoid turning a broad visual concept
+    # into a long natural-language sentence that is unlikely to match stock tags.
+    extra = next((token for token in useful if token not in base.split()), "")
+    query = " ".join(part for part in (base, extra) if part).strip()
     return query[:100]
 
 
@@ -181,22 +192,38 @@ def _normalise_pexels(item):
     }
 
 
-def _pixabay_search(query, api_key, cache_path):
-    params = urllib.parse.urlencode({
-        "key": api_key,
-        "q": query,
-        "per_page": 30,
-        "safesearch": "true",
-        "min_width": 720,
-        "min_height": 720,
-        "order": "popular",
-    })
-    url = "https://pixabay.com/api/videos/?" + params
-    data, cache, cached = _cached_search(
-        "pixabay", query, cache_path,
-        lambda: _request_json(url, sensitive_values=(api_key,)).get("hits", []),
-    )
-    return [_normalise_pixabay(item) for item in data], cache, cached
+def _pixabay_search(query, api_key, cache_path, fallback_query=None):
+    def search(term):
+        params = urllib.parse.urlencode({
+            "key": api_key,
+            "q": term,
+            "per_page": 30,
+            "safesearch": "true",
+            # Keep server-side filtering broad; quality selection happens locally.
+            "min_width": 640,
+            "min_height": 360,
+            "order": "popular",
+        })
+        url = "https://pixabay.com/api/videos/?" + params
+        hits, cache, cached = _cached_search(
+            "pixabay", term, cache_path,
+            lambda: _request_json(url, sensitive_values=(api_key,)).get("hits", []),
+        )
+        print("V35 PIXABAY SEARCH:", "query=", term, "cached=", cached, "api_hits=", len(hits))
+        return hits, cache, cached
+
+    raw_hits, cache, cached = search(query)
+    if not raw_hits and fallback_query and fallback_query != query:
+        print("V35 PIXABAY: primary query returned no hits; trying one broader fallback.")
+        fallback_hits, fallback_cache, fallback_cached = search(fallback_query)
+        cache.update(fallback_cache)
+        if fallback_hits:
+            raw_hits, cached = fallback_hits, fallback_cached
+
+    normalised = [_normalise_pixabay(item) for item in raw_hits]
+    usable = sum(1 for item in normalised if item)
+    print("V35 PIXABAY NORMALIZATION:", "raw_hits=", len(raw_hits), "usable_renditions=", usable)
+    return normalised, cache, cached
 
 
 def _normalise_pixabay(item):
@@ -210,9 +237,10 @@ def _normalise_pixabay(item):
     if not choices:
         return None
     choices.sort(key=lambda pair: (
+        0 if min(int(pair[1].get("width", 0)), int(pair[1].get("height", 0))) >= 640 else 1,
         0 if int(pair[1].get("height", 0)) > int(pair[1].get("width", 0)) else 1,
+        -min(int(pair[1].get("width", 0)), int(pair[1].get("height", 0))),
         -int(pair[1].get("height", 0)),
-        -int(pair[1].get("width", 0)),
     ))
     quality, best = choices[0]
     return {
@@ -234,7 +262,7 @@ def _candidate_score(item):
     width = int(item.get("width", 0))
     height = int(item.get("height", 0))
     duration = int(item.get("duration", 0))
-    if width < 720 or height < 720 or duration < 8:
+    if width < 640 or height < 360 or duration < 4:
         return -1
     ratio = width / max(1, height)
     # Portrait is best for 9:16 Reels; landscape remains usable with a center crop.
@@ -300,7 +328,11 @@ def acquire_external_footage(script, temp_dir, cache_path, history_path):
     recent_hashes = set(history.get("recent_hashes", [])[-RECENT_LIMIT:])
     providers = []
     if pixabay_key:
-        providers.append(("pixabay", lambda: _pixabay_search(query, pixabay_key, cache_path)))
+        mood = str(getattr(script, "mood", "generic") or "generic").lower()
+        fallback_query = MOOD_FALLBACK_QUERIES.get(mood, "motivation")
+        providers.append(("pixabay", lambda: _pixabay_search(
+            query, pixabay_key, cache_path, fallback_query=fallback_query
+        )))
     if pexels_key:
         providers.append(("pexels", lambda: _pexels_search(query, pexels_key, cache_path)))
 
@@ -308,14 +340,21 @@ def acquire_external_footage(script, temp_dir, cache_path, history_path):
         try:
             candidates, cache, cached = searcher()
             Path(cache_path).write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
-            valid = [item for item in candidates if item and item.get("id")]
-            valid.sort(key=_candidate_score, reverse=True)
-            valid = [
+            normalized = [item for item in candidates if item and item.get("id")]
+            valid = [item for item in normalized if _candidate_score(item) >= 0]
+            recent_filtered = [
                 item for item in valid
-                if _candidate_score(item) >= 0
-                and "{}:{}".format(item["provider"], item["id"]) not in recent_ids
+                if "{}:{}".format(item["provider"], item["id"]) not in recent_ids
             ]
-            print("V35 PROVIDER:", provider, "CACHED:", cached, "RESULTS:", len(valid))
+            print(
+                "V35 PROVIDER:", provider,
+                "CACHED:", cached,
+                "NORMALIZED:", len(normalized),
+                "QUALITY_ACCEPTED:", len(valid),
+                "AFTER_RECENT_DUPLICATE_FILTER:", len(recent_filtered),
+            )
+            valid = recent_filtered
+            valid.sort(key=_candidate_score, reverse=True)
             for candidate in valid:
                 destination = Path(temp_dir) / ("external_{}_{}.mp4".format(provider, candidate["id"]))
                 try:
