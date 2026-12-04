@@ -1,11 +1,13 @@
 {
   "recent_ids": [
     "pixabay:363873",
-    "pixabay:246924"
+    "pixabay:246924",
+    "pixabay:302098"
   ],
   "recent_hashes": [
     "bf8dbab38272b99bb9d6518b1630c7db13273a54e2ea0f189154e60172147807",
-    "60d737021b13aaa3bec54e10215816abff037b4b85a7d0ee2adddcee5d544c6d"
+    "60d737021b13aaa3bec54e10215816abff037b4b85a7d0ee2adddcee5d544c6d",
+    "4b04877dafe93acf15dc01f34097e35800e5b00249dc9580267ab7076b26e212"
   ],
   "items": [
     {
@@ -37,6 +39,21 @@
       "bytes": 51086133,
       "sha256": "60d737021b13aaa3bec54e10215816abff037b4b85a7d0ee2adddcee5d544c6d",
       "used_at": 1796391256
+    },
+    {
+      "provider": "pixabay",
+      "id": "302098",
+      "query": "man thinking discipline",
+      "source_url": "https://pixabay.com/videos/id-302098/",
+      "creator": "TonyDias7",
+      "creator_url": "",
+      "license": "Pixabay Content License - verify current terms for each use",
+      "width": 3840,
+      "height": 2160,
+      "duration": 28,
+      "bytes": 60416208,
+      "sha256": "4b04877dafe93acf15dc01f34097e35800e5b00249dc9580267ab7076b26e212",
+      "used_at": 1796412333
     }
   ]
 }
