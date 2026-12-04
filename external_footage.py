@@ -218,7 +218,10 @@ def _pixabay_search(query, api_key, cache_path, fallback_query=None):
     if usable == 0 and fallback_query and fallback_query != query:
         print("V35 PIXABAY: primary query had no usable clips; trying one broader fallback.")
         fallback_hits, fallback_cache, fallback_cached = search(fallback_query)
-        cache.update(fallback_cache)
+        # Preserve both requests in the shared 24-hour cache, including an empty
+        # primary result, so repeated generations do not re-query Pixabay.
+        fallback_cache.update(cache)
+        cache = fallback_cache
         fallback_normalised = [_normalise_pixabay(item) for item in fallback_hits]
         fallback_usable = sum(1 for item in fallback_normalised if item)
         if fallback_usable:
