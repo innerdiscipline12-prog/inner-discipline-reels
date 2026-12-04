@@ -213,15 +213,18 @@ def _pixabay_search(query, api_key, cache_path, fallback_query=None):
         return hits, cache, cached
 
     raw_hits, cache, cached = search(query)
-    if not raw_hits and fallback_query and fallback_query != query:
-        print("V35 PIXABAY: primary query returned no hits; trying one broader fallback.")
-        fallback_hits, fallback_cache, fallback_cached = search(fallback_query)
-        cache.update(fallback_cache)
-        if fallback_hits:
-            raw_hits, cached = fallback_hits, fallback_cached
-
     normalised = [_normalise_pixabay(item) for item in raw_hits]
     usable = sum(1 for item in normalised if item)
+    if usable == 0 and fallback_query and fallback_query != query:
+        print("V35 PIXABAY: primary query had no usable clips; trying one broader fallback.")
+        fallback_hits, fallback_cache, fallback_cached = search(fallback_query)
+        cache.update(fallback_cache)
+        fallback_normalised = [_normalise_pixabay(item) for item in fallback_hits]
+        fallback_usable = sum(1 for item in fallback_normalised if item)
+        if fallback_usable:
+            raw_hits, normalised = fallback_hits, fallback_normalised
+            cached, usable = fallback_cached, fallback_usable
+
     print("V35 PIXABAY NORMALIZATION:", "raw_hits=", len(raw_hits), "usable_renditions=", usable)
     return normalised, cache, cached
 
