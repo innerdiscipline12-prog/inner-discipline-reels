@@ -77,18 +77,42 @@ class PublisherTests(unittest.TestCase):
             self.assertEqual(jpeg.suffix, ".jpg")
             self.assertGreater(jpeg.stat().st_size, 0)
 
-    def test_set_facebook_reel_cover_requires_preferred_readback(self):
+    def test_set_facebook_reel_cover_requires_newly_uploaded_preferred_thumbnail(self):
         with tempfile.TemporaryDirectory() as tmp:
             cover = Path(tmp) / "cover.jpg"
             cover.write_bytes(b"jpeg")
             with (
                 patch.object(publisher, "cover_jpeg_path", return_value=cover),
                 patch.object(publisher, "_multipart_post", return_value={"success": True}) as upload,
-                patch.object(publisher, "_get_json", return_value={"data": [{"id": "thumb-1", "is_preferred": True}]}),
+                patch.object(publisher, "_get_json", side_effect=[
+                    {"data": [{"id": "old-thumb", "is_preferred": True}]},
+                    {"data": [
+                        {"id": "old-thumb", "is_preferred": False},
+                        {"id": "new-thumb", "is_preferred": True},
+                    ]},
+                ]),
             ):
                 result = publisher.set_facebook_reel_cover("video-1", cover, "page-token")
-            self.assertEqual(result["status"], "accepted")
+            self.assertEqual(result, {"status": "accepted", "thumbnail_id": "new-thumb"})
             upload.assert_called_once()
+
+    def test_set_facebook_reel_cover_rejects_old_preferred_thumbnail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cover = Path(tmp) / "cover.jpg"
+            cover.write_bytes(b"jpeg")
+            with (
+                patch.object(publisher, "cover_jpeg_path", return_value=cover),
+                patch.object(publisher, "_multipart_post", return_value={"success": True}),
+                patch.object(publisher, "_get_json", side_effect=[
+                    {"data": [{"id": "old-thumb", "is_preferred": True}]},
+                    {"data": [{"id": "old-thumb", "is_preferred": True}]},
+                ]),
+            ):
+                with self.assertRaisesRegex(
+                    publisher.FacebookPublishError,
+                    "newly uploaded cover",
+                ):
+                    publisher.set_facebook_reel_cover("video-1", cover, "page-token")
 
     def test_register_publication_writes_feedback_contract(self):
         with tempfile.TemporaryDirectory() as tmp:
