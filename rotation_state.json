@@ -2,8 +2,8 @@
   "recent_line_keys": [],
   "recent_covers": [],
   "recent_categories": [
-    "consequence",
     "mirror",
+    "consequence",
     "two_stage_payoff",
     "mirror_two_stage",
     "identity",
@@ -24,6 +24,7 @@
     "series"
   ],
   "recent_backgrounds": [
+    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg1.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg4.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg3.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg6.mp4",
@@ -31,15 +32,14 @@
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg5.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg4.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg1.mp4",
-    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg3.mp4",
-    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg6.mp4"
+    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg3.mp4"
   ],
   "background_cursor": {
     "global": 2,
     "scene_broken": 4,
-    "scene_dangerous": 0
+    "scene_dangerous": 1
   },
-  "updated_at": "2026-12-04T01:12:51",
+  "updated_at": "2026-12-04T05:22:39",
   "recent_series_intros": [
     "the work is simple.",
     "do this without negotiation."
@@ -762,10 +762,10 @@
     "some truths do not need more explanation. they need a decision followed by repetition."
   ],
   "recent_hashtags_v31_2": [
+    "#discipline #routine #focus #mindset #selfrespect",
     "#discipline #selfdiscipline #consistency #innerdiscipline #mentalstrength",
     "#innerdiscipline #consistency #selfmastery #habits #growthmindset",
-    "#discipline #habits #standards #selfcontrol #growth",
-    "#discipline #routine #focus #mindset #selfrespect"
+    "#discipline #habits #standards #selfcontrol #growth"
   ],
   "recent_hook_variants_v31_2": [
     "here is what changed.",
@@ -785,6 +785,9 @@
     "you know what this is."
   ],
   "recent_smart_scripts_v32": [
+    "you know the routine. | the same choice returns. | the same result follows. | nothing changes without interruption.",
+    "the boring part counts. | excitement cannot carry you. | systems have to. | that is what discipline proves.",
+    "you saw it coming. | the warning was there. | the drop was there. | the old habit was there. | you did not lack clarity. | you delayed the truth. | then the result spoke. | that is the lesson.",
     "the cost finds you. | even when nobody sees the choice. | even when the excuse sounds valid. | even when you call it temporary. | the pattern still records it. | the result still follows. | that is why discipline matters. | before it hurts.",
     "you keep protecting it. | the excuse sounds reasonable. | the result keeps exposing it. | that is the pattern.",
     "you're avoiding it. | not because it is impossible. | because it demands proof. | and proof removes excuses. | that is why it feels heavy. | but that is also why it works. | start with the truth. | then repeat it.",
@@ -811,12 +814,10 @@
     "the part after yes. | promises feel powerful. | repetition makes them expensive. | proof is what remains.",
     "the hard part starts here. | is not starting. | starting feels good. | starting gives you hope. | starting makes you feel changed. | the hardest part is continuing. | when nobody is watching. | and no mood is helping.",
     "the part you avoid. | is the part that changes you. | not the plan. | not the quote. | not the announcement. | the proof. | repeated quietly. | when nobody claps.",
-    "easy choices add up. | one is rarely the danger. | repetition is. | that is where weakness compounds.",
-    "you keep explaining. | the same pattern. | with better words. | you can make the excuse sound intelligent. | you can make delay sound strategic. | but the routine still knows. | what really happened. | so do you.",
-    "the real problem is quieter. | is not motivation. | motivation comes and goes. | the real problem is the routine. | you keep protecting. | with excuses. | that sound reasonable. | but still cost you.",
-    "the cost keeps growing. | small compromises stack. | stacked compromises become routine. | routine becomes direction."
+    "easy choices add up. | one is rarely the danger. | repetition is. | that is where weakness compounds."
   ],
   "recent_smart_final_scripts_v32": [
+    "you know the routine. | the same choice returns. | the same result follows. | nothing changes without interruption.",
     "the cost finds you. | the pattern still records it. | the result still follows. | that is why discipline matters before it hurts.",
     "excuses have interest. | one weak decision. | one comfortable lie at a time. | that is the trap.",
     "the standard slipped. | two became normal. | normal became identity. | that is how it happens.",
@@ -845,14 +846,13 @@
     "you called it tomorrow. | the problem is not time. | it is the standard. | that keeps moving.",
     "what most people miss. | the small private slip. | that stopped bothering them. | that is where the damage starts.",
     "the first crack is not failure. | one compromise. | you stop challenging. | then it gets normal.",
-    "nothing stays small. | not the compromise. | if you keep feeding it. | it grows quietly.",
-    "the part you avoid is the part that changes you. | the proof. | repeated quietly. | when nobody claps."
+    "nothing stays small. | not the compromise. | if you keep feeding it. | it grows quietly."
   ],
   "recent_smart_concepts_v32": [
+    "consistency",
     "excuses",
     "procrastination",
     "standards",
-    "consistency",
     "comfort",
     "leadership",
     "emotional_control",
@@ -861,6 +861,7 @@
     "environment"
   ],
   "recent_smart_covers_v32": [
+    "you felt that drop",
     "the cost keeps growing",
     "regret starts here",
     "what are you defending",
@@ -887,10 +888,10 @@
     "the promise you broke",
     "the excuse is familiar",
     "who benefits from delay",
-    "consistency has a sound",
-    "when it stops feeling new"
+    "consistency has a sound"
   ],
   "recent_captions_v32": [
+    "you cannot outthink a pattern you keep rehearsing.",
     "you can postpone the work, but you cannot postpone the effect of postponing it.",
     "the longer a habit runs unchecked, the harder it becomes to remember that it was ever optional.",
     "the choice that feels insignificant can become the rule your future has to live with.",
