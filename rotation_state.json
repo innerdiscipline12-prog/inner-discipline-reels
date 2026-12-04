@@ -2,8 +2,8 @@
   "recent_line_keys": [],
   "recent_covers": [],
   "recent_categories": [
-    "mirror",
     "consequence",
+    "mirror",
     "two_stage_payoff",
     "mirror_two_stage",
     "identity",
@@ -24,6 +24,7 @@
     "series"
   ],
   "recent_backgrounds": [
+    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg5.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg1.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg4.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg3.mp4",
@@ -31,15 +32,14 @@
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg2.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg5.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg4.mp4",
-    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg1.mp4",
-    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg3.mp4"
+    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg1.mp4"
   ],
   "background_cursor": {
     "global": 2,
-    "scene_broken": 4,
+    "scene_broken": 5,
     "scene_dangerous": 1
   },
-  "updated_at": "2026-12-04T05:22:39",
+  "updated_at": "2026-12-04T12:17:14",
   "recent_series_intros": [
     "the work is simple.",
     "do this without negotiation."
@@ -768,6 +768,7 @@
     "#discipline #habits #standards #selfcontrol #growth"
   ],
   "recent_hook_variants_v31_2": [
+    "the cost eventually arrives.",
     "here is what changed.",
     "you saw this coming.",
     "you noticed it early.",
@@ -785,6 +786,11 @@
     "you know what this is."
   ],
   "recent_smart_scripts_v32": [
+    "the cost eventually arrives. | for every habit you ignored. | for every standard you lowered. | for every promise you delayed. | nothing stays free. | not even comfort. | not forever. | the bill always comes.",
+    "the first win fades. | the routine remains. | that is the real test. | keep the standard anyway.",
+    "the second decision matters. | the first one feels powerful. | the next one feels ordinary. | ordinary is where standards live.",
+    "you made room for it. | first it was temporary. | then it became familiar. | familiar can still destroy standards.",
+    "the first crack. | is not failure. | it is permission. | one excuse. | one lowered standard. | one compromise. | you stop challenging. | then it gets normal.",
     "you know the routine. | the same choice returns. | the same result follows. | nothing changes without interruption.",
     "the boring part counts. | excitement cannot carry you. | systems have to. | that is what discipline proves.",
     "you saw it coming. | the warning was there. | the drop was there. | the old habit was there. | you did not lack clarity. | you delayed the truth. | then the result spoke. | that is the lesson.",
@@ -809,14 +815,10 @@
     "you felt the shift. | before the result changed. | before anyone noticed. | before the habit looked serious. | something in you already knew. | that was not random. | that was the first signal. | most people ignore it.",
     "you know the pattern. | strong start. | private compromise. | silent guilt. | another explanation. | another restart. | same routine. | different week.",
     "you know the cost. | the habit keeps asking. | you keep saying later. | later is becoming your life.",
-    "small weakness compounds. | first in private. | then in routine. | then in identity. | then in results. | then in regret. | that is the sequence. | stop it early.",
-    "you knew earlier. | the first compromise was small. | the second felt easier. | that is what repetition does.",
-    "the part after yes. | promises feel powerful. | repetition makes them expensive. | proof is what remains.",
-    "the hard part starts here. | is not starting. | starting feels good. | starting gives you hope. | starting makes you feel changed. | the hardest part is continuing. | when nobody is watching. | and no mood is helping.",
-    "the part you avoid. | is the part that changes you. | not the plan. | not the quote. | not the announcement. | the proof. | repeated quietly. | when nobody claps.",
-    "easy choices add up. | one is rarely the danger. | repetition is. | that is where weakness compounds."
+    "small weakness compounds. | first in private. | then in routine. | then in identity. | then in results. | then in regret. | that is the sequence. | stop it early."
   ],
   "recent_smart_final_scripts_v32": [
+    "the cost eventually arrives. | not even comfort. | the bill always comes.",
     "you know the routine. | the same choice returns. | the same result follows. | nothing changes without interruption.",
     "the cost finds you. | the pattern still records it. | the result still follows. | that is why discipline matters before it hurts.",
     "excuses have interest. | one weak decision. | one comfortable lie at a time. | that is the trap.",
@@ -845,14 +847,13 @@
     "you knew earlier. | the first compromise was small. | the second felt easier. | that is what repetition does.",
     "you called it tomorrow. | the problem is not time. | it is the standard. | that keeps moving.",
     "what most people miss. | the small private slip. | that stopped bothering them. | that is where the damage starts.",
-    "the first crack is not failure. | one compromise. | you stop challenging. | then it gets normal.",
-    "nothing stays small. | not the compromise. | if you keep feeding it. | it grows quietly."
+    "the first crack is not failure. | one compromise. | you stop challenging. | then it gets normal."
   ],
   "recent_smart_concepts_v32": [
+    "standards",
     "consistency",
     "excuses",
     "procrastination",
-    "standards",
     "comfort",
     "leadership",
     "emotional_control",
@@ -861,6 +862,7 @@
     "environment"
   ],
   "recent_smart_covers_v32": [
+    "the hardest part",
     "you felt that drop",
     "the cost keeps growing",
     "regret starts here",
@@ -887,10 +889,10 @@
     "you made room for it",
     "the promise you broke",
     "the excuse is familiar",
-    "who benefits from delay",
-    "consistency has a sound"
+    "who benefits from delay"
   ],
   "recent_captions_v32": [
+    "the result you dislike may be the accumulated answer to choices you stopped questioning.",
     "you cannot outthink a pattern you keep rehearsing.",
     "you can postpone the work, but you cannot postpone the effect of postponing it.",
     "the longer a habit runs unchecked, the harder it becomes to remember that it was ever optional.",
