@@ -85,6 +85,8 @@ class ExternalFootageTests(unittest.TestCase):
             self.assertEqual(request.call_count, 2)
             self.assertEqual(candidates[0]["id"], "456")
             self.assertEqual(candidates[0]["provider"], "pixabay")
+            self.assertIn("pixabay:gym workout", cache)
+            self.assertIn("pixabay:fitness", cache)
 
     def test_pixabay_prefers_usable_landscape_over_too_small_portrait_rendition(self):
         item = {
