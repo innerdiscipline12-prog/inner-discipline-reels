@@ -68,14 +68,16 @@ def select_cover(original: str, candidates: list[str], context: str = "", recent
             seen.add(key)
             pool.append(phrase)
 
-    ranked = []
+    fresh_ranked = []
+    all_ranked = []
     for phrase in pool:
         score = cover_quality_score(phrase, context)
         if score > -50:
-            if phrase.upper() in recent_keys:
-                score -= 8.0
-            ranked.append((score, phrase))
+            all_ranked.append((score, phrase))
+            if phrase.upper() not in recent_keys:
+                fresh_ranked.append((score, phrase))
 
+    ranked = fresh_ranked or all_ranked
     if not ranked:
         raise ValueError("No cover candidate passed the 2–3 word relevance and impact gate.")
 
