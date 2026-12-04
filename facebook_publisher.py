@@ -162,40 +162,6 @@ def cover_jpeg_path(cover_path: Path) -> Path:
     return jpeg_path
 
 
-def host_cover_for_instagram(cover_path: Path, page_id: str, page_token: str, video_path: Path) -> dict[str, str]:
-    """Upload an unpublished Page photo and use its Meta-hosted URL for Instagram cover_url."""
-    jpeg_path = cover_jpeg_path(cover_path)
-    endpoint = f"{GRAPH_BASE}/{urllib.parse.quote(page_id, safe='')}/photos"
-    uploaded = _multipart_post(
-        endpoint,
-        {"published": "false", "access_token": page_token},
-        "source",
-        jpeg_path,
-    )
-    photo_id = str(uploaded.get("id") or "")
-    if not photo_id:
-        raise FacebookPublishError(f"Meta did not return a photo ID for the cover host upload: {uploaded}")
-    photo = _get_json(
-        f"{GRAPH_BASE}/{urllib.parse.quote(photo_id, safe='')}",
-        {"fields": "images", "access_token": page_token},
-    )
-    images = photo.get("images") or []
-    sources = [item for item in images if isinstance(item, dict) and str(item.get("source", "")).startswith("https://")]
-    if not sources:
-        raise FacebookPublishError("Meta stored the unpublished cover photo but did not return a public HTTPS image URL.")
-    largest = max(sources, key=lambda item: int(item.get("width") or 0) * int(item.get("height") or 0))
-    cover_url = str(largest["source"])
-    sidecar = video_path.with_suffix("").with_name(video_path.stem + "_cover_host.json")
-    sidecar.write_text(json.dumps({
-        "photo_id": photo_id,
-        "cover_url": cover_url,
-        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print("COVER HOST: Meta unpublished Page photo", photo_id)
-    print("COVER HOST URL: available for Instagram container")
-    return {"photo_id": photo_id, "cover_url": cover_url}
-
-
 def set_facebook_reel_cover(video_id: str, cover_path: Path, page_token: str) -> dict[str, Any]:
     """Set and read back the preferred thumbnail for the published Page video/Reel."""
     jpeg_path = cover_jpeg_path(cover_path)
@@ -367,7 +333,6 @@ def register_publication(video_path: Path, result: dict[str, Any], metadata: dic
         "predicted_duration": metadata["predicted_duration"],
         "cover_status": result.get("cover_status", "pending"),
         "cover_error": result.get("cover_error"),
-        "cover_photo_id": result.get("cover_photo_id"),
     })
     REGISTRY_FILE.write_text(json.dumps(registry, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -403,7 +368,6 @@ def main() -> int:
     relative_base = str(video_path.resolve().relative_to(ROOT).with_suffix(""))
     print("Resolving the Facebook Page access token from the System User token...")
     token = get_page_access_token(token, page_id)
-    hosted_cover = host_cover_for_instagram(cover_path, page_id, token, video_path)
     existing = next((row for row in load_registry() if row.get("output_base") == relative_base), None)
     if existing:
         if existing.get("cover_status") == "accepted":
@@ -419,7 +383,6 @@ def main() -> int:
             raise
     print(f"Publishing {video_path.name} to the configured Facebook Page...")
     result = publish_reel(video_path, page_id, token, metadata, cover_path)
-    result["cover_photo_id"] = hosted_cover["photo_id"]
     register_publication(video_path, result, metadata)
     print(json.dumps({
         "status": "published",
