@@ -3971,6 +3971,44 @@ def build_video(script, bg_path, out_path):
                     pass
 
 
+
+def write_visual_source_metadata(bg_path, out_path):
+    """Write a source/creator/license sidecar for externally acquired footage."""
+    if not os.path.basename(str(bg_path)).startswith("external_"):
+        return None
+
+    provider_id = os.path.splitext(os.path.basename(str(bg_path)))[0]
+    history = safe_load_json(EXTERNAL_FOOTAGE_HISTORY_FILE, {"items": []})
+    match = None
+    for item in reversed(history.get("items", [])):
+        expected = "external_{}_{}.mp4".format(item.get("provider"), item.get("id"))
+        if expected == os.path.basename(str(bg_path)):
+            match = item
+            break
+
+    if not match:
+        print("V35 SOURCE METADATA WARNING: external clip has no matching usage-ledger entry.")
+        return None
+
+    source_path = os.path.splitext(out_path)[0] + "_visual_source.txt"
+    lines = [
+        "INNER Discipline — Visual source record",
+        "Provider: {}".format(match.get("provider", "")),
+        "Source: {}".format(match.get("source_url", "")),
+        "Creator: {}".format(match.get("creator", "")),
+        "Creator profile: {}".format(match.get("creator_url", "")),
+        "License: {}".format(match.get("license", "")),
+        "Search query: {}".format(match.get("query", "")),
+        "Source dimensions: {}x{}".format(match.get("width", 0), match.get("height", 0)),
+        "Source duration: {} seconds".format(match.get("duration", 0)),
+        "SHA-256: {}".format(match.get("sha256", "")),
+    ]
+    with open(source_path, "w", encoding="utf-8") as source_file:
+        source_file.write("\\n".join(lines))
+    print("V35 VISUAL SOURCE RECORD:", source_path)
+    return source_path
+
+
 # ================================================================
 # MAIN
 # ================================================================
@@ -4084,6 +4122,7 @@ def main():
 
     if ok:
         cover = write_metadata(script, out_path, bg)
+        write_visual_source_metadata(bg, out_path)
         print("\nOUTPUTS")
         print(f"Video:   {out_path}")
         print(f"Title:   {os.path.splitext(out_path)[0]}_title.txt")
