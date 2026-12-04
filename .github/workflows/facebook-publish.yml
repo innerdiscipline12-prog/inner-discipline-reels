@@ -30,8 +30,8 @@ jobs:
           python-version: "3.11"
       - name: Run isolated publisher tests
         run: |
-          python -m py_compile facebook_publisher.py test_facebook_publisher.py instagram_publisher.py test_instagram_publisher.py cover_quality.py test_cover_quality.py
-          python -m unittest -v test_facebook_publisher.py test_instagram_publisher.py test_cover_quality.py
+          python -m py_compile facebook_publisher.py test_facebook_publisher.py instagram_publisher.py test_instagram_publisher.py cover_quality.py test_cover_quality.py cover_intro.py test_cover_intro.py
+          python -m unittest -v test_facebook_publisher.py test_instagram_publisher.py test_cover_quality.py test_cover_intro.py
 
   publish:
     if: >-
