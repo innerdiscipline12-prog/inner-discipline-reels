@@ -80,8 +80,8 @@ def _request_json(url, headers=None, sensitive_values=()):
         for secret in sensitive_values:
             if secret:
                 body = body.replace(str(secret), "[REDACTED]")
-        body = re.sub(r"(?i)(key\\s*[=:]\\s*)[^&\\s]+", r"\\1[REDACTED]", body)
-        body = re.sub(r"[\\x00-\\x1f\\x7f]", " ", body)
+        body = re.sub(r"(?i)(key\s*[=:]\s*)[^&\s]+", r"\1[REDACTED]", body)
+        body = re.sub(r"[\x00-\x1f\x7f]", " ", body)
         body = " ".join(body.split())[:400]
         detail = body or "provider returned no error details"
         raise RuntimeError("HTTP {}: {}".format(exc.code, detail)) from None
