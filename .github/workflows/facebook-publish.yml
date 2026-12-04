@@ -9,6 +9,7 @@ on:
     branches:
       - feature/facebook-reels-publisher-v35
       - feature/v36-daily-publishing-schedule
+      - feat/cover-to-publisher-v1
 
 concurrency:
   group: inner-discipline-social-publisher
@@ -19,17 +20,27 @@ jobs:
     if: >-
       github.event_name == 'push' &&
       (github.ref == 'refs/heads/feature/facebook-reels-publisher-v35' ||
-       github.ref == 'refs/heads/feature/v36-daily-publishing-schedule')
+       github.ref == 'refs/heads/feature/v36-daily-publishing-schedule' ||
+       github.ref == 'refs/heads/feat/cover-to-publisher-v1')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Install publisher dependencies
+        run: pip install -r requirements.txt
+      - name: Ensure ffmpeg is available
+        run: |
+          if command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -version
+          else
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
       - name: Run isolated publisher tests
         run: |
-          python -m py_compile facebook_publisher.py test_facebook_publisher.py instagram_publisher.py test_instagram_publisher.py
-          python -m unittest -v test_facebook_publisher.py test_instagram_publisher.py
+          python -m py_compile facebook_publisher.py test_facebook_publisher.py instagram_publisher.py test_instagram_publisher.py cover_quality.py test_cover_quality.py cover_intro.py test_cover_intro.py
+          python -m unittest -v test_facebook_publisher.py test_instagram_publisher.py test_cover_quality.py test_cover_intro.py
 
   publish:
     if: >-
@@ -62,10 +73,19 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install publisher dependencies
+        run: pip install -r requirements.txt
+      - name: Ensure ffmpeg is available
+        run: |
+          if command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -version
+          else
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
       - name: Test both publishers
         run: |
-          python -m py_compile facebook_publisher.py test_facebook_publisher.py instagram_publisher.py test_instagram_publisher.py
-          python -m unittest -v test_facebook_publisher.py test_instagram_publisher.py
+          python -m py_compile facebook_publisher.py test_facebook_publisher.py instagram_publisher.py test_instagram_publisher.py cover_intro.py test_cover_intro.py
+          python -m unittest -v test_facebook_publisher.py test_instagram_publisher.py test_cover_intro.py
 
       - name: Validate Facebook publishing credentials
         env:

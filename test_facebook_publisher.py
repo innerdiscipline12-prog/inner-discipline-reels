@@ -49,11 +49,14 @@ class PublisherTests(unittest.TestCase):
             }
             start = {"video_id": "12345", "upload_url": "https://rupload.facebook.com/upload/12345"}
             finish = {"success": True, "video_id": "12345", "post_id": "67890"}
+            cover = Path(tmp) / "sample_cover.png"
+            cover.write_bytes(b"cover-bytes")
             with (
                 patch.object(publisher, "_request_json", side_effect=[start, finish]) as request_json,
                 patch.object(publisher, "_upload_binary") as upload,
+                patch.object(publisher, "set_facebook_reel_cover", return_value={"status": "accepted", "thumbnail_id": "thumb-1"}) as set_cover,
             ):
-                result = publisher.publish_reel(video, "page-1", "secret-token", metadata)
+                result = publisher.publish_reel(video, "page-1", "secret-token", metadata, cover)
             self.assertEqual(result["video_id"], "12345")
             self.assertEqual(result["post_id"], "67890")
             self.assertEqual(request_json.call_count, 2)
@@ -61,6 +64,55 @@ class PublisherTests(unittest.TestCase):
             self.assertEqual(request_json.call_args_list[1].args[1]["upload_phase"], "FINISH")
             self.assertEqual(request_json.call_args_list[1].args[1]["video_state"], "PUBLISHED")
             upload.assert_called_once_with(start["upload_url"], video, "secret-token")
+            set_cover.assert_called_once_with("12345", cover, "secret-token")
+            self.assertEqual(result["cover_status"], "accepted")
+
+    def test_cover_jpeg_path_converts_generated_cover(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as tmp:
+            cover = Path(tmp) / "cover.png"
+            Image.new("RGB", (1080, 1920), "black").save(cover)
+            jpeg = publisher.cover_jpeg_path(cover)
+            self.assertTrue(jpeg.exists())
+            self.assertEqual(jpeg.suffix, ".jpg")
+            self.assertGreater(jpeg.stat().st_size, 0)
+
+    def test_set_facebook_reel_cover_requires_newly_uploaded_preferred_thumbnail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cover = Path(tmp) / "cover.jpg"
+            cover.write_bytes(b"jpeg")
+            with (
+                patch.object(publisher, "cover_jpeg_path", return_value=cover),
+                patch.object(publisher, "_multipart_post", return_value={"success": True}) as upload,
+                patch.object(publisher, "_get_json", side_effect=[
+                    {"data": [{"id": "old-thumb", "is_preferred": True}]},
+                    {"data": [
+                        {"id": "old-thumb", "is_preferred": False},
+                        {"id": "new-thumb", "is_preferred": True},
+                    ]},
+                ]),
+            ):
+                result = publisher.set_facebook_reel_cover("video-1", cover, "page-token")
+            self.assertEqual(result, {"status": "accepted", "thumbnail_id": "new-thumb"})
+            upload.assert_called_once()
+
+    def test_set_facebook_reel_cover_rejects_old_preferred_thumbnail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cover = Path(tmp) / "cover.jpg"
+            cover.write_bytes(b"jpeg")
+            with (
+                patch.object(publisher, "cover_jpeg_path", return_value=cover),
+                patch.object(publisher, "_multipart_post", return_value={"success": True}),
+                patch.object(publisher, "_get_json", side_effect=[
+                    {"data": [{"id": "old-thumb", "is_preferred": True}]},
+                    {"data": [{"id": "old-thumb", "is_preferred": True}]},
+                ]),
+            ):
+                with self.assertRaisesRegex(
+                    publisher.FacebookPublishError,
+                    "newly uploaded cover",
+                ):
+                    publisher.set_facebook_reel_cover("video-1", cover, "page-token")
 
     def test_register_publication_writes_feedback_contract(self):
         with tempfile.TemporaryDirectory() as tmp:

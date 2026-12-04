@@ -8,6 +8,10 @@ import sys
 import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
+from io import BytesIO
+
+from PIL import Image
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -84,6 +88,121 @@ def _upload_binary(upload_url: str, video_path: Path, token: str) -> dict[str, A
     if payload.get("success") is False:
         raise FacebookPublishError(f"Facebook rejected the video upload: {payload}")
     return payload
+
+
+
+def _get_json(url: str, fields: dict[str, str], timeout: int = 60) -> dict[str, Any]:
+    request_url = url + "?" + urllib.parse.urlencode(fields)
+    request = urllib.request.Request(request_url, headers={"User-Agent": "inner-discipline-facebook-publisher/1"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return _read_json_response(response)
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        raise FacebookPublishError(f"Facebook Graph read failed (HTTP {exc.code}): {detail[:1200]}") from exc
+    except urllib.error.URLError as exc:
+        raise FacebookPublishError(f"Could not reach Meta: {exc.reason}") from exc
+
+
+def _multipart_post(
+    url: str,
+    fields: dict[str, str],
+    file_field: str,
+    file_path: Path,
+    timeout: int = 180,
+) -> dict[str, Any]:
+    boundary = "----InnerDiscipline" + uuid.uuid4().hex
+    chunks = []
+    for name, value in fields.items():
+        chunks.extend([
+            f"--{boundary}\r\n".encode(),
+            f'Content-Disposition: form-data; name="{name}"\r\n\r\n'.encode(),
+            str(value).encode("utf-8"),
+            b"\r\n",
+        ])
+    mime = "image/jpeg" if file_path.suffix.lower() in {".jpg", ".jpeg"} else "image/png"
+    chunks.extend([
+        f"--{boundary}\r\n".encode(),
+        f'Content-Disposition: form-data; name="{file_field}"; filename="{file_path.name}"\r\n'.encode(),
+        f"Content-Type: {mime}\r\n\r\n".encode(),
+        file_path.read_bytes(),
+        b"\r\n",
+        f"--{boundary}--\r\n".encode(),
+    ])
+    request = urllib.request.Request(
+        url,
+        data=b"".join(chunks),
+        headers={
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+            "User-Agent": "inner-discipline-facebook-publisher/1",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return _read_json_response(response)
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        raise FacebookPublishError(f"Facebook image upload failed (HTTP {exc.code}): {detail[:1200]}") from exc
+    except urllib.error.URLError as exc:
+        raise FacebookPublishError(f"Facebook image upload connection failed: {exc.reason}") from exc
+
+
+def cover_jpeg_path(cover_path: Path) -> Path:
+    if not cover_path.is_file() or cover_path.stat().st_size <= 0:
+        raise FacebookPublishError(f"Generated cover image is missing or empty: {cover_path}")
+    jpeg_path = cover_path.with_name(cover_path.stem + "_upload.jpg")
+    try:
+        with Image.open(cover_path) as image:
+            image.convert("RGB").save(jpeg_path, format="JPEG", quality=92, optimize=True)
+    except Exception as exc:
+        raise FacebookPublishError(f"Could not convert Reel cover to JPEG: {exc}") from exc
+    if jpeg_path.stat().st_size > 10 * 1024 * 1024:
+        raise FacebookPublishError("Reel cover JPEG exceeds Meta's 10 MB image-upload limit.")
+    return jpeg_path
+
+
+def set_facebook_reel_cover(video_id: str, cover_path: Path, page_token: str) -> dict[str, Any]:
+    """Set and read back the preferred thumbnail for the published Page video/Reel."""
+    jpeg_path = cover_jpeg_path(cover_path)
+    endpoint = f"{GRAPH_BASE}/{urllib.parse.quote(video_id, safe='')}/thumbnails"
+    # Snapshot existing thumbnail IDs first. A pre-existing preferred thumbnail
+    # must never satisfy verification for this newly uploaded cover.
+    fields = {"fields": "id,is_preferred", "access_token": page_token}
+    before = _get_json(endpoint, fields)
+    previous_ids = {
+        str(item.get("id"))
+        for item in (before.get("data") or [])
+        if isinstance(item, dict) and item.get("id") is not None
+    }
+
+    uploaded = _multipart_post(
+        endpoint,
+        {"is_preferred": "true", "access_token": page_token},
+        "source",
+        jpeg_path,
+    )
+    if uploaded.get("success") is False:
+        raise FacebookPublishError(f"Meta did not accept the preferred Reel thumbnail: {uploaded}")
+
+    verified = _get_json(endpoint, fields)
+    thumbnails = verified.get("data") or []
+    new_preferred = [
+        item for item in thumbnails
+        if isinstance(item, dict)
+        and item.get("id") is not None
+        and str(item.get("id")) not in previous_ids
+        and str(item.get("is_preferred", "")).lower() == "true"
+    ]
+    if not new_preferred:
+        raise FacebookPublishError(
+            "Facebook thumbnail read-back did not confirm that the newly uploaded cover "
+            "is preferred; an older preferred thumbnail cannot satisfy verification."
+        )
+    thumbnail_id = str(new_preferred[0]["id"])
+    print(f"FACEBOOK COVER VERIFICATION: newly uploaded preferred thumbnail confirmed ({thumbnail_id})")
+    return {"status": "accepted", "thumbnail_id": thumbnail_id}
+
 
 
 def _read_text(path: Path, fallback: str = "") -> str:
@@ -168,9 +287,17 @@ def get_page_access_token(system_user_token: str, page_id: str) -> str:
     )
 
 
-def publish_reel(video_path: Path, page_id: str, token: str, metadata: dict[str, Any]) -> dict[str, Any]:
+def publish_reel(
+    video_path: Path,
+    page_id: str,
+    token: str,
+    metadata: dict[str, Any],
+    cover_path: Path,
+) -> dict[str, Any]:
     if video_path.suffix.lower() != ".mp4" or not video_path.is_file() or video_path.stat().st_size <= 0:
         raise FacebookPublishError("The selected video must be a non-empty MP4 file.")
+    if not cover_path.is_file() or cover_path.stat().st_size <= 0:
+        raise FacebookPublishError("A generated cover image is required before Facebook publishing.")
     endpoint = f"{GRAPH_BASE}/{urllib.parse.quote(page_id, safe='')}/video_reels"
     start = _request_json(endpoint, {"upload_phase": "START", "access_token": token})
     video_id = str(start.get("video_id") or "")
@@ -192,11 +319,23 @@ def publish_reel(video_path: Path, page_id: str, token: str, metadata: dict[str,
     })
     if finish.get("success") is False:
         raise FacebookPublishError(f"Meta did not confirm Reel publication: {finish}")
-    return {
+    result = {
         "video_id": str(finish.get("video_id") or video_id),
         "post_id": finish.get("post_id"),
         "message": finish.get("message"),
+        "cover_status": "pending",
+        "cover_error": None,
     }
+    try:
+        cover_result = set_facebook_reel_cover(result["video_id"], cover_path, token)
+        result["cover_status"] = cover_result["status"]
+        result["cover_thumbnail_id"] = cover_result.get("thumbnail_id")
+    except FacebookPublishError as exc:
+        # The Reel is already published. Preserve its ID in the registry so a retry
+        # can repair the cover without accidentally publishing a duplicate Reel.
+        result["cover_error"] = str(exc)
+        print("FACEBOOK COVER NOT VERIFIED:", result["cover_error"])
+    return result
 
 
 def register_publication(video_path: Path, result: dict[str, Any], metadata: dict[str, Any]) -> None:
@@ -214,7 +353,21 @@ def register_publication(video_path: Path, result: dict[str, Any], metadata: dic
         "hook_family": metadata["hook_family"],
         "retention_score": metadata["retention_score"],
         "predicted_duration": metadata["predicted_duration"],
+        "cover_status": result.get("cover_status", "pending"),
+        "cover_error": result.get("cover_error"),
     })
+    REGISTRY_FILE.write_text(json.dumps(registry, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def update_cover_registry(video_path: Path, status: str, error: str | None = None) -> None:
+    registry = load_registry()
+    relative_video = str(video_path.resolve().relative_to(ROOT))
+    output_base = str(Path(relative_video).with_suffix(""))
+    for row in registry:
+        if row.get("output_base") == output_base:
+            row["cover_status"] = status
+            row["cover_error"] = error
+            break
     REGISTRY_FILE.write_text(json.dumps(registry, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
@@ -230,20 +383,44 @@ def main() -> int:
     if not video_path.is_absolute():
         video_path = (ROOT / video_path).resolve()
     metadata = metadata_for(video_path)
+    base = video_path.with_suffix("")
+    cover_path = Path(f"{base}_cover.png")
+    if not cover_path.is_file() or cover_path.stat().st_size <= 0:
+        raise FacebookPublishError(f"Generated Reel cover is required but missing: {cover_path}")
     relative_base = str(video_path.resolve().relative_to(ROOT).with_suffix(""))
-    if any(row.get("output_base") == relative_base for row in load_registry()):
-        print(f"SKIPPED: {video_path.name} is already registered as published.")
-        return 0
     print("Resolving the Facebook Page access token from the System User token...")
     token = get_page_access_token(token, page_id)
+    existing = next((row for row in load_registry() if row.get("output_base") == relative_base), None)
+    if existing:
+        if existing.get("cover_status") == "accepted":
+            print(f"SKIPPED: {video_path.name} is already published and its Facebook cover is verified.")
+            return 0
+        try:
+            set_facebook_reel_cover(str(existing["video_id"]), cover_path, token)
+            update_cover_registry(video_path, "accepted")
+            print("FACEBOOK COVER RETRY: accepted and verified; no duplicate Reel created.")
+            return 0
+        except FacebookPublishError as exc:
+            update_cover_registry(video_path, "pending", str(exc))
+            raise
     print(f"Publishing {video_path.name} to the configured Facebook Page...")
-    result = publish_reel(video_path, page_id, token, metadata)
+    result = publish_reel(video_path, page_id, token, metadata, cover_path)
     register_publication(video_path, result, metadata)
     print(json.dumps({
-        "status": "published", "video_id": result["video_id"],
-        "post_id": result.get("post_id"), "file": video_path.name,
+        "status": "published",
+        "video_id": result["video_id"],
+        "post_id": result.get("post_id"),
+        "cover_status": result["cover_status"],
+        "cover_error": result.get("cover_error"),
+        "file": video_path.name,
         "registry": REGISTRY_FILE.name,
     }, ensure_ascii=False, indent=2))
+    if result["cover_status"] != "accepted":
+        raise FacebookPublishError(
+            "Facebook Reel was published, but its custom cover was not verified. "
+            "The publication ID is saved; rerun this publisher to retry the cover without duplicating the Reel. "
+            + str(result.get("cover_error") or "")
+        )
     return 0
 
 
