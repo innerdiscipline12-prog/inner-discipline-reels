@@ -4004,7 +4004,7 @@ def write_visual_source_metadata(bg_path, out_path):
         "SHA-256: {}".format(match.get("sha256", "")),
     ]
     with open(source_path, "w", encoding="utf-8") as source_file:
-        source_file.write("\\n".join(lines))
+        source_file.write("\n".join(lines))
     print("V35 VISUAL SOURCE RECORD:", source_path)
     return source_path
 
