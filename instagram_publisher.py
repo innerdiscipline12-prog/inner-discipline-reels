@@ -136,7 +136,7 @@ def verify_published_cover(media_id: str, cover_path: Path, token: str) -> dict[
             f"(average-hash distance {distance}/64)."
         )
     print("INSTAGRAM COVER VERIFICATION: published thumbnail visually matches generated cover")
-    return {"status": "accepted", "thumbnail_url": thumbnail_url, "hash_distance": distance}
+    return {"status": "accepted", "thumbnail_url": thumbnail_url, "hash_distance": distance, "permalink": details.get("permalink")}
 
 
 
