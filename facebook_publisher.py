@@ -166,6 +166,16 @@ def set_facebook_reel_cover(video_id: str, cover_path: Path, page_token: str) ->
     """Set and read back the preferred thumbnail for the published Page video/Reel."""
     jpeg_path = cover_jpeg_path(cover_path)
     endpoint = f"{GRAPH_BASE}/{urllib.parse.quote(video_id, safe='')}/thumbnails"
+    # Snapshot existing thumbnail IDs first. A pre-existing preferred thumbnail
+    # must never satisfy verification for this newly uploaded cover.
+    fields = {"fields": "id,is_preferred", "access_token": page_token}
+    before = _get_json(endpoint, fields)
+    previous_ids = {
+        str(item.get("id"))
+        for item in (before.get("data") or [])
+        if isinstance(item, dict) and item.get("id") is not None
+    }
+
     uploaded = _multipart_post(
         endpoint,
         {"is_preferred": "true", "access_token": page_token},
@@ -174,12 +184,24 @@ def set_facebook_reel_cover(video_id: str, cover_path: Path, page_token: str) ->
     )
     if uploaded.get("success") is False:
         raise FacebookPublishError(f"Meta did not accept the preferred Reel thumbnail: {uploaded}")
-    verified = _get_json(endpoint, {"fields": "id,is_preferred", "access_token": page_token})
+
+    verified = _get_json(endpoint, fields)
     thumbnails = verified.get("data") or []
-    if not any(str(item.get("is_preferred", "")).lower() == "true" for item in thumbnails if isinstance(item, dict)):
-        raise FacebookPublishError("Facebook accepted the thumbnail upload request but read-back did not confirm a preferred thumbnail.")
-    print("FACEBOOK COVER VERIFICATION: preferred thumbnail confirmed")
-    return {"status": "accepted", "thumbnail_id": next((item.get("id") for item in thumbnails if item.get("is_preferred")), None)}
+    new_preferred = [
+        item for item in thumbnails
+        if isinstance(item, dict)
+        and item.get("id") is not None
+        and str(item.get("id")) not in previous_ids
+        and str(item.get("is_preferred", "")).lower() == "true"
+    ]
+    if not new_preferred:
+        raise FacebookPublishError(
+            "Facebook thumbnail read-back did not confirm that the newly uploaded cover "
+            "is preferred; an older preferred thumbnail cannot satisfy verification."
+        )
+    thumbnail_id = str(new_preferred[0]["id"])
+    print(f"FACEBOOK COVER VERIFICATION: newly uploaded preferred thumbnail confirmed ({thumbnail_id})")
+    return {"status": "accepted", "thumbnail_id": thumbnail_id}
 
 
 
