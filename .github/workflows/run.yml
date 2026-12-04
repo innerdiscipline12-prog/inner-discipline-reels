@@ -49,6 +49,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Ensure ffmpeg is available for cover-frame integration tests
+        run: |
+          if command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -version
+          else
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
       - name: Install generator dependencies
         run: pip install -r requirements.txt
       - name: Compile generator and originality checks
