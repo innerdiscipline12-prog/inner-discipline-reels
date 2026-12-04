@@ -52,10 +52,10 @@ jobs:
       - name: Install generator dependencies
         run: pip install -r requirements.txt
       - name: Compile generator and originality checks
-        run: python -m py_compile generate.py originality.py retention_engine.py facebook_feedback.py test_originality.py test_consecutive_reels.py test_retention_engine.py test_facebook_feedback.py
+        run: python -m py_compile generate.py external_footage.py originality.py retention_engine.py facebook_feedback.py test_originality.py test_consecutive_reels.py test_retention_engine.py test_facebook_feedback.py test_external_footage.py
       # Includes similarity, sentence-coherence, duration, and twenty-reel sequence checks.
       - name: Test originality and twenty consecutive reel assets
-        run: python -m unittest -v test_originality.py test_consecutive_reels.py test_retention_engine.py test_facebook_feedback.py
+        run: python -m unittest -v test_originality.py test_consecutive_reels.py test_retention_engine.py test_facebook_feedback.py test_external_footage.py
 
   build:
     if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
@@ -85,6 +85,9 @@ jobs:
 
       - name: Run generate.py
         if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'schedule' || github.event.inputs.script == 'generate' }}
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
         run: python generate.py
 
       - name: Run promo.py

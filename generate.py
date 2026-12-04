@@ -25,6 +25,7 @@ from moviepy.video.fx import all as vfx
 import edge_tts
 
 from originality import assert_novel, retention_hook_score, select_novel_candidate
+from external_footage import acquire_external_footage
 from retention_engine import (
     build_performance_profile,
     hook_family,
@@ -75,6 +76,8 @@ SERIES_STATE_FILE = os.path.join(BASE_DIR, "series_state.json")
 ROTATION_STATE_FILE = os.path.join(BASE_DIR, "rotation_state.json")
 HOOK_STATE_FILE = os.path.join(BASE_DIR, "hook_state.json")
 PERFORMANCE_HISTORY_FILE = os.path.join(BASE_DIR, "performance_history_v33.json")
+EXTERNAL_FOOTAGE_CACHE_FILE = os.path.join(BASE_DIR, "external_footage_cache.json")
+EXTERNAL_FOOTAGE_HISTORY_FILE = os.path.join(BASE_DIR, "external_footage_history.json")
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 os.makedirs(TEMP_DIR, exist_ok=True)
@@ -586,6 +589,8 @@ def auto_commit_state_files():
         "engine_state_v3.json",
         "hook_state.json",
         "performance_history_v33.json",
+        "external_footage_cache.json",
+        "external_footage_history.json",
     ]
 
     existing = [f for f in files if os.path.exists(os.path.join(BASE_DIR, f))]
@@ -3966,6 +3971,44 @@ def build_video(script, bg_path, out_path):
                     pass
 
 
+
+def write_visual_source_metadata(bg_path, out_path):
+    """Write a source/creator/license sidecar for externally acquired footage."""
+    if not os.path.basename(str(bg_path)).startswith("external_"):
+        return None
+
+    provider_id = os.path.splitext(os.path.basename(str(bg_path)))[0]
+    history = safe_load_json(EXTERNAL_FOOTAGE_HISTORY_FILE, {"items": []})
+    match = None
+    for item in reversed(history.get("items", [])):
+        expected = "external_{}_{}.mp4".format(item.get("provider"), item.get("id"))
+        if expected == os.path.basename(str(bg_path)):
+            match = item
+            break
+
+    if not match:
+        print("V35 SOURCE METADATA WARNING: external clip has no matching usage-ledger entry.")
+        return None
+
+    source_path = os.path.splitext(out_path)[0] + "_visual_source.txt"
+    lines = [
+        "INNER Discipline — Visual source record",
+        "Provider: {}".format(match.get("provider", "")),
+        "Source: {}".format(match.get("source_url", "")),
+        "Creator: {}".format(match.get("creator", "")),
+        "Creator profile: {}".format(match.get("creator_url", "")),
+        "License: {}".format(match.get("license", "")),
+        "Search query: {}".format(match.get("query", "")),
+        "Source dimensions: {}x{}".format(match.get("width", 0), match.get("height", 0)),
+        "Source duration: {} seconds".format(match.get("duration", 0)),
+        "SHA-256: {}".format(match.get("sha256", "")),
+    ]
+    with open(source_path, "w", encoding="utf-8") as source_file:
+        source_file.write("\n".join(lines))
+    print("V35 VISUAL SOURCE RECORD:", source_path)
+    return source_path
+
+
 # ================================================================
 # MAIN
 # ================================================================
@@ -4052,7 +4095,18 @@ def main():
     print("V33 RETENTION SCORE:", getattr(script, "v33_retention_score", None))
     print("V33 HOOK FAMILY:", getattr(script, "v33_hook_family", None))
 
-    bg = choose_background_for_script(script)
+    # V35: try a script-matched external stock clip first.
+    # Provider/download failures safely fall back to the existing GitHub library.
+    bg = acquire_external_footage(
+        script,
+        TEMP_DIR,
+        EXTERNAL_FOOTAGE_CACHE_FILE,
+        EXTERNAL_FOOTAGE_HISTORY_FILE,
+    )
+    if not bg:
+        bg = choose_background_for_script(script)
+    else:
+        print("V35 BACKGROUND SOURCE: external stock footage")
 
     date_str = datetime.now().strftime("%Y%m%d_%H%M%S")
     out_path = os.path.join(OUTPUT_DIR, f"reel_v33_{script.mode}_{script.category}_{date_str}_{RUN_ID}.mp4")
@@ -4068,6 +4122,7 @@ def main():
 
     if ok:
         cover = write_metadata(script, out_path, bg)
+        write_visual_source_metadata(bg, out_path)
         print("\nOUTPUTS")
         print(f"Video:   {out_path}")
         print(f"Title:   {os.path.splitext(out_path)[0]}_title.txt")
