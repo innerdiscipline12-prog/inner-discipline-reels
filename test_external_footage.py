@@ -40,8 +40,8 @@ class ExternalFootageTests(unittest.TestCase):
             task = ""
 
         query = visual.build_search_query(Script())
-        self.assertIn("reflection", query)
-        self.assertIn("avoiding", query)
+        self.assertTrue(query.startswith("man thinking"))
+        self.assertIn("pattern", query)
         self.assertLessEqual(len(query), 100)
 
     def test_pixabay_response_normalises_best_portrait_rendition(self):
@@ -58,6 +58,56 @@ class ExternalFootageTests(unittest.TestCase):
         result = visual._normalise_pixabay(item)
         self.assertEqual(result["download_url"], "https://cdn.example/portrait.mp4")
         self.assertEqual(result["provider"], "pixabay")
+
+    def test_pixabay_uses_broader_fallback_when_primary_has_no_hits(self):
+        item = {
+            "id": 456,
+            "pageURL": "https://pixabay.com/videos/example-456/",
+            "user": "creator",
+            "duration": 14,
+            "videos": {
+                "medium": {
+                    "url": "https://cdn.example/fallback.mp4",
+                    "width": 1280,
+                    "height": 720,
+                }
+            },
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            with patch.object(
+                visual, "_request_json",
+                side_effect=[{"hits": []}, {"hits": [item]}],
+            ) as request:
+                candidates, cache, cached = visual._pixabay_search(
+                    "gym workout", "test-key", Path(temp) / "cache.json",
+                    fallback_query="fitness",
+                )
+            self.assertEqual(request.call_count, 2)
+            self.assertEqual(candidates[0]["id"], "456")
+            self.assertEqual(candidates[0]["provider"], "pixabay")
+
+    def test_pixabay_prefers_usable_landscape_over_too_small_portrait_rendition(self):
+        item = {
+            "id": 789,
+            "pageURL": "https://pixabay.com/videos/example-789/",
+            "user": "creator",
+            "duration": 18,
+            "videos": {
+                "large": {
+                    "url": "https://cdn.example/landscape.mp4",
+                    "width": 1920,
+                    "height": 1080,
+                },
+                "medium": {
+                    "url": "https://cdn.example/undersized-portrait.mp4",
+                    "width": 480,
+                    "height": 854,
+                },
+            },
+        }
+        result = visual._normalise_pixabay(item)
+        self.assertEqual(result["download_url"], "https://cdn.example/landscape.mp4")
+        self.assertGreaterEqual(visual._candidate_score(result), 0)
 
     def test_recent_asset_is_not_selected_twice(self):
         class Script:
