@@ -15,6 +15,8 @@ from typing import Any
 
 from PIL import Image, ImageOps
 
+from cover_intro import COVER_THUMB_OFFSET_MS
+
 ROOT = Path(__file__).resolve().parent
 OUTPUT_DIR = ROOT / "outputs"
 REGISTRY_FILE = ROOT / "published_instagram_reels.json"
@@ -76,24 +78,11 @@ def _get(url: str, fields: dict[str, str], timeout: int = 60) -> dict[str, Any]:
 
 
 
-def load_cover_asset(video_path: Path) -> tuple[Path, str]:
-    base = video_path.with_suffix("")
-    cover_path = Path(f"{base}_cover.png")
-    sidecar = Path(f"{base}_cover_host.json")
+def load_cover_asset(video_path: Path) -> Path:
+    cover_path = Path(f"{video_path.with_suffix('')}_cover.png")
     if not cover_path.is_file() or cover_path.stat().st_size <= 0:
         raise InstagramPublishError(f"Generated Reel cover is required but missing: {cover_path}")
-    try:
-        data = json.loads(sidecar.read_text(encoding="utf-8"))
-    except FileNotFoundError as exc:
-        raise InstagramPublishError(
-            "No Meta-hosted cover URL was created by the Facebook publishing step."
-        ) from exc
-    except json.JSONDecodeError as exc:
-        raise InstagramPublishError(f"Invalid hosted-cover sidecar: {sidecar}") from exc
-    cover_url = str(data.get("cover_url") or "").strip()
-    if not cover_url.startswith("https://"):
-        raise InstagramPublishError("Hosted Reel cover URL must be a public HTTPS URL.")
-    return cover_path, cover_url
+    return cover_path
 
 
 def _average_hash(image_bytes: bytes) -> tuple[int, ...]:
@@ -200,20 +189,19 @@ def publish_reel(
     account_id: str,
     token: str,
     caption: str,
-    cover_url: str,
     cover_path: Path,
 ) -> dict[str, Any]:
     if video_path.suffix.lower() != ".mp4" or not video_path.is_file() or video_path.stat().st_size <= 0:
         raise InstagramPublishError("The selected video must be a non-empty MP4 file.")
-    if not cover_url.startswith("https://"):
-        raise InstagramPublishError("A public HTTPS cover_url is required for Instagram Reels.")
+    if not cover_path.is_file() or cover_path.stat().st_size <= 0:
+        raise InstagramPublishError(f"Generated Reel cover is missing or empty: {cover_path}")
 
     container = _post(f"{GRAPH_BASE}/{urllib.parse.quote(account_id, safe='')}/media", {
         "media_type": "REELS",
         "upload_type": "resumable",
         "caption": caption,
         "share_to_feed": "true",
-        "cover_url": cover_url,
+        "thumb_offset": str(COVER_THUMB_OFFSET_MS),
         "access_token": token,
     })
     container_id = str(container.get("id") or "")
@@ -312,7 +300,7 @@ def main() -> int:
         raise InstagramPublishError(f"Missing {TOKEN_ENV} or {ACCOUNT_ENV}. Configure both in GitHub Actions.")
     video_path = find_latest_video()
     relative_base = str(video_path.resolve().relative_to(ROOT).with_suffix(""))
-    cover_path, cover_url = load_cover_asset(video_path)
+    cover_path = load_cover_asset(video_path)
     existing = next((row for row in load_registry() if row.get("output_base") == relative_base), None)
     if existing:
         if existing.get("cover_status") == "accepted":
@@ -327,8 +315,11 @@ def main() -> int:
             update_cover_registry(video_path, "pending", str(exc))
             raise
     metadata = metadata_for(video_path)
-    print(f"Publishing {video_path.name} to Instagram with the generated custom cover...")
-    result = publish_reel(video_path, account_id, token, metadata["caption"], cover_url, cover_path)
+    print(
+        f"Publishing {video_path.name} to Instagram; selecting the generated opening cover "
+        f"at {COVER_THUMB_OFFSET_MS}ms..."
+    )
+    result = publish_reel(video_path, account_id, token, metadata["caption"], cover_path)
     register_publication(video_path, result)
     print(json.dumps({
         "status": "published",
