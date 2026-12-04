@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 from unittest.mock import patch
 
@@ -10,6 +11,26 @@ import external_footage as visual
 
 
 class ExternalFootageTests(unittest.TestCase):
+    def test_http_error_body_is_reported_without_leaking_pixabay_key_or_url(self):
+        secret = "pixabay-secret-test-value"
+        error_body = b"Invalid API key: pixabay-secret-test-value"
+        error = urllib.error.HTTPError(
+            "https://pixabay.com/api/videos/?key=pixabay-secret-test-value&q=test",
+            403, "Forbidden", {}, None,
+        )
+        error.read = lambda size=-1: error_body
+        with patch.object(visual.urllib.request, "urlopen", side_effect=error):
+            with self.assertRaises(RuntimeError) as caught:
+                visual._request_json(
+                    "https://pixabay.com/api/videos/?key=" + secret,
+                    sensitive_values=(secret,),
+                )
+        message = str(caught.exception)
+        self.assertIn("HTTP 403", message)
+        self.assertIn("Invalid API key", message)
+        self.assertNotIn(secret, message)
+        self.assertNotIn("pixabay.com/api/videos", message)
+
     def test_build_search_query_uses_script_context_and_mood(self):
         class Script:
             mood = "broken"
