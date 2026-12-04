@@ -9,6 +9,7 @@ on:
     branches:
       - feature/facebook-reels-publisher-v35
       - feature/v36-daily-publishing-schedule
+      - feat/cover-to-publisher-v1
 
 concurrency:
   group: inner-discipline-social-publisher
@@ -28,8 +29,8 @@ jobs:
           python-version: "3.11"
       - name: Run isolated publisher tests
         run: |
-          python -m py_compile facebook_publisher.py test_facebook_publisher.py instagram_publisher.py test_instagram_publisher.py
-          python -m unittest -v test_facebook_publisher.py test_instagram_publisher.py
+          python -m py_compile facebook_publisher.py test_facebook_publisher.py instagram_publisher.py test_instagram_publisher.py cover_quality.py test_cover_quality.py
+          python -m unittest -v test_facebook_publisher.py test_instagram_publisher.py test_cover_quality.py
 
   publish:
     if: >-
