@@ -26,6 +26,7 @@ import edge_tts
 
 from originality import assert_novel, retention_hook_score, select_novel_candidate
 from external_footage import acquire_external_footage
+from cover_quality import select_cover
 from retention_engine import (
     build_performance_profile,
     hook_family,
@@ -4088,6 +4089,34 @@ def main():
 
     if script is None:
         raise RuntimeError("V33 generation failed: no script survived retention/TTS preflight.")
+
+    # V1 cover gate: select concise, script-relevant 2–3 word cover copy.
+    cover_candidates = []
+    for cover_bank in (CONTENT, MEMBER_CONTENT, DAY7_CONTENT, VIRAL_RETENTION_BANK):
+        for cover_entry in cover_bank.values():
+            for cover_key in ("cover", "covers"):
+                values = cover_entry.get(cover_key, [])
+                if isinstance(values, list):
+                    cover_candidates.extend(str(value) for value in values)
+    cover_context = " ".join([
+        str(getattr(script, "category", "")),
+        str(getattr(script, "mood", "")),
+        str(getattr(script, "title", "")),
+        " ".join(getattr(script, "lines", [])),
+    ])
+    recent_cover_phrases = load_rotation_state().get("recent_cover_quality_v1", [])[:28]
+    selected_cover, cover_score = select_cover(
+        str(getattr(script, "cover", "")),
+        cover_candidates,
+        context=cover_context,
+        recent=recent_cover_phrases,
+    )
+    script.cover = selected_cover
+    remember_rotation_item("recent_cover_quality_v1", selected_cover, 40)
+    print("COVER QUALITY GATE: PASS")
+    print("COVER WORD COUNT:", len(selected_cover.split()))
+    print("COVER QUALITY SCORE:", round(cover_score, 1))
+    print("COVER SELECTED:", selected_cover)
 
     print("SELECTED MODE:", script.mode)
     print("SELECTED CATEGORY:", script.category)
