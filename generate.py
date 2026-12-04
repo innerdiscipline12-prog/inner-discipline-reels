@@ -27,6 +27,7 @@ import edge_tts
 from originality import assert_novel, retention_hook_score, select_novel_candidate
 from external_footage import acquire_external_footage
 from cover_quality import select_cover
+from cover_intro import embed_cover_intro
 from retention_engine import (
     build_performance_profile,
     hook_family,
@@ -3777,7 +3778,7 @@ def write_metadata(script, out_path, bg_path=None):
 # VIDEO BUILDER
 # ================================================================
 
-def build_video(script, bg_path, out_path):
+def build_video(script, bg_path, out_path, cover_path=None):
     voice_files = []
     audio_clips = []
     bg_clip = None
@@ -3942,6 +3943,10 @@ def build_video(script, bg_path, out_path):
 
         if bg_clip:
             bg_clip.close()
+
+        if not cover_path:
+            raise RuntimeError("Generated cover path is required to embed the Reel opening frame.")
+        embed_cover_intro(out_path, cover_path, fps=FPS, width=W, height=H)
 
         return True
 
@@ -4140,7 +4145,9 @@ def main():
     date_str = datetime.now().strftime("%Y%m%d_%H%M%S")
     out_path = os.path.join(OUTPUT_DIR, f"reel_v33_{script.mode}_{script.category}_{date_str}_{RUN_ID}.mp4")
 
-    ok = build_video(script, bg, out_path)
+    # Export the cover before rendering so it can become the Reel's opening frame.
+    cover = write_metadata(script, out_path, bg)
+    ok = build_video(script, bg, out_path, cover)
 
     # Never report success or commit rotation state when rendering failed.
     if not ok or not os.path.isfile(out_path) or os.path.getsize(out_path) == 0:
@@ -4150,7 +4157,6 @@ def main():
         )
 
     if ok:
-        cover = write_metadata(script, out_path, bg)
         write_visual_source_metadata(bg, out_path)
         print("\nOUTPUTS")
         print(f"Video:   {out_path}")
