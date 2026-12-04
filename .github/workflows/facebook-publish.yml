@@ -20,7 +20,8 @@ jobs:
     if: >-
       github.event_name == 'push' &&
       (github.ref == 'refs/heads/feature/facebook-reels-publisher-v35' ||
-       github.ref == 'refs/heads/feature/v36-daily-publishing-schedule')
+       github.ref == 'refs/heads/feature/v36-daily-publishing-schedule' ||
+       github.ref == 'refs/heads/feat/cover-to-publisher-v1')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
