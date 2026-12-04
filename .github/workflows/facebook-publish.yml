@@ -66,8 +66,8 @@ jobs:
 
       - name: Test both publishers
         run: |
-          python -m py_compile facebook_publisher.py test_facebook_publisher.py instagram_publisher.py test_instagram_publisher.py
-          python -m unittest -v test_facebook_publisher.py test_instagram_publisher.py
+          python -m py_compile facebook_publisher.py test_facebook_publisher.py instagram_publisher.py test_instagram_publisher.py cover_intro.py test_cover_intro.py
+          python -m unittest -v test_facebook_publisher.py test_instagram_publisher.py test_cover_intro.py
 
       - name: Validate Facebook publishing credentials
         env:
