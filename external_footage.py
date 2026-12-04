@@ -270,7 +270,10 @@ def _candidate_score(item):
     ratio = width / max(1, height)
     # Portrait is best for 9:16 Reels; landscape remains usable with a center crop.
     ratio_penalty = abs(ratio - (9 / 16))
-    return (1000 if height > width else 0) + min(height, 2160) / 10 - ratio_penalty * 500 + min(duration, 60)
+    # A 16:9 landscape clip is still usable after a 9:16 crop. The previous
+    # 500x ratio penalty made every landscape result score below zero, so the
+    # supposedly supported fallback was silently rejecting all landscape clips.
+    return (100 if height > width else 0) + min(height, 2160) / 10 - ratio_penalty * 20 + min(duration, 60)
 
 
 def _load_history(history_path):
