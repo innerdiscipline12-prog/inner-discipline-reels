@@ -87,6 +87,53 @@ jobs:
           python -m py_compile facebook_publisher.py test_facebook_publisher.py instagram_publisher.py test_instagram_publisher.py cover_intro.py test_cover_intro.py
           python -m unittest -v test_facebook_publisher.py test_instagram_publisher.py test_cover_intro.py
 
+      - name: Wait for the scheduled EAT publishing time
+        env:
+          GENERATOR_RUN_TITLE: ${{ github.event.workflow_run.display_title }}
+        run: |
+          python - <<'PY'
+          import os
+          import sys
+          import time
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+
+          title = os.environ.get("GENERATOR_RUN_TITLE", "")
+          if "(47 2 * * *)" in title:
+              target_hour = 7
+          elif "(47 3 * * *)" in title:
+              target_hour = 8
+          else:
+              raise SystemExit(
+                  f"Unrecognized scheduled generator slot; refusing unscheduled publishing: {title!r}"
+              )
+
+          zone = ZoneInfo("Africa/Nairobi")
+          now = datetime.now(zone)
+          target = now.replace(hour=target_hour, minute=0, second=0, microsecond=0)
+          seconds = (target - now).total_seconds()
+
+          if seconds < -300:
+              raise SystemExit(
+                  f"Missed the {target_hour:02d}:00 EAT publishing window by "
+                  f"{abs(seconds):.0f} seconds. Refusing a substantially late publish."
+              )
+
+          if seconds > 0:
+              print(
+                  f"Scheduled slot: {target_hour:02d}:00 EAT. "
+                  f"Waiting {seconds:.1f} seconds before starting Meta publishing."
+              )
+              time.sleep(seconds)
+          else:
+              print(
+                  f"Scheduled slot: {target_hour:02d}:00 EAT. "
+                  f"Runner started {abs(seconds):.1f} seconds after target; proceeding immediately."
+              )
+
+          print(f"Publishing gate opened at {datetime.now(zone).isoformat(timespec='seconds')}")
+          PY
+
       - name: Validate Facebook publishing credentials
         env:
           FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}

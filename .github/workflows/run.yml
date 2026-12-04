@@ -26,10 +26,10 @@ on:
       - main
   schedule:
     # Start generation 73 minutes before each target publish time.
-    # 03:17 and 06:17 EAT = 00:17 and 03:17 UTC.
-    # The :17 minute avoids the busiest top-of-hour scheduling window.
-    - cron: "17 0 * * *"
-    - cron: "17 3 * * *"
+    # 05:47 and 06:47 EAT = 02:47 and 03:47 UTC.
+    # The publisher waits until 07:00 and 08:00 EAT before starting Meta uploads.
+    - cron: "47 2 * * *"
+    - cron: "47 3 * * *"
   workflow_dispatch:
     inputs:
       script:
