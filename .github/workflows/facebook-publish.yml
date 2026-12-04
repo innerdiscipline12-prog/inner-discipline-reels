@@ -73,6 +73,15 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install publisher dependencies
+        run: pip install -r requirements.txt
+      - name: Ensure ffmpeg is available
+        run: |
+          if command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -version
+          else
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
       - name: Test both publishers
         run: |
           python -m py_compile facebook_publisher.py test_facebook_publisher.py instagram_publisher.py test_instagram_publisher.py cover_intro.py test_cover_intro.py
