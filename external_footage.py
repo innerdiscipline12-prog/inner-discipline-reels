@@ -1,0 +1,347 @@
+"""V35 external stock-footage acquisition with safe local fallback.
+
+Providers are opt-in through GitHub Actions secrets. Search metadata is cached
+for 24 hours, one clip maximum is downloaded per generation, and provider IDs
+are kept in a recent-use ledger to prevent repetition.
+"""
+import hashlib
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+CACHE_VERSION = 1
+CACHE_TTL_SECONDS = 24 * 60 * 60
+MAX_DOWNLOAD_BYTES = 120 * 1024 * 1024
+MIN_VIDEO_BYTES = 100 * 1024
+REQUEST_TIMEOUT = 25
+SEARCH_TIMEOUT = 18
+RECENT_LIMIT = 60
+
+MOOD_QUERIES = {
+    "broken": "man alone reflection emotional struggle cinematic",
+    "morning": "man waking sunrise morning routine cinematic",
+    "dangerous": "man intense training gym discipline cinematic",
+    "rebuild": "man focused deep work desk rebuilding life cinematic",
+    "challenge": "man writing goals journal accountability cinematic",
+}
+
+STOP_WORDS = {
+    "about", "after", "again", "against", "because", "before", "being",
+    "between", "could", "does", "doing", "down", "every", "from", "have",
+    "into", "just", "keep", "like", "more", "most", "must", "never", "only",
+    "over", "same", "should", "that", "their", "them", "then", "there",
+    "these", "they", "this", "those", "through", "under", "until", "very",
+    "what", "when", "where", "which", "while", "with", "would", "your",
+    "you", "the", "and", "for", "are", "was", "were", "not", "but", "can",
+    "will", "his", "her", "him", "our", "out", "too", "has", "had", "its",
+    "man", "men", "life", "know", "feel", "felt", "same",
+}
+
+
+def build_search_query(script):
+    """Create a concise scene-search phrase from mood and spoken content."""
+    mood = str(getattr(script, "mood", "generic") or "generic").lower()
+    base = MOOD_QUERIES.get(mood, "cinematic man discipline self improvement")
+    raw = " ".join([
+        str(getattr(script, "cover", "")),
+        " ".join(getattr(script, "lines", []) or []),
+        str(getattr(script, "title", "")),
+        str(getattr(script, "task", "")),
+    ]).lower()
+    tokens = re.findall(r"[a-z]{4,}", raw)
+    useful = []
+    for token in tokens:
+        if token not in STOP_WORDS and token not in useful:
+            useful.append(token)
+        if len(useful) == 3:
+            break
+    query = " ".join([base] + useful).strip()
+    return query[:100]
+
+
+def _request_json(url, headers=None):
+    request = urllib.request.Request(url, headers=headers or {}, method="GET")
+    with urllib.request.urlopen(request, timeout=SEARCH_TIMEOUT) as response:
+        payload = response.read(8 * 1024 * 1024 + 1)
+    if len(payload) > 8 * 1024 * 1024:
+        raise ValueError("Provider search response exceeded 8 MB.")
+    data = json.loads(payload.decode("utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("Provider returned an invalid JSON object.")
+    return data
+
+
+def _cached_search(provider, query, cache_path, fetcher):
+    path = Path(cache_path)
+    cache = {}
+    try:
+        if path.is_file():
+            cache = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(cache, dict):
+                cache = {}
+    except (OSError, ValueError):
+        cache = {}
+
+    key = "{}:{}".format(provider, query.lower())
+    entry = cache.get(key, {})
+    now = int(time.time())
+    if (
+        isinstance(entry, dict)
+        and entry.get("version") == CACHE_VERSION
+        and now - int(entry.get("cached_at", 0)) < CACHE_TTL_SECONDS
+        and isinstance(entry.get("results"), list)
+    ):
+        return entry["results"], cache, True
+
+    results = fetcher()
+    cache[key] = {
+        "version": CACHE_VERSION,
+        "cached_at": now,
+        "results": results,
+    }
+    # Bound cache growth while retaining the newest entries.
+    cache = dict(sorted(
+        cache.items(),
+        key=lambda item: int(item[1].get("cached_at", 0)) if isinstance(item[1], dict) else 0,
+        reverse=True,
+    )[:40])
+    return results, cache, False
+
+
+def _pexels_search(query, api_key, cache_path):
+    params = urllib.parse.urlencode({
+        "query": query,
+        "orientation": "portrait",
+        "size": "large",
+        "per_page": 30,
+        "page": 1,
+    })
+    url = "https://api.pexels.com/v1/videos/search?" + params
+    data, cache, cached = _cached_search(
+        "pexels", query, cache_path,
+        lambda: _request_json(url, {"Authorization": api_key}).get("videos", []),
+    )
+    return [_normalise_pexels(item) for item in data], cache, cached
+
+
+def _normalise_pexels(item):
+    files = item.get("video_files") or []
+    usable = [
+        f for f in files
+        if f.get("link", "").startswith("https://")
+        and str(f.get("file_type", "")).lower() in ("video/mp4", "video")
+    ]
+    if not usable:
+        return None
+    usable.sort(key=lambda f: (
+        0 if int(f.get("height", 0)) > int(f.get("width", 0)) else 1,
+        -int(f.get("height", 0)),
+        -int(f.get("width", 0)),
+    ))
+    best = usable[0]
+    user = item.get("user") or {}
+    return {
+        "provider": "pexels",
+        "id": str(item.get("id", "")),
+        "download_url": best.get("link"),
+        "source_url": item.get("url", ""),
+        "creator": user.get("name", ""),
+        "creator_url": user.get("url", ""),
+        "width": int(best.get("width", 0)),
+        "height": int(best.get("height", 0)),
+        "duration": int(item.get("duration", 0)),
+        "license": "Pexels License - verify current terms for each use",
+    }
+
+
+def _pixabay_search(query, api_key, cache_path):
+    params = urllib.parse.urlencode({
+        "key": api_key,
+        "q": query,
+        "per_page": 30,
+        "safesearch": "true",
+        "min_width": 720,
+        "min_height": 720,
+        "order": "popular",
+    })
+    url = "https://pixabay.com/api/videos/?" + params
+    data, cache, cached = _cached_search(
+        "pixabay", query, cache_path,
+        lambda: _request_json(url).get("hits", []),
+    )
+    return [_normalise_pixabay(item) for item in data], cache, cached
+
+
+def _normalise_pixabay(item):
+    renditions = item.get("videos") or {}
+    choices = []
+    for quality in ("large", "medium", "small", "tiny"):
+        rendition = renditions.get(quality) or {}
+        link = rendition.get("url", "")
+        if link.startswith("https://"):
+            choices.append((quality, rendition))
+    if not choices:
+        return None
+    choices.sort(key=lambda pair: (
+        0 if int(pair[1].get("height", 0)) > int(pair[1].get("width", 0)) else 1,
+        -int(pair[1].get("height", 0)),
+        -int(pair[1].get("width", 0)),
+    ))
+    quality, best = choices[0]
+    return {
+        "provider": "pixabay",
+        "id": str(item.get("id", "")),
+        "download_url": best.get("url"),
+        "source_url": item.get("pageURL", ""),
+        "creator": item.get("user", ""),
+        "creator_url": "",
+        "width": int(best.get("width", 0)),
+        "height": int(best.get("height", 0)),
+        "duration": int(item.get("duration", 0)),
+        "license": "Pixabay Content License - verify current terms for each use",
+        "quality": quality,
+    }
+
+
+def _candidate_score(item):
+    width = int(item.get("width", 0))
+    height = int(item.get("height", 0))
+    duration = int(item.get("duration", 0))
+    if width < 720 or height < 720 or duration < 8:
+        return -1
+    ratio = width / max(1, height)
+    # Portrait is best for 9:16 Reels; landscape remains usable with a center crop.
+    ratio_penalty = abs(ratio - (9 / 16))
+    return (1000 if height > width else 0) + min(height, 2160) / 10 - ratio_penalty * 500 + min(duration, 60)
+
+
+def _load_history(history_path):
+    try:
+        data = json.loads(Path(history_path).read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            return data
+    except (OSError, ValueError):
+        pass
+    return {"recent_ids": [], "recent_hashes": [], "items": []}
+
+
+def _download_video(candidate, destination):
+    url = candidate.get("download_url", "")
+    if not url.startswith("https://"):
+        raise ValueError("Refusing non-HTTPS stock-video URL.")
+    request = urllib.request.Request(url, headers={"User-Agent": "INNER-Discipline-Visual-Acquisition/35.1"})
+    temp_path = str(destination) + ".part"
+    total = 0
+    try:
+        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT) as response:
+            content_type = response.headers.get("Content-Type", "").lower()
+            if content_type and not (content_type.startswith("video/") or "octet-stream" in content_type):
+                raise ValueError("Provider download was not a video response.")
+            with open(temp_path, "wb") as output:
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > MAX_DOWNLOAD_BYTES:
+                        raise ValueError("Stock video exceeded the 120 MB safety limit.")
+                    output.write(chunk)
+        if total < MIN_VIDEO_BYTES:
+            raise ValueError("Downloaded stock video is too small to be valid.")
+        with open(temp_path, "rb") as source:
+            header = source.read(16)
+        if b"ftyp" not in header[:12]:
+            raise ValueError("Downloaded file does not have an MP4 container signature.")
+        os.replace(temp_path, destination)
+        return total
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+
+
+def acquire_external_footage(script, temp_dir, cache_path, history_path):
+    """Return a validated local MP4 path or None for seamless local fallback."""
+    pixabay_key = os.getenv("PIXABAY_API_KEY", "").strip()
+    pexels_key = os.getenv("PEXELS_API_KEY", "").strip()
+    if not pixabay_key and not pexels_key:
+        print("V35 EXTERNAL FOOTAGE: no provider API key configured; using GitHub library.")
+        return None
+
+    query = build_search_query(script)
+    history = _load_history(history_path)
+    recent_ids = set(history.get("recent_ids", [])[-RECENT_LIMIT:])
+    recent_hashes = set(history.get("recent_hashes", [])[-RECENT_LIMIT:])
+    providers = []
+    if pixabay_key:
+        providers.append(("pixabay", lambda: _pixabay_search(query, pixabay_key, cache_path)))
+    if pexels_key:
+        providers.append(("pexels", lambda: _pexels_search(query, pexels_key, cache_path)))
+
+    for provider, searcher in providers:
+        try:
+            candidates, cache, cached = searcher()
+            Path(cache_path).write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
+            valid = [item for item in candidates if item and item.get("id")]
+            valid.sort(key=_candidate_score, reverse=True)
+            valid = [
+                item for item in valid
+                if _candidate_score(item) >= 0
+                and "{}:{}".format(item["provider"], item["id"]) not in recent_ids
+            ]
+            print("V35 PROVIDER:", provider, "CACHED:", cached, "RESULTS:", len(valid))
+            for candidate in valid:
+                destination = Path(temp_dir) / ("external_{}_{}.mp4".format(provider, candidate["id"]))
+                try:
+                    size = _download_video(candidate, destination)
+                    digest = hashlib.sha256(destination.read_bytes()).hexdigest()
+                    if digest in recent_hashes:
+                        destination.unlink(missing_ok=True)
+                        continue
+                    record = {
+                        "provider": candidate["provider"],
+                        "id": candidate["id"],
+                        "query": query,
+                        "source_url": candidate.get("source_url", ""),
+                        "creator": candidate.get("creator", ""),
+                        "creator_url": candidate.get("creator_url", ""),
+                        "license": candidate.get("license", ""),
+                        "width": candidate.get("width", 0),
+                        "height": candidate.get("height", 0),
+                        "duration": candidate.get("duration", 0),
+                        "bytes": size,
+                        "sha256": digest,
+                        "used_at": int(time.time()),
+                    }
+                    history.setdefault("recent_ids", []).append(
+                        "{}:{}".format(candidate["provider"], candidate["id"])
+                    )
+                    history["recent_ids"] = history["recent_ids"][-RECENT_LIMIT:]
+                    history.setdefault("recent_hashes", []).append(digest)
+                    history["recent_hashes"] = history["recent_hashes"][-RECENT_LIMIT:]
+                    history.setdefault("items", []).append(record)
+                    history["items"] = history["items"][-200:]
+                    Path(history_path).write_text(
+                        json.dumps(history, ensure_ascii=False, indent=2),
+                        encoding="utf-8",
+                    )
+                    print(
+                        "V35 EXTERNAL FOOTAGE SELECTED:",
+                        candidate["provider"], candidate["id"],
+                        "{}x{}".format(candidate["width"], candidate["height"]),
+                        "bytes=", size,
+                    )
+                    return str(destination)
+                except Exception as exc:
+                    print("V35 CANDIDATE REJECTED:", candidate.get("id"), str(exc))
+                    continue
+        except Exception as exc:
+            print("V35 PROVIDER SEARCH FAILED:", provider, str(exc))
+            continue
+
+    print("V35 EXTERNAL FOOTAGE: no suitable external clip; using GitHub library.")
+    return None
