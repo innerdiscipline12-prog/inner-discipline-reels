@@ -64,10 +64,27 @@ def build_search_query(script):
     return query[:100]
 
 
-def _request_json(url, headers=None):
+def _request_json(url, headers=None, sensitive_values=()):
+    """Fetch provider JSON without allowing credentials or signed URLs into logs."""
     request = urllib.request.Request(url, headers=headers or {}, method="GET")
-    with urllib.request.urlopen(request, timeout=SEARCH_TIMEOUT) as response:
-        payload = response.read(8 * 1024 * 1024 + 1)
+    try:
+        with urllib.request.urlopen(request, timeout=SEARCH_TIMEOUT) as response:
+            payload = response.read(8 * 1024 * 1024 + 1)
+    except urllib.error.HTTPError as exc:
+        # Pixabay documents a plain-text error body. Preserve a short, sanitized
+        # description so 403s can be diagnosed without logging the request URL.
+        try:
+            body = exc.read(2048).decode("utf-8", errors="replace")
+        except Exception:
+            body = ""
+        for secret in sensitive_values:
+            if secret:
+                body = body.replace(str(secret), "[REDACTED]")
+        body = re.sub(r"(?i)(key\\s*[=:]\\s*)[^&\\s]+", r"\\1[REDACTED]", body)
+        body = re.sub(r"[\\x00-\\x1f\\x7f]", " ", body)
+        body = " ".join(body.split())[:400]
+        detail = body or "provider returned no error details"
+        raise RuntimeError("HTTP {}: {}".format(exc.code, detail)) from None
     if len(payload) > 8 * 1024 * 1024:
         raise ValueError("Provider search response exceeded 8 MB.")
     data = json.loads(payload.decode("utf-8"))
@@ -172,7 +189,7 @@ def _pixabay_search(query, api_key, cache_path):
     url = "https://pixabay.com/api/videos/?" + params
     data, cache, cached = _cached_search(
         "pixabay", query, cache_path,
-        lambda: _request_json(url).get("hits", []),
+        lambda: _request_json(url, sensitive_values=(api_key,)).get("hits", []),
     )
     return [_normalise_pixabay(item) for item in data], cache, cached
 
