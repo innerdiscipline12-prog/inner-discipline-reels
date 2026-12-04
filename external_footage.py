@@ -66,7 +66,12 @@ def build_search_query(script):
 
 def _request_json(url, headers=None, sensitive_values=()):
     """Fetch provider JSON without allowing credentials or signed URLs into logs."""
-    request = urllib.request.Request(url, headers=headers or {}, method="GET")
+    request_headers = {
+        "Accept": "application/json",
+        "User-Agent": "INNER-Discipline-Visual-Acquisition/35.1",
+    }
+    request_headers.update(headers or {})
+    request = urllib.request.Request(url, headers=request_headers, method="GET")
     try:
         with urllib.request.urlopen(request, timeout=SEARCH_TIMEOUT) as response:
             payload = response.read(8 * 1024 * 1024 + 1)
