@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+from io import BytesIO
 import sys
 import time
 import urllib.error
@@ -11,6 +12,8 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+from PIL import Image, ImageOps
 
 ROOT = Path(__file__).resolve().parent
 OUTPUT_DIR = ROOT / "outputs"
@@ -72,6 +75,71 @@ def _get(url: str, fields: dict[str, str], timeout: int = 60) -> dict[str, Any]:
         raise InstagramPublishError(f"Could not reach Meta: {exc.reason}") from exc
 
 
+
+def load_cover_asset(video_path: Path) -> tuple[Path, str]:
+    base = video_path.with_suffix("")
+    cover_path = Path(f"{base}_cover.png")
+    sidecar = Path(f"{base}_cover_host.json")
+    if not cover_path.is_file() or cover_path.stat().st_size <= 0:
+        raise InstagramPublishError(f"Generated Reel cover is required but missing: {cover_path}")
+    try:
+        data = json.loads(sidecar.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise InstagramPublishError(
+            "No Meta-hosted cover URL was created by the Facebook publishing step."
+        ) from exc
+    except json.JSONDecodeError as exc:
+        raise InstagramPublishError(f"Invalid hosted-cover sidecar: {sidecar}") from exc
+    cover_url = str(data.get("cover_url") or "").strip()
+    if not cover_url.startswith("https://"):
+        raise InstagramPublishError("Hosted Reel cover URL must be a public HTTPS URL.")
+    return cover_path, cover_url
+
+
+def _average_hash(image_bytes: bytes) -> tuple[int, ...]:
+    with Image.open(BytesIO(image_bytes)) as image:
+        image = ImageOps.fit(image.convert("L"), (8, 8))
+        pixels = list(image.getdata())
+    average = sum(pixels) / len(pixels)
+    return tuple(1 if value >= average else 0 for value in pixels)
+
+
+def verify_published_cover(media_id: str, cover_path: Path, token: str) -> dict[str, Any]:
+    """Read back Instagram's published thumbnail and compare it with our cover artwork."""
+    details = _get(
+        f"{GRAPH_BASE}/{urllib.parse.quote(media_id, safe='')}",
+        {
+            "fields": "permalink,media_product_type,thumbnail_url",
+            "access_token": token,
+        },
+    )
+    thumbnail_url = str(details.get("thumbnail_url") or "").strip()
+    if not thumbnail_url.startswith("https://"):
+        raise InstagramPublishError("Instagram did not return a public thumbnail URL for cover verification.")
+    request = urllib.request.Request(thumbnail_url, headers={"User-Agent": "inner-discipline-instagram-publisher/1"})
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            remote_bytes = response.read()
+    except (urllib.error.HTTPError, urllib.error.URLError) as exc:
+        raise InstagramPublishError(f"Could not read back Instagram's published thumbnail: {exc}") from exc
+    try:
+        local_bytes = cover_path.read_bytes()
+        expected = _average_hash(local_bytes)
+        actual = _average_hash(remote_bytes)
+    except Exception as exc:
+        raise InstagramPublishError(f"Could not compare the published thumbnail with the generated cover: {exc}") from exc
+    distance = sum(left != right for left, right in zip(expected, actual))
+    print(f"INSTAGRAM COVER VISUAL MATCH: {64 - distance}/64")
+    if distance > 14:
+        raise InstagramPublishError(
+            "Instagram returned a thumbnail, but it does not visually match the generated cover "
+            f"(average-hash distance {distance}/64)."
+        )
+    print("INSTAGRAM COVER VERIFICATION: published thumbnail visually matches generated cover")
+    return {"status": "accepted", "thumbnail_url": thumbnail_url, "hash_distance": distance}
+
+
+
 def metadata_for(video_path: Path) -> dict[str, str]:
     base = video_path.with_suffix("")
     title_path = Path(f"{base}_title.txt")
@@ -127,15 +195,25 @@ def upload_binary(upload_uri: str, video_path: Path, token: str) -> dict[str, An
     return payload
 
 
-def publish_reel(video_path: Path, account_id: str, token: str, caption: str) -> dict[str, Any]:
+def publish_reel(
+    video_path: Path,
+    account_id: str,
+    token: str,
+    caption: str,
+    cover_url: str,
+    cover_path: Path,
+) -> dict[str, Any]:
     if video_path.suffix.lower() != ".mp4" or not video_path.is_file() or video_path.stat().st_size <= 0:
         raise InstagramPublishError("The selected video must be a non-empty MP4 file.")
+    if not cover_url.startswith("https://"):
+        raise InstagramPublishError("A public HTTPS cover_url is required for Instagram Reels.")
 
     container = _post(f"{GRAPH_BASE}/{urllib.parse.quote(account_id, safe='')}/media", {
         "media_type": "REELS",
         "upload_type": "resumable",
         "caption": caption,
         "share_to_feed": "true",
+        "cover_url": cover_url,
         "access_token": token,
     })
     container_id = str(container.get("id") or "")
@@ -168,17 +246,31 @@ def publish_reel(video_path: Path, account_id: str, token: str, caption: str) ->
     if not media_id:
         raise InstagramPublishError(f"Meta did not confirm Instagram publication: {published}")
 
-    permalink = None
+    result = {
+        "media_id": media_id,
+        "container_id": container_id,
+        "permalink": None,
+        "cover_status": "pending",
+        "cover_error": None,
+    }
     try:
-        details = _get(f"{GRAPH_BASE}/{urllib.parse.quote(media_id, safe='')}", {
-            "fields": "permalink,media_product_type",
-            "access_token": token,
-        })
-        permalink = details.get("permalink")
-    except InstagramPublishError:
-        pass
-
-    return {"media_id": media_id, "container_id": container_id, "permalink": permalink}
+        verification = verify_published_cover(media_id, cover_path, token)
+        result["cover_status"] = verification["status"]
+        result["permalink"] = verification.get("permalink")
+        result["cover_thumbnail_url"] = verification.get("thumbnail_url")
+        result["cover_hash_distance"] = verification.get("hash_distance")
+    except InstagramPublishError as exc:
+        result["cover_error"] = str(exc)
+        print("INSTAGRAM COVER NOT VERIFIED:", result["cover_error"])
+        try:
+            details = _get(f"{GRAPH_BASE}/{urllib.parse.quote(media_id, safe='')}", {
+                "fields": "permalink",
+                "access_token": token,
+            })
+            result["permalink"] = details.get("permalink")
+        except InstagramPublishError:
+            pass
+    return result
 
 
 def register_publication(video_path: Path, result: dict[str, Any]) -> None:
@@ -193,7 +285,23 @@ def register_publication(video_path: Path, result: dict[str, Any]) -> None:
         "permalink": result.get("permalink"),
         "output_base": output_base,
         "published_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "cover_status": result.get("cover_status", "pending"),
+        "cover_error": result.get("cover_error"),
+        "cover_hash_distance": result.get("cover_hash_distance"),
     })
+    REGISTRY_FILE.write_text(json.dumps(registry, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def update_cover_registry(video_path: Path, status: str, error: str | None = None, hash_distance: int | None = None) -> None:
+    registry = load_registry()
+    relative_video = str(video_path.resolve().relative_to(ROOT))
+    output_base = str(Path(relative_video).with_suffix(""))
+    for row in registry:
+        if row.get("output_base") == output_base:
+            row["cover_status"] = status
+            row["cover_error"] = error
+            row["cover_hash_distance"] = hash_distance
+            break
     REGISTRY_FILE.write_text(json.dumps(registry, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
@@ -204,20 +312,39 @@ def main() -> int:
         raise InstagramPublishError(f"Missing {TOKEN_ENV} or {ACCOUNT_ENV}. Configure both in GitHub Actions.")
     video_path = find_latest_video()
     relative_base = str(video_path.resolve().relative_to(ROOT).with_suffix(""))
-    if any(row.get("output_base") == relative_base for row in load_registry()):
-        print(f"SKIPPED: {video_path.name} is already registered as published on Instagram.")
-        return 0
+    cover_path, cover_url = load_cover_asset(video_path)
+    existing = next((row for row in load_registry() if row.get("output_base") == relative_base), None)
+    if existing:
+        if existing.get("cover_status") == "accepted":
+            print(f"SKIPPED: {video_path.name} is already published and its Instagram cover is verified.")
+            return 0
+        try:
+            verification = verify_published_cover(str(existing["media_id"]), cover_path, token)
+            update_cover_registry(video_path, "accepted", hash_distance=verification.get("hash_distance"))
+            print("INSTAGRAM COVER RETRY: published thumbnail now matches generated cover; no duplicate Reel created.")
+            return 0
+        except InstagramPublishError as exc:
+            update_cover_registry(video_path, "pending", str(exc))
+            raise
     metadata = metadata_for(video_path)
-    print(f"Publishing {video_path.name} to Instagram...")
-    result = publish_reel(video_path, account_id, token, metadata["caption"])
+    print(f"Publishing {video_path.name} to Instagram with the generated custom cover...")
+    result = publish_reel(video_path, account_id, token, metadata["caption"], cover_url, cover_path)
     register_publication(video_path, result)
     print(json.dumps({
         "status": "published",
         "instagram_media_id": result["media_id"],
         "permalink": result.get("permalink"),
+        "cover_status": result["cover_status"],
+        "cover_error": result.get("cover_error"),
         "file": video_path.name,
         "registry": REGISTRY_FILE.name,
     }, ensure_ascii=False, indent=2))
+    if result["cover_status"] != "accepted":
+        raise InstagramPublishError(
+            "Instagram Reel was published, but its custom cover was not visually verified. "
+            "The publication ID is saved; rerun this publisher to verify the cover without duplicating the Reel. "
+            + str(result.get("cover_error") or "")
+        )
     return 0
 
 
