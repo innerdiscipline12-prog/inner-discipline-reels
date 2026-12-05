@@ -3,13 +3,15 @@
     "pixabay:363873",
     "pixabay:246924",
     "pixabay:302098",
-    "pixabay:34091"
+    "pixabay:34091",
+    "pixabay:336253"
   ],
   "recent_hashes": [
     "bf8dbab38272b99bb9d6518b1630c7db13273a54e2ea0f189154e60172147807",
     "60d737021b13aaa3bec54e10215816abff037b4b85a7d0ee2adddcee5d544c6d",
     "4b04877dafe93acf15dc01f34097e35800e5b00249dc9580267ab7076b26e212",
-    "69775256825d0978f77ebed172e8feeb52c7d6565a85a0620e86323d1ae251b9"
+    "69775256825d0978f77ebed172e8feeb52c7d6565a85a0620e86323d1ae251b9",
+    "9f58b3059afe77498a11f3b9a8afabefb527c4400e965fa0be4933f7e1340032"
   ],
   "items": [
     {
@@ -71,6 +73,21 @@
       "bytes": 42594893,
       "sha256": "69775256825d0978f77ebed172e8feeb52c7d6565a85a0620e86323d1ae251b9",
       "used_at": 1796469244
+    },
+    {
+      "provider": "pixabay",
+      "id": "336253",
+      "query": "gym workout stop",
+      "source_url": "https://pixabay.com/videos/id-336253/",
+      "creator": "slava_film",
+      "creator_url": "",
+      "license": "Pixabay Content License - verify current terms for each use",
+      "width": 3840,
+      "height": 2160,
+      "duration": 19,
+      "bytes": 20683385,
+      "sha256": "9f58b3059afe77498a11f3b9a8afabefb527c4400e965fa0be4933f7e1340032",
+      "used_at": 1796474346
     }
   ]
 }
