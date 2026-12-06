@@ -59,6 +59,11 @@ class ConsecutiveGeneratorTests(unittest.TestCase):
                 script = gen.build_script_with_quality_retries()
                 caption_full = gen.build_caption(script)
                 caption = caption_full.split("\n\n", 1)[0]
+                hashtags = [word for word in caption_full.split() if word.startswith("#")]
+                self.assertEqual(
+                    len(hashtags), 3,
+                    f"reel {index + 1} must contain exactly three hashtags during the test"
+                )
                 duration = float(getattr(script, "smart_duration", 0))
 
                 self.assertGreaterEqual(duration, 12.0, f"reel {index + 1} is shorter than 12s")
