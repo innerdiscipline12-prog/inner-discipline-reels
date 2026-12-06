@@ -3734,11 +3734,13 @@ def build_caption(script):
     if caption_concept and caption_concept != "general":
         remember_rotation_item("recent_caption_concepts_v32", caption_concept, 12)
     print("V32 CAPTION CONCEPT:", caption_concept, "SIMILARITY:", round(caption_score, 3))
+    # Facebook recommends keeping captions to 2–3 relevant hashtags.
+    # Use exactly three during this 10-Reel test so the experiment is consistent.
     tags = pick_unique_rotated([
-        "#discipline #selfdiscipline #consistency #innerdiscipline #mentalstrength",
-        "#discipline #habits #standards #selfcontrol #growth",
-        "#discipline #routine #focus #mindset #selfrespect",
-        "#innerdiscipline #consistency #selfmastery #habits #growthmindset",
+        "#innerdiscipline #selfdiscipline #consistency",
+        "#innerdiscipline #discipline #selfcontrol",
+        "#innerdiscipline #consistency #mentalstrength",
+        "#innerdiscipline #selfmastery #habits",
     ], memory_key="recent_hashtags_v31_2", max_recent=4)
     print("CAPTION TYPE:", category)
     print("CAPTION:", cap)
