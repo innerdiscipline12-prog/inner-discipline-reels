@@ -330,5 +330,17 @@
     "predicted_duration": 13.5,
     "cover_status": "pending",
     "cover_error": "Facebook Graph read failed (HTTP 400): {\"error\":{\"message\":\"Unsupported get request. Object with ID '1241585131641998' does not exist, cannot be loaded due to missing permissions, or does not support this operation. Please read the Graph API documentation at https:\\/\\/developers.facebook.com\\/docs\\/graph-api\",\"type\":\"GraphMethodException\",\"code\":100,\"error_subcode\":33,\"fbtrace_id\":\"A433KIBDuC0u8IlrQMJCkWt\"}}"
+  },
+  {
+    "video_id": "1182408271005451",
+    "post_id": "122159306709163183",
+    "output_base": "outputs/reel_v33_smart_completion_engine_v31_2_mirror_20261206_123916_20261206_123911_144d8323",
+    "published_at": "2026-12-06T12:43:00+00:00",
+    "category": "mirror",
+    "hook_family": "mirror",
+    "retention_score": 13.3,
+    "predicted_duration": 13.5,
+    "cover_status": "accepted",
+    "cover_error": null
   }
 ]

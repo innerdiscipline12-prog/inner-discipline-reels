@@ -218,5 +218,15 @@
     "cover_status": "accepted",
     "cover_error": null,
     "cover_hash_distance": 0
+  },
+  {
+    "media_id": "18656962555005857",
+    "container_id": "17902431315682425",
+    "permalink": "https://www.instagram.com/reel/Dgm4X2ROT8p/",
+    "output_base": "outputs/reel_v33_smart_completion_engine_v31_2_mirror_20261206_123916_20261206_123911_144d8323",
+    "published_at": "2026-12-06T12:43:33+00:00",
+    "cover_status": "accepted",
+    "cover_error": null,
+    "cover_hash_distance": 0
   }
 ]
