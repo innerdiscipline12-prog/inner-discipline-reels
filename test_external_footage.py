@@ -44,6 +44,45 @@ class ExternalFootageTests(unittest.TestCase):
         self.assertIn("pattern", query)
         self.assertLessEqual(len(query), 100)
 
+    def test_build_search_query_rotates_away_from_recent_scene_queries(self):
+        class Script:
+            mood = "dangerous"
+            cover = "KEEP GOING"
+            lines = ["Train when nobody is watching."]
+            title = ""
+            task = ""
+
+        history = {"items": [{"query": "gym workout training"}]}
+        query = visual.build_search_query(Script(), history)
+        self.assertTrue(query.startswith("boxing training"))
+
+    def test_candidate_ranking_avoids_recent_creators_when_alternatives_exist(self):
+        def candidate(clip_id, creator, score_height):
+            return {
+                "provider": "pixabay", "id": clip_id, "creator": creator,
+                "width": 1080, "height": score_height, "duration": 18,
+            }
+
+        recent = [{"creator": "blackmarketmusic"}]
+        candidates = [
+            candidate("same-creator", "BlackMarketMusic", 1920),
+            candidate("new-creator-a", "creator_a", 1800),
+            candidate("new-creator-b", "creator_b", 1700),
+        ]
+        ranked = visual._rank_diverse_candidates(candidates, recent)
+        self.assertNotEqual(ranked[0]["creator"].casefold(), "blackmarketmusic")
+        self.assertEqual({item["id"] for item in ranked[:2]}, {"new-creator-a", "new-creator-b"})
+
+    def test_candidate_ranking_rotates_within_strong_quality_pool(self):
+        candidates = [
+            {"provider": "pixabay", "id": str(i), "creator": "creator_" + str(i),
+             "width": 1080, "height": 1900 - i * 10, "duration": 18}
+            for i in range(4)
+        ]
+        first = visual._rank_diverse_candidates(candidates, [])
+        second = visual._rank_diverse_candidates(candidates, [{"id": "old"}])
+        self.assertNotEqual(first[0]["id"], second[0]["id"])
+
     def test_pixabay_response_normalises_best_portrait_rendition(self):
         item = {
             "id": 123,

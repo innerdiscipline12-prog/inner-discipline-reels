@@ -30,6 +30,15 @@ MOOD_QUERIES = {
     "rebuild": "man working",
     "challenge": "writing journal",
 }
+# Rotate across genuinely different scene concepts. Recent query history is
+# persisted in the same usage ledger as selected clips.
+MOOD_QUERY_VARIANTS = {
+    "broken": ("man thinking", "man alone cinematic", "solitary man night", "man reflecting"),
+    "morning": ("morning routine", "sunrise running", "early morning city", "man waking up"),
+    "dangerous": ("gym workout", "boxing training", "running athlete", "weight training"),
+    "rebuild": ("man working", "construction work", "man training alone", "focused work"),
+    "challenge": ("writing journal", "man journaling", "writing notebook", "planning desk"),
+}
 MOOD_FALLBACK_QUERIES = {
     "broken": "man alone",
     "morning": "sunrise",
@@ -51,10 +60,22 @@ STOP_WORDS = {
 }
 
 
-def build_search_query(script):
-    """Create a concise scene-search phrase from mood and spoken content."""
+def build_search_query(script, history=None):
+    """Create a concise scene-search phrase, rotating away from recent searches."""
     mood = str(getattr(script, "mood", "generic") or "generic").lower()
-    base = MOOD_QUERIES.get(mood, "cinematic man discipline self improvement")
+    variants = MOOD_QUERY_VARIANTS.get(
+        mood, ("cinematic man discipline", "man training outdoors", "focused man working", "man walking alone")
+    )
+    recent_queries = [
+        str(item.get("query", "")).lower()
+        for item in (history or {}).get("items", [])[-10:]
+        if isinstance(item, dict)
+    ]
+    base = next(
+        (term for term in variants
+         if not any(query == term.lower() or query.startswith(term.lower() + " ") for query in recent_queries)),
+        variants[0],
+    )
     raw = " ".join([
         str(getattr(script, "cover", "")),
         " ".join(getattr(script, "lines", []) or []),
@@ -289,6 +310,35 @@ def _load_history(history_path):
     return {"recent_ids": [], "recent_hashes": [], "items": []}
 
 
+def _rank_diverse_candidates(candidates, history_items):
+    """Prefer unseen creators, then rotate among similarly strong candidates."""
+    recent_creators = {
+        str(item.get("creator", "")).strip().casefold()
+        for item in history_items[-10:]
+        if isinstance(item, dict) and str(item.get("creator", "")).strip()
+    }
+    fresh_creator_candidates = [
+        item for item in candidates
+        if not str(item.get("creator", "")).strip()
+        or str(item.get("creator", "")).strip().casefold() not in recent_creators
+    ]
+    pool = fresh_creator_candidates or list(candidates)
+    pool.sort(key=_candidate_score, reverse=True)
+    if not pool:
+        return []
+
+    # Keep quality high while avoiding a rigid "always take the top score" rule.
+    best_score = _candidate_score(pool[0])
+    strong_pool = [
+        item for item in pool
+        if _candidate_score(item) >= best_score - 25
+    ][:8]
+    offset = len(history_items) % len(strong_pool)
+    rotated = strong_pool[offset:] + strong_pool[:offset]
+    selected_ids = {id(item) for item in strong_pool}
+    return rotated + [item for item in pool if id(item) not in selected_ids]
+
+
 def _download_video(candidate, destination):
     url = candidate.get("download_url", "")
     if not url.startswith("https://"):
@@ -331,8 +381,8 @@ def acquire_external_footage(script, temp_dir, cache_path, history_path):
         print("V35 EXTERNAL FOOTAGE: no provider API key configured; using GitHub library.")
         return None
 
-    query = build_search_query(script)
     history = _load_history(history_path)
+    query = build_search_query(script, history)
     recent_ids = set(history.get("recent_ids", [])[-RECENT_LIMIT:])
     recent_hashes = set(history.get("recent_hashes", [])[-RECENT_LIMIT:])
     providers = []
@@ -362,8 +412,17 @@ def acquire_external_footage(script, temp_dir, cache_path, history_path):
                 "QUALITY_ACCEPTED:", len(valid),
                 "AFTER_RECENT_DUPLICATE_FILTER:", len(recent_filtered),
             )
-            valid = recent_filtered
-            valid.sort(key=_candidate_score, reverse=True)
+            valid = _rank_diverse_candidates(recent_filtered, history.get("items", []))
+            recent_creator_names = [
+                str(item.get("creator", "")).strip()
+                for item in history.get("items", [])[-10:]
+                if isinstance(item, dict) and str(item.get("creator", "")).strip()
+            ]
+            print(
+                "V35 CREATOR DIVERSITY:",
+                "RECENT_CREATORS:", len(set(name.casefold() for name in recent_creator_names)),
+                "CANDIDATE_ORDER:", [item.get("id") for item in valid[:8]],
+            )
             for candidate in valid:
                 destination = Path(temp_dir) / ("external_{}_{}.mp4".format(provider, candidate["id"]))
                 try:
