@@ -52,7 +52,7 @@ class ExternalFootageTests(unittest.TestCase):
             title = ""
             task = ""
 
-        history = {"items": [{"query": "gym workout"}]}
+        history = {"items": [{"query": "gym workout training"}]}
         query = visual.build_search_query(Script(), history)
         self.assertTrue(query.startswith("boxing training"))
 
