@@ -66,12 +66,16 @@ def build_search_query(script, history=None):
     variants = MOOD_QUERY_VARIANTS.get(
         mood, ("cinematic man discipline", "man training outdoors", "focused man working", "man walking alone")
     )
-    recent_queries = {
+    recent_queries = [
         str(item.get("query", "")).lower()
         for item in (history or {}).get("items", [])[-10:]
         if isinstance(item, dict)
-    }
-    base = next((term for term in variants if term.lower() not in recent_queries), variants[0])
+    ]
+    base = next(
+        (term for term in variants
+         if not any(query == term.lower() or query.startswith(term.lower() + " ") for query in recent_queries)),
+        variants[0],
+    )
     raw = " ".join([
         str(getattr(script, "cover", "")),
         " ".join(getattr(script, "lines", []) or []),
