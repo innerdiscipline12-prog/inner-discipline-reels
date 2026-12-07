@@ -3,19 +3,23 @@ from functools import lru_cache
 import os
 import subprocess
 
+import imageio_ffmpeg
+
 
 @lru_cache(maxsize=512)
 def _probe_first_frame(path, mtime_ns, size):
+    # Use the exact FFmpeg binary MoviePy uses, and scan the whole clip.
     command = [
-        "ffmpeg", "-nostdin", "-v", "error", "-i", path,
-        "-map", "0:v:0", "-frames:v", "1", "-f", "null", "-"
+        imageio_ffmpeg.get_ffmpeg_exe(),
+        "-nostdin", "-v", "error", "-xerror", "-i", path,
+        "-map", "0:v:0", "-f", "null", "-"
     ]
     try:
         result = subprocess.run(
             command,
             capture_output=True,
             text=True,
-            timeout=20,
+            timeout=45,
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
