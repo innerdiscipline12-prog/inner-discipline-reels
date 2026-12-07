@@ -22,6 +22,7 @@ from cinematic_engine import inspect_frames
 
 VISION_MODEL = os.getenv("CINEMATIC_VISION_MODEL", "gemini-3.8-flash")
 MAX_CANDIDATES = 5
+MAX_CANDIDATES_PER_REQUEST = 2
 FRAMES_PER_CANDIDATE = 4
 MINIMUM_COMPOSITE_SCORE = 6.5
 HARD_THRESHOLDS = {
@@ -379,24 +380,36 @@ def rank_video_candidates(
             "reason": "No candidate passed the V1 technical footage gate.",
         }
 
-    payload = _build_payload(prepared, script)
     caller = request_fn or _call_gemini_interactions
-    response = caller(payload, key)
-    structured = _extract_structured_result(response)
-    reviews = structured.get("candidates")
-    if not isinstance(reviews, list):
-        raise RuntimeError("Cinematic vision response omitted the candidate review list.")
-
+    expected_ids = {item["candidate_id"] for item in prepared}
     by_id = {}
-    for review in reviews:
-        if not isinstance(review, dict):
-            raise RuntimeError("Cinematic vision returned an invalid candidate review.")
-        candidate_id = str(review.get("candidate_id", ""))
-        if candidate_id not in {item["candidate_id"] for item in prepared} or candidate_id in by_id:
-            raise RuntimeError("Cinematic vision returned an unknown or duplicate candidate ID.")
-        by_id[candidate_id] = review
 
-    if set(by_id) != {item["candidate_id"] for item in prepared}:
+    # Keep each provider request small while preserving the full candidate pool.
+    # Every candidate is still reviewed; scores are combined and ranked globally.
+    for start in range(0, len(prepared), MAX_CANDIDATES_PER_REQUEST):
+        batch = prepared[start:start + MAX_CANDIDATES_PER_REQUEST]
+        payload = _build_payload(batch, script)
+        response = caller(payload, key)
+        structured = _extract_structured_result(response)
+        reviews = structured.get("candidates")
+        if not isinstance(reviews, list):
+            raise RuntimeError("Cinematic vision response omitted the candidate review list.")
+
+        batch_ids = {item["candidate_id"] for item in batch}
+        batch_reviews = set()
+        for review in reviews:
+            if not isinstance(review, dict):
+                raise RuntimeError("Cinematic vision returned an invalid candidate review.")
+            candidate_id = str(review.get("candidate_id", ""))
+            if candidate_id not in batch_ids or candidate_id in by_id or candidate_id in batch_reviews:
+                raise RuntimeError("Cinematic vision returned an unknown or duplicate candidate ID.")
+            by_id[candidate_id] = review
+            batch_reviews.add(candidate_id)
+
+        if batch_reviews != batch_ids:
+            raise RuntimeError("Cinematic vision did not review every candidate in a request batch.")
+
+    if set(by_id) != expected_ids:
         raise RuntimeError("Cinematic vision did not review every submitted candidate.")
 
     ranked = list(preliminary)
