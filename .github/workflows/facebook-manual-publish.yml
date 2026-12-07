@@ -39,29 +39,25 @@ jobs:
         run: |
           python - <<'PY'
           import json, os, subprocess
+          from publisher_run_resolver import resolve_generator_run
+
           supplied = os.environ["SOURCE_RUN_INPUT"].strip()
-          if not supplied.isdigit():
-              raise SystemExit("Enter the numeric generator run number (for example 764) or its internal GitHub run ID.")
           repo = os.environ["GITHUB_REPOSITORY"]
+          workflow = json.loads(subprocess.check_output([
+              "gh", "api", f"repos/{repo}/actions/workflows/run.yml"
+          ], text=True))
           listing = json.loads(subprocess.check_output([
               "gh", "api", f"repos/{repo}/actions/runs?branch=main&per_page=100"
           ], text=True))
-          matches = [
-              r for r in listing.get("workflow_runs", [])
-              if r.get("name") == "Inner Discipline"
-              and r.get("head_branch") == "main"
-              and (str(r.get("run_number")) == supplied or str(r.get("id")) == supplied)
-          ]
-          if len(matches) != 1:
-              raise SystemExit(
-                  f"Could not uniquely find an INNER Discipline generator run matching {supplied!r} "
-                  "on main. Check the run number and try again."
+          try:
+              run = resolve_generator_run(
+                  listing.get("workflow_runs", []),
+                  workflow["id"],
+                  supplied,
+                  branch="main",
               )
-          run = matches[0]
-          if run.get("conclusion") != "success":
-              raise SystemExit(f"Generator run {run.get('run_number')} is not successful: {run.get('conclusion')!r}")
-          if run.get("event") not in ("schedule", "workflow_dispatch"):
-              raise SystemExit(f"Unsupported generator event: {run.get('event')!r}")
+          except ValueError as exc:
+              raise SystemExit(str(exc))
           artifacts = json.loads(subprocess.check_output([
               "gh", "api", f"repos/{repo}/actions/runs/{run['id']}/artifacts"
           ], text=True))
@@ -107,8 +103,8 @@ jobs:
 
       - name: Test Facebook publisher
         run: |
-          python -m py_compile facebook_publisher.py test_facebook_publisher.py
-          python -m unittest -v test_facebook_publisher.py
+          python -m py_compile facebook_publisher.py test_facebook_publisher.py publisher_run_resolver.py test_publisher_run_resolver.py
+          python -m unittest -v test_facebook_publisher.py test_publisher_run_resolver.py
 
       - name: Verify token can access the configured Facebook Page
         env:
