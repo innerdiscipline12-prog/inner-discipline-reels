@@ -19,7 +19,7 @@ from PIL import Image
 
 from cinematic_engine import inspect_frames
 
-VISION_MODEL = os.getenv("CINEMATIC_VISION_MODEL", "gpt-6.1-terra")
+VISION_MODEL = os.getenv("CINEMATIC_VISION_MODEL", "gemini-3.8-flash")
 MAX_CANDIDATES = 5
 FRAMES_PER_CANDIDATE = 4
 MINIMUM_COMPOSITE_SCORE = 6.5
@@ -141,6 +141,7 @@ def _response_schema():
 
 
 def _build_payload(candidates, script, model=None):
+    """Build a Gemini Interactions API request with sampled image frames."""
     context = _script_context(script)
     instructions = (
         "You are the visual editor for INNER Discipline, a premium, dark, "
@@ -164,61 +165,54 @@ def _build_payload(candidates, script, model=None):
         "because the subject is a man or the clip is dark. Return only the "
         "requested structured scores and concise evidence-based reasons."
     )
-    content = [{
-        "type": "input_text",
+    parts = [{
+        "type": "text",
         "text": (
             instructions + "\n\nREEL SCRIPT CONTEXT:\n" +
             json.dumps(context, ensure_ascii=False) +
-            "\n\nEvaluate these candidates. Each image is labelled with its "
-            "candidate ID and sample timestamp. Judge the sequence of frames "
+            "\n\nEvaluate these candidates. Each image is labelled with its " 
+            "candidate ID and sample timestamp. Judge the sequence of frames " 
             "as one short clip, not as unrelated still images."
         ),
     }]
     for candidate in candidates:
         for frame_number, frame in enumerate(candidate["frames"], start=1):
-            content.append({
-                "type": "input_text",
-                "text": (
-                    "CANDIDATE {} — FRAME {} — {:.2f}s".format(
-                        candidate["candidate_id"],
-                        frame_number,
-                        frame["time_seconds"],
-                    )
+            parts.append({
+                "type": "text",
+                "text": "CANDIDATE {} — FRAME {} — {:.2f}s".format(
+                    candidate["candidate_id"], frame_number, frame["time_seconds"]
                 ),
             })
-            content.append({
-                "type": "input_image",
-                "image_url": _encode_frame_data_url(frame["image"]),
-                "detail": "high",
+            data_url = _encode_frame_data_url(frame["image"])
+            parts.append({
+                "type": "image",
+                "data": data_url.split(",", 1)[1],
+                "mime_type": "image/jpeg",
             })
 
     return {
         "model": model or VISION_MODEL,
-        "reasoning": {"effort": "low"},
-        "max_output_tokens": 1800,
-        "input": [{"role": "user", "content": content}],
-        "text": {
-            "format": {
-                "type": "json_schema",
-                "name": "inner_discipline_cinematic_review",
-                "strict": True,
-                "schema": _response_schema(),
-            }
+        "input": parts,
+        "response_format": {
+            "type": "text",
+            "mime_type": "application/json",
+            "schema": _response_schema(),
         },
     }
 
 
-def _call_openai_responses(payload, api_key):
-    """Call the Responses API without logging credentials or image payloads."""
+def _call_gemini_interactions(payload, api_key):
+    """Call Gemini's Interactions API without logging credentials or image data."""
     body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
     if len(body) > MAX_REQUEST_BYTES:
         raise RuntimeError("Cinematic vision request exceeded the configured size limit.")
 
     request = urllib.request.Request(
-        "https://api.openai.com/v1/responses",
+        "https://generativelanguage.googleapis.com/v1beta/interactions",
         data=body,
         headers={
-            "Authorization": "Bearer " + api_key,
+            "x-goog-api-key": api_key,
+            "Api-Revision": "2026-05-20",
             "Content-Type": "application/json",
             "Accept": "application/json",
         },
@@ -235,19 +229,26 @@ def _call_openai_responses(payload, api_key):
         detail = re.sub(r"[\x00-\x1f\x7f]", " ", detail)
         detail = " ".join(detail.split())[:300]
         raise RuntimeError(
-            "Cinematic vision API returned HTTP {}: {}".format(exc.code, detail)
+            "Gemini vision API returned HTTP {}: {}".format(exc.code, detail)
         ) from None
     except (urllib.error.URLError, TimeoutError) as exc:
         raise RuntimeError(
-            "Cinematic vision API request failed: {}".format(type(exc).__name__)
+            "Gemini vision API request failed: {}".format(type(exc).__name__)
         ) from None
 
     if len(raw) > 4 * 1024 * 1024:
-        raise RuntimeError("Cinematic vision API response exceeded 4 MB.")
+        raise RuntimeError("Gemini vision API response exceeded 4 MB.")
     try:
-        return json.loads(raw.decode("utf-8"))
+        result = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
-        raise RuntimeError("Cinematic vision API returned invalid JSON.") from None
+        raise RuntimeError("Gemini vision API returned invalid JSON.") from None
+    if result.get("status") not in (None, "completed"):
+        raise RuntimeError(
+            "Gemini vision interaction did not complete (status: {}).".format(
+                result.get("status")
+            )
+        )
+    return result
 
 
 def _extract_structured_result(response):
@@ -257,11 +258,12 @@ def _extract_structured_result(response):
         raw_text = response["output_text"]
     else:
         text_parts = []
-        for item in (response.get("output", []) if isinstance(response, dict) else []):
-            if item.get("type") != "message":
+        steps = response.get("steps", []) if isinstance(response, dict) else []
+        for step in steps:
+            if step.get("type") != "model_output":
                 continue
-            for part in item.get("content", []):
-                if part.get("type") == "output_text":
+            for part in step.get("content", []):
+                if part.get("type") == "text":
                     text_parts.append(part.get("text", ""))
         raw_text = "\n".join(text_parts)
     if not raw_text:
@@ -310,10 +312,10 @@ def rank_video_candidates(
     Technical V1 checks run first. Vision/API failures raise rather than silently
     falling back to uninspected footage when this function is invoked.
     """
-    key = (api_key if api_key is not None else os.getenv("OPENAI_API_KEY", "")).strip()
+    key = (api_key if api_key is not None else os.getenv("GEMINI_API_KEY", "")).strip()
     if not key:
         raise RuntimeError(
-            "CINEMATIC VISION REQUIRED: OPENAI_API_KEY is missing. "
+            "CINEMATIC VISION REQUIRED: GEMINI_API_KEY is missing. "
             "Configure the GitHub Actions secret before generating publishable Reels."
         )
 
@@ -357,7 +359,7 @@ def rank_video_candidates(
         }
 
     payload = _build_payload(prepared, script)
-    caller = request_fn or _call_openai_responses
+    caller = request_fn or _call_gemini_interactions
     response = caller(payload, key)
     structured = _extract_structured_result(response)
     reviews = structured.get("candidates")
