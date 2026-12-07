@@ -42,7 +42,9 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(path, "123/video_insights")
         self.assertEqual(params["period"], "lifetime")
         self.assertEqual(params["metric"], "fb_reels_total_plays")
-        self.assertNotIn("test", json.dumps(params))
+        # The token must be passed to Meta for authentication. The collector
+        # must not print it; this unit test only verifies the request payload.
+        self.assertEqual(params["access_token"], "test")
 
     def test_discovery_probes_metrics_individually_and_keeps_supported(self):
         registry = [{"video_id": "old"}, {"video_id": "latest"}]
