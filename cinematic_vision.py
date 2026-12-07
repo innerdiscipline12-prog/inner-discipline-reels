@@ -193,6 +193,7 @@ def _build_payload(candidates, script, model=None):
     return {
         "model": model or VISION_MODEL,
         "input": parts,
+        "store": False,
         "response_format": {
             "type": "text",
             "mime_type": "application/json",
