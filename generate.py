@@ -28,6 +28,7 @@ from originality import assert_novel, retention_hook_score, select_novel_candida
 from external_footage import acquire_external_footage
 from cover_quality import select_cover
 from cover_intro import embed_cover_intro
+from cinematic_engine import inspect_frames, apply_cinematic_grade as cinematic_grade
 from retention_engine import (
     build_performance_profile,
     hook_family,
@@ -2721,6 +2722,30 @@ def make_logo_frame():
 
 def prepare_background(video_path, duration):
     bg = VideoFileClip(video_path)
+    # CINEMATIC ENGINE V1: inspect real source frames before any crop, grade or render.
+    # A failed source is rejected; the publishing pipeline must never receive it.
+    try:
+        sample_times = np.linspace(0.08, max(0.08, bg.duration - 0.08), 5)
+        source_frames = [
+            bg.get_frame(float(min(max(t, 0.0), max(0.0, bg.duration - 0.01))))
+            for t in sample_times
+        ]
+        inspection = inspect_frames(source_frames)
+        print(
+            "CINEMATIC SOURCE GATE:",
+            "PASS" if inspection["passed"] else "REJECT",
+            "SCORE:", inspection["score"],
+            "SAMPLES:", inspection["sample_count"],
+            "REASON:", inspection["reason"],
+        )
+        if not inspection["passed"]:
+            raise RuntimeError(
+                "CINEMATIC SOURCE GATE FAILED: refusing to render or publish "
+                "footage that does not meet the technical visual-quality floor."
+            )
+    except Exception:
+        bg.close()
+        raise
 
     ratio = bg.w / bg.h
     target = W / H
@@ -2752,13 +2777,15 @@ def make_vignette():
 
 
 def apply_cinematic_grade(frame):
-    f = frame.astype(np.float32)
-    f = (f - 128) * CINEMATIC_CONTRAST + 128
-    f = f + CINEMATIC_BRIGHTNESS + CINEMATIC_SHADOW_LIFT
-    gray = f.mean(axis=2, keepdims=True)
-    f = gray + (f - gray) * CINEMATIC_SATURATION
-    f = np.minimum(f, CINEMATIC_HIGHLIGHT_CAP)
-    return np.clip(f, 0, 255).astype(np.uint8)
+    # One consistent INNER Discipline film treatment on every rendered frame.
+    return cinematic_grade(
+        frame,
+        contrast=CINEMATIC_CONTRAST,
+        brightness=CINEMATIC_BRIGHTNESS,
+        saturation=CINEMATIC_SATURATION,
+        highlight_cap=CINEMATIC_HIGHLIGHT_CAP,
+        shadow_lift=CINEMATIC_SHADOW_LIFT,
+    )
 
 
 def add_film_grain(frame, t):
