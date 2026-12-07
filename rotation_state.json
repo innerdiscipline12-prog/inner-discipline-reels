@@ -24,6 +24,7 @@
     "series"
   ],
   "recent_backgrounds": [
+    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg4.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg3.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg2.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg5.mp4",
@@ -31,15 +32,14 @@
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg4.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg3.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg6.mp4",
-    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg2.mp4",
-    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg5.mp4"
+    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg2.mp4"
   ],
   "background_cursor": {
     "global": 2,
     "scene_broken": 5,
-    "scene_dangerous": 3
+    "scene_dangerous": 4
   },
-  "updated_at": "2026-12-07T14:15:34",
+  "updated_at": "2026-12-07T16:04:51",
   "recent_series_intros": [
     "the work is simple.",
     "do this without negotiation."
@@ -768,11 +768,11 @@
     "#innerdiscipline #selfdiscipline #consistency"
   ],
   "recent_hook_variants_v31_2": [
+    "this is the pattern.",
     "you know what this is.",
     "you noticed it early.",
     "you knew before it hurt.",
     "you felt the shift.",
-    "this is the pattern.",
     "the cost eventually arrives.",
     "here is what changed.",
     "you saw this coming.",
@@ -787,6 +787,15 @@
     "small weakness compounds."
   ],
   "recent_smart_scripts_v32": [
+    "you felt the warning. | the pattern was visible. | you delayed the correction. | now the habit feels normal.",
+    "you keep explaining. | the same pattern. | with better words. | you can make the excuse sound intelligent. | you can make delay sound strategic. | but the routine still knows. | what really happened. | so do you.",
+    "what most people miss. | is the first warning. | not the final failure. | not the public result. | the small private slip. | that stopped bothering them. | that is where the damage starts.",
+    "this is what happens. | you keep restarting. | the emotion returns. | the plan looks new. | the promise sounds serious. | but the system stays the same. | so the pattern returns. | every time.",
+    "you called it tomorrow. | again. | then again. | then tomorrow became a pattern. | then the pattern became proof. | the problem is not time. | it is the standard. | that keeps moving.",
+    "the real problem is quieter. | is not motivation. | motivation comes and goes. | the real problem is the routine. | you keep protecting. | with excuses. | that sound reasonable. | but still cost you.",
+    "the real test. | is not the beginning. | it is the repetition. | after the mood fades. | after comfort speaks. | after nobody is watching. | that is where identity forms. | not before.",
+    "you're avoiding it. | not because it is impossible. | because it demands proof. | and proof removes excuses. | that is why it feels heavy. | but that is also why it works. | start with the truth. | then repeat it.",
+    "you felt that drop. | that small loss of respect. | after you broke your word. | after you chose comfort. | after you said tomorrow again. | that feeling was feedback. | not weakness. | listen to it.",
     "you saw the slide. | one exception became easier. | then another followed. | that is how standards fall.",
     "the day you don't feel it. | nothing is wrong. | the mood simply left. | discipline continues anyway.",
     "what delay takes. | it takes time first. | then options. | eventually it takes trust.",
@@ -807,18 +816,10 @@
     "you let it slide. | once. | then again. | then it stopped feeling wrong. | then the habit got stronger. | then the standard got weaker. | then the result made sense. | that is how it happens.",
     "you felt the shift. | before the result changed. | before anyone noticed. | before the habit looked serious. | something in you already knew. | that was not random. | that was the first signal. | most people ignore it.",
     "you watched it happen. | the routine got weaker. | the excuses got easier. | the standard moved lower. | you noticed it early. | then you called it temporary. | temporary became normal. | that is how drift wins.",
-    "you keep protecting it. | the excuse sounds reasonable. | the result keeps exposing it. | that is the pattern.",
-    "the cost finds you. | even when nobody sees the choice. | even when the excuse sounds valid. | even when you call it temporary. | the pattern still records it. | the result still follows. | that is why discipline matters. | before it hurts.",
-    "the second decision matters. | the first one feels powerful. | the next one feels ordinary. | ordinary is where standards live.",
-    "the damage grows. | when you keep excusing it. | small habits become normal. | normal becomes identity. | identity becomes results. | then you call it life. | that is the danger. | correct it early.",
-    "what most people miss. | is the first warning. | not the final failure. | not the public result. | the small private slip. | that stopped bothering them. | that is where the damage starts.",
-    "you keep lowering it. | with the same standard. | you already decided. | then the mood changed. | then the excuse sounded reasonable. | then the standard moved again. | that is why the result looks familiar. | nothing changed at the root.",
-    "the standard slipped. | not in one big failure. | not where people could see it. | it slipped in small private choices. | one exception became two. | two became normal. | normal became identity. | that is how it happens.",
-    "the part you avoid. | is the part that changes you. | not the plan. | not the quote. | not the announcement. | the proof. | repeated quietly. | when nobody claps.",
-    "the first win fades. | the routine remains. | that is the real test. | keep the standard anyway.",
-    "the hard part starts here. | is not starting. | starting feels good. | starting gives you hope. | starting makes you feel changed. | the hardest part is continuing. | when nobody is watching. | and no mood is helping."
+    "you keep protecting it. | the excuse sounds reasonable. | the result keeps exposing it. | that is the pattern."
   ],
   "recent_smart_final_scripts_v32": [
+    "you felt the warning. | the pattern was visible. | you delayed the correction. | now the habit feels normal.",
     "you saw the slide. | one exception became easier. | then another followed. | that is how standards fall.",
     "the day you don't feel it. | nothing is wrong. | the mood simply left. | discipline continues anyway.",
     "the part after yes. | promises feel powerful. | repetition makes them expensive. | proof is what remains.",
@@ -847,13 +848,12 @@
     "comfort has a cost. | repeated weakness becomes regret. | that is the price. | pay attention.",
     "you broke it quietly. | then trust got weaker. | then discipline felt harder. | that is the cost.",
     "delay takes options. | one day feels harmless. | repeated delay narrows choices. | that is the hidden cost.",
-    "you knew before it hurt. | the part you avoid is obedience. | especially when comfort gets loud, that is where discipline begins.",
-    "you broke your word. | nobody else needed to know. | you still recorded the choice. | trust starts there."
+    "you knew before it hurt. | the part you avoid is obedience. | especially when comfort gets loud, that is where discipline begins."
   ],
   "recent_smart_concepts_v32": [
+    "consistency",
     "standards",
     "emotional_control",
-    "consistency",
     "excuses",
     "procrastination",
     "recovery",
@@ -863,6 +863,7 @@
     "environment"
   ],
   "recent_smart_covers_v32": [
+    "small costs stack up",
     "you're avoiding it",
     "your future pays",
     "consistency has a sound",
@@ -889,10 +890,10 @@
     "nothing stays small",
     "the truth got quiet",
     "comfort sends a bill",
-    "weakness compounds",
-    "later gets expensive"
+    "weakness compounds"
   ],
   "recent_captions_v32": [
+    "a private exception can become a public pattern if you keep granting it permission.",
     "the habit you defend today may be the limit you regret tomorrow.",
     "the promise gets you moving. the routine decides whether you arrive.",
     "reliable effort looks unimpressive in the moment and powerful in retrospect.",
@@ -951,15 +952,14 @@
     "the question is not whether you know your pattern. it is whether you are willing to interrupt it today.",
     "self-respect is built in moments that offer no applause. keep the promise when breaking it would be easier.",
     "the damage is often gradual, which makes it easy to dismiss. measure the pattern, not just the latest incident.",
-    "starting can feel powerful because the decision is new. discipline is proven later, when the same task stops feeling special.",
-    "the plan is only the opening move. the result depends on what you do when the plan becomes ordinary."
+    "starting can feel powerful because the decision is new. discipline is proven later, when the same task stops feeling special."
   ],
   "recent_caption_concepts_v32": [
+    "identity",
     "procrastination",
     "consistency",
     "physical_effort",
     "comfort",
-    "identity",
     "standards",
     "leadership",
     "excuses",
@@ -967,6 +967,7 @@
     "boundaries"
   ],
   "recent_cover_quality_v1": [
+    "VISIBLE STANDARD",
     "YOU'RE AVOIDING IT",
     "WEAK MORNING",
     "PRIVATE PROOF",
