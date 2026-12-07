@@ -66,7 +66,7 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(len(mocked.call_args_list), len(fb.REEL_METRICS))
 
     def test_discovery_skips_reel_with_nonexistent_object_edge(self):
-        registry = [{"video_id": "bad"}, {"video_id": "good"}]
+        registry = [{"video_id": "good"}, {"video_id": "bad"}]
 
         def fake_api(path, params):
             if path.startswith("good/"):
