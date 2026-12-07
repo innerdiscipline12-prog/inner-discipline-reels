@@ -10,6 +10,7 @@ import io
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 
@@ -40,6 +41,8 @@ SCORE_WEIGHTS = {
     "brand_fit": 0.05,
 }
 REQUEST_TIMEOUT_SECONDS = 90
+MAX_API_ATTEMPTS = 4
+RETRYABLE_HTTP_STATUSES = {429, 500, 502, 503, 504}
 MAX_REQUEST_BYTES = 18 * 1024 * 1024
 
 
@@ -219,23 +222,40 @@ def _call_gemini_interactions(payload, api_key):
         },
         method="POST",
     )
-    try:
-        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
-            raw = response.read(4 * 1024 * 1024 + 1)
-    except urllib.error.HTTPError as exc:
+    for attempt in range(MAX_API_ATTEMPTS):
         try:
-            detail = exc.read(1200).decode("utf-8", errors="replace")
-        except Exception:
-            detail = "provider returned no error details"
-        detail = re.sub(r"[\x00-\x1f\x7f]", " ", detail)
-        detail = " ".join(detail.split())[:300]
-        raise RuntimeError(
-            "Gemini vision API returned HTTP {}: {}".format(exc.code, detail)
-        ) from None
-    except (urllib.error.URLError, TimeoutError) as exc:
-        raise RuntimeError(
-            "Gemini vision API request failed: {}".format(type(exc).__name__)
-        ) from None
+            with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+                raw = response.read(4 * 1024 * 1024 + 1)
+            break
+        except urllib.error.HTTPError as exc:
+            try:
+                detail = exc.read(1200).decode("utf-8", errors="replace")
+            except Exception:
+                detail = "provider returned no error details"
+            detail = re.sub(r"[\x00-\x1f\x7f]", " ", detail)
+            detail = " ".join(detail.split())[:300]
+            if exc.code in RETRYABLE_HTTP_STATUSES and attempt < MAX_API_ATTEMPTS - 1:
+                retry_after = exc.headers.get("Retry-After") if exc.headers else None
+                try:
+                    delay = min(30.0, max(0.0, float(retry_after))) if retry_after else float(2 ** attempt)
+                except (TypeError, ValueError):
+                    delay = float(2 ** attempt)
+                time.sleep(delay)
+                continue
+            raise RuntimeError(
+                "Gemini vision API returned HTTP {} after {} attempt(s): {}".format(
+                    exc.code, attempt + 1, detail
+                )
+            ) from None
+        except (urllib.error.URLError, TimeoutError) as exc:
+            if attempt < MAX_API_ATTEMPTS - 1:
+                time.sleep(float(2 ** attempt))
+                continue
+            raise RuntimeError(
+                "Gemini vision API request failed after {} attempt(s): {}".format(
+                    attempt + 1, type(exc).__name__
+                )
+            ) from None
 
     if len(raw) > 4 * 1024 * 1024:
         raise RuntimeError("Gemini vision API response exceeded 4 MB.")
