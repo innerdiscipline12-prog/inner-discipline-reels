@@ -28,6 +28,7 @@ from originality import assert_novel, retention_hook_score, select_novel_candida
 from external_footage import acquire_external_footage
 from cover_quality import select_cover
 from cover_intro import embed_cover_intro
+from background_validation import filter_decodable_videos
 from cinematic_engine import inspect_frames, apply_cinematic_grade as cinematic_grade
 from retention_engine import (
     build_performance_profile,
@@ -2318,7 +2319,10 @@ def choose_background_from_pool(pool, rotation_key):
     if not pool:
         return None
 
-    pool_sorted = sorted(list(set(pool)))
+    pool_sorted = filter_decodable_videos(pool)
+    if not pool_sorted:
+        print("NO DECODABLE BACKGROUNDS IN ROTATION POOL:", rotation_key)
+        return None
     data = load_rotation_state()
     cursor = data.get("background_cursor", {})
     recent_bg = data.get("recent_backgrounds", [])[:RECENT_BACKGROUND_BLOCK]
@@ -2401,7 +2405,7 @@ def choose_background_rotated(mood=None):
     If GitHub state does not persist, GITHUB_RUN_NUMBER still rotates backgrounds.
     This prevents the engine from getting stuck on only 2 clips.
     """
-    pool = get_background_pool(mood)
+    pool = filter_decodable_videos(get_background_pool(mood))
 
     print("BASE DIR:", BASE_DIR)
     print("BG ROOT:", BG_ROOT)

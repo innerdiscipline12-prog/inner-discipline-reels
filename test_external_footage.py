@@ -242,5 +242,33 @@ class ExternalFootageTests(unittest.TestCase):
             self.assertFalse(Path(str(dest) + ".part").exists())
 
 
+    def test_download_rejects_mp4_that_ffmpeg_cannot_decode(self):
+        class FakeResponse:
+            headers = {"Content-Type": "video/mp4"}
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+            def read(self, size=-1):
+                if not hasattr(self, "done"):
+                    self.done = True
+                    return bytes.fromhex("000000186674797069736f6d") + (b"x" * 120000)
+                return b""
+
+        with tempfile.TemporaryDirectory() as temp:
+            dest = Path(temp) / "undecodable.mp4"
+            with patch.object(visual.urllib.request, "urlopen", return_value=FakeResponse()):
+                with patch.object(
+                    visual, "validate_video_first_frame",
+                    return_value=(False, "invalid data found"),
+                ):
+                    with self.assertRaisesRegex(ValueError, "failed FFmpeg first-frame decode"):
+                        visual._download_video(
+                            {"download_url": "https://cdn.example/undecodable.mp4"}, dest
+                        )
+            self.assertFalse(dest.exists())
+            self.assertFalse(Path(str(dest) + ".part").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

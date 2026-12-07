@@ -14,6 +14,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from background_validation import validate_video_first_frame
+
 CACHE_VERSION = 1
 CACHE_TTL_SECONDS = 24 * 60 * 60
 MAX_DOWNLOAD_BYTES = 120 * 1024 * 1024
@@ -408,6 +410,13 @@ def _download_video(candidate, destination):
         if b"ftyp" not in header[:12]:
             raise ValueError("Downloaded file does not have an MP4 container signature.")
         os.replace(temp_path, destination)
+        decodable, reason = validate_video_first_frame(str(destination))
+        if not decodable:
+            destination.unlink(missing_ok=True)
+            raise ValueError(
+                "Downloaded stock video failed FFmpeg first-frame decode: "
+                + (reason or "unknown decode error")
+            )
         return total
     finally:
         if os.path.exists(temp_path):
