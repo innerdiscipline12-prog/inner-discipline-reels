@@ -1,0 +1,87 @@
+name: INNER Discipline Schedule Monitor
+
+on:
+  # Run after both daily generation slots should have completed.
+  schedule:
+    - cron: "15 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+
+jobs:
+  verify-daily-generation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check both expected scheduled generator runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import sys
+          from datetime import datetime, timezone
+          from urllib.request import Request, urlopen
+
+          repository = os.environ["GH_REPOSITORY"]
+          token = os.environ["GH_TOKEN"]
+          endpoint = (
+              f"https://api.github.com/repos/{repository}/actions/workflows/"
+              "run.yml/runs?branch=main&event=schedule&per_page=100"
+          )
+          request = Request(
+              endpoint,
+              headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {token}",
+                  "X-GitHub-Api-Version": "2022-11-28",
+              },
+          )
+          with urlopen(request, timeout=30) as response:
+              payload = json.load(response)
+
+          today = datetime.now(timezone.utc).date()
+          runs = [
+              run for run in payload.get("workflow_runs", [])
+              if run.get("head_branch") == "main"
+              and datetime.fromisoformat(run["created_at"].replace("Z", "+00:00")).date() == today
+          ]
+
+          expected = {
+              "(47 2 * * *)": "02:47 UTC / 05:47 EAT (07:00 EAT publish)",
+              "(47 3 * * *)": "03:47 UTC / 06:47 EAT (08:00 EAT publish)",
+          }
+          failures = []
+          summary = []
+          for cron, label in expected.items():
+              matches = [
+                  run for run in runs
+                  if cron in (run.get("display_title") or "")
+              ]
+              if not matches:
+                  failures.append(f"Missing scheduled generator run for {label}.")
+                  summary.append(f"FAIL — {label}: no scheduled run was recorded today.")
+                  continue
+
+              latest = max(matches, key=lambda run: run["created_at"])
+              state = latest.get("conclusion") or latest.get("status") or "unknown"
+              url = latest.get("html_url", "")
+              if latest.get("status") != "completed" or latest.get("conclusion") != "success":
+                  failures.append(f"Scheduled generator run for {label} ended as {state}: {url}")
+                  summary.append(f"FAIL — {label}: {state} — {url}")
+              else:
+                  summary.append(f"PASS — {label}: generator completed successfully — {url}")
+
+          report = "\n".join(summary)
+          print(report)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
+              file.write("## INNER Discipline daily schedule check\n\n")
+              file.write(report + "\n")
+
+          if failures:
+              print("\nSCHEDULE ALERT:")
+              print("\n".join(failures))
+              sys.exit(1)
+          PY
