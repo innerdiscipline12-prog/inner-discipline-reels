@@ -228,5 +228,15 @@
     "cover_status": "accepted",
     "cover_error": null,
     "cover_hash_distance": 0
+  },
+  {
+    "media_id": "18130602211894745",
+    "container_id": "17902555635682425",
+    "permalink": "https://www.instagram.com/reel/DgpZ6d0qV6y/",
+    "output_base": "outputs/reel_v33_smart_completion_engine_v31_2_two_stage_payoff_20261207_121037_20261207_121034_f035737c",
+    "published_at": "2026-12-07T12:15:11+00:00",
+    "cover_status": "accepted",
+    "cover_error": null,
+    "cover_hash_distance": 0
   }
 ]
