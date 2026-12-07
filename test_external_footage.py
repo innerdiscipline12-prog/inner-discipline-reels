@@ -252,7 +252,7 @@ class ExternalFootageTests(unittest.TestCase):
             def read(self, size=-1):
                 if not hasattr(self, "done"):
                     self.done = True
-                    return b"\\x00\\x00\\x00\\x18ftypisom" + (b"x" * 120000)
+                    return bytes.fromhex("000000186674797069736f6d") + (b"x" * 120000)
                 return b""
 
         with tempfile.TemporaryDirectory() as temp:
