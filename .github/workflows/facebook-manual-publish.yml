@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       source_run_id:
-        description: "Successful INNER Discipline generator run ID containing the outputs artifact"
+        description: "Generator run number (for example 764) or internal GitHub run ID; must contain the outputs artifact"
         required: true
         type: string
       confirm_publish:
@@ -31,29 +31,53 @@ jobs:
           ref: main
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Validate source generator run
+      - name: Resolve and validate generator run
+        id: source
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          SOURCE_RUN_INPUT: ${{ inputs.source_run_id }}
         run: |
           python - <<'PY'
-          import json, os, subprocess, sys
-          run_id = os.environ["SOURCE_RUN_ID"].strip()
-          if not run_id.isdigit():
-              raise SystemExit("source_run_id must be a numeric GitHub Actions run ID.")
-          raw = subprocess.check_output([
-              "gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{run_id}"
-          ], text=True)
-          run = json.loads(raw)
-          if run.get("name") != "Inner Discipline":
-              raise SystemExit(f"Refusing unexpected source workflow: {run.get('name')!r}")
+          import json, os, subprocess
+          supplied = os.environ["SOURCE_RUN_INPUT"].strip()
+          if not supplied.isdigit():
+              raise SystemExit("Enter the numeric generator run number (for example 764) or its internal GitHub run ID.")
+          repo = os.environ["GITHUB_REPOSITORY"]
+          listing = json.loads(subprocess.check_output([
+              "gh", "api", f"repos/{repo}/actions/runs?branch=main&per_page=100"
+          ], text=True))
+          matches = [
+              r for r in listing.get("workflow_runs", [])
+              if r.get("name") == "Inner Discipline"
+              and r.get("head_branch") == "main"
+              and (str(r.get("run_number")) == supplied or str(r.get("id")) == supplied)
+          ]
+          if len(matches) != 1:
+              raise SystemExit(
+                  f"Could not uniquely find an INNER Discipline generator run matching {supplied!r} "
+                  "on main. Check the run number and try again."
+              )
+          run = matches[0]
           if run.get("conclusion") != "success":
-              raise SystemExit(f"Source generator run is not successful: {run.get('conclusion')!r}")
-          if run.get("head_branch") != "main":
-              raise SystemExit(f"Source generator must be from main, got {run.get('head_branch')!r}")
+              raise SystemExit(f"Generator run {run.get('run_number')} is not successful: {run.get('conclusion')!r}")
           if run.get("event") not in ("schedule", "workflow_dispatch"):
-              raise SystemExit(f"Unsupported source event: {run.get('event')!r}")
-          print(f"Verified source run {run_id}: {run.get('name')} / {run.get('event')} / {run.get('conclusion')}")
+              raise SystemExit(f"Unsupported generator event: {run.get('event')!r}")
+          artifacts = json.loads(subprocess.check_output([
+              "gh", "api", f"repos/{repo}/actions/runs/{run['id']}/artifacts"
+          ], text=True))
+          output_artifact = next(
+              (a for a in artifacts.get("artifacts", []) if a.get("name") == "outputs" and not a.get("expired")),
+              None
+          )
+          if not output_artifact:
+              raise SystemExit(f"Generator run #{run.get('run_number')} has no available 'outputs' artifact.")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"resolved_run_id={run['id']}\n")
+          print(
+              f"RESOLVED GENERATOR RUN: #{run.get('run_number')} "
+              f"(internal ID {run['id']}); event={run.get('event')}; "
+              f"artifact=outputs; conclusion=success"
+          )
           PY
 
       - name: Download generated Reel artifact
@@ -63,7 +87,7 @@ jobs:
           path: outputs
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: ${{ github.repository }}
-          run-id: ${{ inputs.source_run_id }}
+          run-id: ${{ steps.source.outputs.resolved_run_id }}
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -117,7 +141,7 @@ jobs:
       - name: Confirm generated video and cover exist
         run: |
           test -d outputs || { echo "outputs artifact is missing"; exit 1; }
-          find outputs -maxdepth 2 -type f -printf '%p\n'
+          find outputs -maxdepth 2 -type f -printf '%p\\n'
           find outputs -type f -iname '*.mp4' | grep -q . || { echo "No MP4 Reel found in artifact"; exit 1; }
           find outputs -type f -iname '*.png' | grep -q . || { echo "No PNG cover found in artifact"; exit 1; }
 
@@ -130,7 +154,7 @@ jobs:
         run: python facebook_publisher.py
 
       - name: Commit successful Facebook publication registry
-        if: always()
+        if: success()
         run: |
           git config user.name "inner-discipline-publisher[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
