@@ -2403,7 +2403,7 @@ def choose_background_with_vision(script, preferred_path=None):
     required = os.getenv("CINEMATIC_VISION_REQUIRED", "false").strip().lower() in {
         "1", "true", "yes", "on"
     }
-    api_key = os.getenv("OPENAI_API_KEY", "").strip()
+    api_key = os.getenv("GEMINI_API_KEY", "").strip()
 
     if not enabled:
         if required:
@@ -2418,7 +2418,7 @@ def choose_background_with_vision(script, preferred_path=None):
     if not api_key:
         if required:
             raise RuntimeError(
-                "CINEMATIC V2 BLOCKED: OPENAI_API_KEY is missing. "
+                "CINEMATIC V2 BLOCKED: GEMINI_API_KEY is missing. "
                 "No uninspected footage will be rendered for a publish run."
             )
         print("CINEMATIC V2: API key unavailable; local run is using V1 fallback.")
