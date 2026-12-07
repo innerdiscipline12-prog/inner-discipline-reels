@@ -5,6 +5,12 @@ on:
     # Meta says most insights update about once every 24 hours.
     - cron: "30 6 * * *"
   workflow_dispatch:
+    inputs:
+      diagnostic_only:
+        description: "Probe Meta insight metrics without changing performance history"
+        required: true
+        type: boolean
+        default: true
 
 jobs:
   collect:
@@ -14,8 +20,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
-          token: ${{ secrets.GITHUB_TOKEN }}
+          ref: \${{ github.ref }}
+          token: \${{ secrets.GITHUB_TOKEN }}
 
       - uses: actions/setup-python@v5
         with:
@@ -24,27 +30,32 @@ jobs:
       - name: Run Facebook feedback collector tests
         run: python -m unittest -v test_facebook_feedback.py
 
-      - name: Check Facebook token
-        id: token
+      - name: Require Facebook Page token
         env:
-          FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
+          FACEBOOK_PAGE_ACCESS_TOKEN: \${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
         run: |
           if [ -z "$FACEBOOK_PAGE_ACCESS_TOKEN" ]; then
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "FACEBOOK_PAGE_ACCESS_TOKEN is not configured; feedback collection skipped."
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "::error::FACEBOOK_PAGE_ACCESS_TOKEN is not configured; feedback collection cannot run."
+            exit 1
           fi
+          echo "Facebook Page token is configured."
+
+      - name: Diagnose Meta Reel insight metrics
+        if: github.event_name == 'workflow_dispatch' && inputs.diagnostic_only == true
+        env:
+          FACEBOOK_PAGE_ACCESS_TOKEN: \${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
+          META_GRAPH_API_VERSION: \${{ vars.META_GRAPH_API_VERSION || 'v27.0' }}
+        run: python facebook_feedback.py --diagnose
 
       - name: Collect Facebook Reel insights
-        if: steps.token.outputs.configured == 'true'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.diagnostic_only == false)
         env:
-          FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
-          META_GRAPH_API_VERSION: ${{ vars.META_GRAPH_API_VERSION || 'v27.0' }}
+          FACEBOOK_PAGE_ACCESS_TOKEN: \${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
+          META_GRAPH_API_VERSION: \${{ vars.META_GRAPH_API_VERSION || 'v27.0' }}
         run: python facebook_feedback.py
 
       - name: Commit learned performance history
-        if: steps.token.outputs.configured == 'true'
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.diagnostic_only == false)
         run: |
           git config user.name "inner-discipline-feedback[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -52,6 +63,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No performance-history changes to commit."
           else
-            git commit -m "V34: update Facebook Reel performance history"
-            git push origin main
+            git commit -m "V35: update Facebook Reel performance history"
+            git push origin "HEAD:$GITHUB_REF_NAME"
           fi
