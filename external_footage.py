@@ -33,19 +33,41 @@ MOOD_QUERIES = {
 # Rotate across genuinely different scene concepts. Recent query history is
 # persisted in the same usage ledger as selected clips.
 MOOD_QUERY_VARIANTS = {
-    "broken": ("man thinking", "man alone cinematic", "solitary man night", "man reflecting"),
-    "morning": ("morning routine", "sunrise running", "early morning city", "man waking up"),
-    "dangerous": ("gym workout", "boxing training", "running athlete", "weight training"),
-    "rebuild": ("man working", "construction work", "man training alone", "focused work"),
-    "challenge": ("writing journal", "man journaling", "writing notebook", "planning desk"),
+    # Search for visible actions and settings that fit the INNER Discipline world.
+    "broken": ("man walking alone", "solitary man at night", "man reflecting dark", "man thinking alone"),
+    "morning": ("man running sunrise", "early morning training", "man waking up", "morning workout man"),
+    "dangerous": ("man boxing training", "man strength training", "intense gym workout", "man running alone"),
+    "rebuild": ("man working alone", "man training alone", "focused man working", "man building workshop"),
+    "challenge": ("man writing journal", "man planning notebook", "man working desk alone", "man training hard"),
 }
 MOOD_FALLBACK_QUERIES = {
     "broken": "man alone",
-    "morning": "sunrise",
-    "dangerous": "fitness",
-    "rebuild": "working",
-    "challenge": "notebook",
+    "morning": "man running",
+    "dangerous": "man training",
+    "rebuild": "man working",
+    "challenge": "man writing",
 }
+
+MOOD_SCENE_TAGS = {
+    "broken": {"alone", "solitary", "reflection", "reflecting", "thinking", "walking", "night", "lonely"},
+    "morning": {"morning", "sunrise", "waking", "alarm", "running", "training", "workout", "early"},
+    "dangerous": {"gym", "boxing", "training", "workout", "running", "weightlifting", "strength", "athlete"},
+    "rebuild": {"working", "work", "construction", "building", "workshop", "training", "craft", "focused"},
+    "challenge": {"writing", "journal", "notebook", "planning", "studying", "training", "workout", "working"},
+}
+MALE_TAGS = {"man", "male", "men", "guy", "gentleman"}
+BRAND_STYLE_TAGS = {
+    "alone", "silhouette", "dark", "night", "cinematic", "moody", "focused",
+    "focus", "strength", "effort", "sweat", "discipline", "industrial",
+    "reflection", "concentration", "training", "workout", "boxing", "running",
+    "journal", "writing", "working", "sunrise",
+}
+OFF_BRAND_TAGS = {
+    "dance", "dancing", "party", "wedding", "celebration", "cartoon",
+    "animation", "illustration", "gaming", "cooking", "food", "makeup",
+    "fashion", "vacation", "tourism", "nightclub", "concert",
+}
+PIXABAY_MIN_RELEVANCE_SCORE = 5
 
 STOP_WORDS = {
     "about", "after", "again", "against", "because", "before", "being",
@@ -280,6 +302,7 @@ def _normalise_pixabay(item):
         "width": int(best.get("width", 0)),
         "height": int(best.get("height", 0)),
         "duration": int(item.get("duration", 0)),
+        "tags": str(item.get("tags", "")),
         "license": "Pixabay Content License - verify current terms for each use",
         "quality": quality,
     }
@@ -298,6 +321,24 @@ def _candidate_score(item):
     # 500x ratio penalty made every landscape result score below zero, so the
     # supposedly supported fallback was silently rejecting all landscape clips.
     return (100 if height > width else 0) + min(height, 2160) / 10 - ratio_penalty * 20 + min(duration, 60)
+
+
+def _pixabay_visual_relevance_score(item, mood):
+    """Score Pixabay tag metadata against the brand's male, purposeful visual standard."""
+    tags = set(re.findall(r"[a-z]+", str(item.get("tags", "")).lower()))
+    if not tags or not (tags & MALE_TAGS):
+        return -1
+    # Reject unmistakably unrelated stock categories even if a generic word matches.
+    if tags & OFF_BRAND_TAGS:
+        return -1
+    scene_hits = tags & MOOD_SCENE_TAGS.get(str(mood).lower(), set())
+    if not scene_hits:
+        return -1
+    style_hits = tags & BRAND_STYLE_TAGS
+    score = min(len(scene_hits), 3) * 3
+    score += min(len(style_hits), 3)
+    score += 2  # explicit male subject tag
+    return score
 
 
 def _load_history(history_path):
@@ -412,6 +453,26 @@ def acquire_external_footage(script, temp_dir, cache_path, history_path):
                 "QUALITY_ACCEPTED:", len(valid),
                 "AFTER_RECENT_DUPLICATE_FILTER:", len(recent_filtered),
             )
+            if provider == "pixabay":
+                mood = str(getattr(script, "mood", "generic") or "generic").lower()
+                scored = [
+                    (_pixabay_visual_relevance_score(item, mood), item)
+                    for item in recent_filtered
+                ]
+                relevant = [
+                    item for score, item in scored
+                    if score >= PIXABAY_MIN_RELEVANCE_SCORE
+                ]
+                print(
+                    "V35 PIXABAY BRAND FILTER:",
+                    "MOOD:", mood,
+                    "RELEVANT:", len(relevant),
+                    "REJECTED_AS_OFF_BRAND:", len(recent_filtered) - len(relevant),
+                )
+                recent_filtered = relevant
+                if not recent_filtered:
+                    print("V35 PIXABAY: no brand-relevant male footage; refusing generic stock and trying next provider.")
+                    continue
             valid = _rank_diverse_candidates(recent_filtered, history.get("items", []))
             recent_creator_names = [
                 str(item.get("creator", "")).strip()
