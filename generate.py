@@ -29,6 +29,7 @@ from external_footage import acquire_external_footage
 from cover_quality import select_cover
 from cover_intro import embed_cover_intro
 from cinematic_engine import inspect_frames, apply_cinematic_grade as cinematic_grade
+from cinematic_vision import rank_video_candidates
 from retention_engine import (
     build_performance_profile,
     hook_family,
@@ -2393,6 +2394,91 @@ def choose_background_for_script(script):
 
     raise Exception("No background videos found.")
 
+
+def choose_background_with_vision(script, preferred_path=None):
+    """Compare real candidate footage against the narration before rendering."""
+    enabled = os.getenv("CINEMATIC_VISION_ENABLED", "true").strip().lower() not in {
+        "0", "false", "no", "off"
+    }
+    required = os.getenv("CINEMATIC_VISION_REQUIRED", "false").strip().lower() in {
+        "1", "true", "yes", "on"
+    }
+    api_key = os.getenv("OPENAI_API_KEY", "").strip()
+
+    if not enabled:
+        if required:
+            raise RuntimeError(
+                "CINEMATIC VISION REQUIRED but CINEMATIC_VISION_ENABLED is disabled."
+            )
+        print("CINEMATIC V2: disabled for this run; retaining V1 technical gate.")
+        if preferred_path and os.path.isfile(preferred_path):
+            return preferred_path
+        return choose_background_for_script(script)
+
+    if not api_key:
+        if required:
+            raise RuntimeError(
+                "CINEMATIC V2 BLOCKED: OPENAI_API_KEY is missing. "
+                "No uninspected footage will be rendered for a publish run."
+            )
+        print("CINEMATIC V2: API key unavailable; local run is using V1 fallback.")
+        if preferred_path and os.path.isfile(preferred_path):
+            return preferred_path
+        return choose_background_for_script(script)
+
+    candidates = []
+    if preferred_path and os.path.isfile(preferred_path):
+        candidates.append(preferred_path)
+
+    _, fallback_order = choose_scene_folder(script)
+    for folder in fallback_order:
+        candidates.extend(folder_video_pool(folder))
+    candidates.extend(get_background_pool())
+
+    # Keep the candidate set diverse and avoid repeatedly inspecting recently used clips.
+    unique = list(dict.fromkeys(str(path) for path in candidates if os.path.isfile(path)))
+    rotation = load_rotation_state()
+    recent = set(rotation.get("recent_backgrounds", [])[:RECENT_BACKGROUND_BLOCK])
+    preferred = [path for path in unique if path == preferred_path]
+    fresh = [path for path in unique if path not in recent and path not in preferred]
+    recently_used = [path for path in unique if path in recent and path not in preferred]
+    ordered = (preferred + fresh + recently_used)[:5]
+
+    if not ordered:
+        raise RuntimeError("CINEMATIC V2: no local or external video candidates were available.")
+
+    print("CINEMATIC V2 CANDIDATES:", ordered)
+    review = rank_video_candidates(ordered, script, api_key=api_key)
+    for item in review.get("candidates", []):
+        print(
+            "CINEMATIC V2 REVIEW:",
+            item.get("path"),
+            "ACCEPTED:", item.get("accepted"),
+            "SCORE:", item.get("score"),
+            "TECHNICAL:", item.get("technical_score"),
+            "FAILED GATES:", item.get("failed_gates", []),
+            "REASON:", item.get("reason", ""),
+        )
+
+    if not review.get("passed") or not review.get("selected_path"):
+        raise RuntimeError(
+            "CINEMATIC V2 REJECTED ALL FOOTAGE: " + str(review.get("reason", "No acceptable scene."))
+        )
+
+    chosen = review["selected_path"]
+    rotation["recent_backgrounds"] = [chosen] + [
+        path for path in rotation.get("recent_backgrounds", []) if path != chosen
+    ]
+    rotation["recent_backgrounds"] = rotation["recent_backgrounds"][:max(RECENT_BACKGROUND_BLOCK, 20)]
+    save_rotation_state(rotation)
+    print(
+        "CINEMATIC V2 SELECTED:",
+        chosen,
+        "VISION SCORE:", review.get("selected_score"),
+        "MODEL:", review.get("model"),
+    )
+    return chosen
+
 def choose_background_rotated(mood=None):
     """
     v19 true background rotation.
@@ -4160,16 +4246,15 @@ def main():
 
     # V35: try a script-matched external stock clip first.
     # Provider/download failures safely fall back to the existing GitHub library.
-    bg = acquire_external_footage(
+    external_bg = acquire_external_footage(
         script,
         TEMP_DIR,
         EXTERNAL_FOOTAGE_CACHE_FILE,
         EXTERNAL_FOOTAGE_HISTORY_FILE,
     )
-    if not bg:
-        bg = choose_background_for_script(script)
-    else:
-        print("V35 BACKGROUND SOURCE: external stock footage")
+    if external_bg:
+        print("V35 BACKGROUND SOURCE: external stock footage candidate")
+    bg = choose_background_with_vision(script, preferred_path=external_bg)
 
     date_str = datetime.now().strftime("%Y%m%d_%H%M%S")
     out_path = os.path.join(OUTPUT_DIR, f"reel_v33_{script.mode}_{script.category}_{date_str}_{RUN_ID}.mp4")
