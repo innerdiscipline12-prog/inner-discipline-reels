@@ -24,7 +24,7 @@ Production generation requires an OpenAI API key:
 1. Open the repository on GitHub.
 2. Go to **Settings → Secrets and variables → Actions**.
 3. Select **New repository secret**.
-4. Name it exactly \`OPENAI_API_KEY\`.
+4. Name it exactly `OPENAI_API_KEY`.
 5. Paste the API key as the secret value and save it.
 
 Do not paste the API key into source code, a commit, an issue, or this chat.
@@ -33,10 +33,10 @@ The API is billed separately from a ChatGPT subscription. V2 limits each Reel re
 
 ## Configuration
 
-- \`OPENAI_API_KEY\` — required for production visual review.
-- \`CINEMATIC_VISION_MODEL\` — optional model override; default is \`gpt-6.1-terra\`.
-- \`CINEMATIC_VISION_ENABLED\` — workflow-controlled. Pull-request builds disable live API calls; main and scheduled builds enable them.
-- \`CINEMATIC_VISION_REQUIRED\` — workflow-controlled. Main and scheduled builds fail closed if the API key or visual review is unavailable.
+- `OPENAI_API_KEY` — required for production visual review.
+- `CINEMATIC_VISION_MODEL` — optional model override; default is `gpt-6.1-terra`.
+- `CINEMATIC_VISION_ENABLED` — workflow-controlled. Pull-request builds disable live API calls; main and scheduled builds enable them.
+- `CINEMATIC_VISION_REQUIRED` — workflow-controlled. Main and scheduled builds fail closed if the API key or visual review is unavailable.
 
 Pull-request CI uses mocked model responses for deterministic tests and does not prove that a live API key, account billing, model access or network call is configured. A successful live generation after the secret is added is still required to verify the external integration.
 
