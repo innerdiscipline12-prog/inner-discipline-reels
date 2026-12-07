@@ -4,6 +4,7 @@ import os
 import subprocess
 
 import imageio_ffmpeg
+from moviepy.editor import VideoFileClip
 
 
 @lru_cache(maxsize=512)
@@ -24,7 +25,20 @@ def _probe_first_frame(path, mtime_ns, size):
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return False, str(exc)
-    return result.returncode == 0, (result.stderr or "").strip()
+    if result.returncode != 0:
+        return False, (result.stderr or "FFmpeg decode failed").strip()
+
+    # Match the renderer actual MoviePy reader, not just FFmpeg null output.
+    clip = None
+    try:
+        clip = VideoFileClip(path, audio=False)
+        clip.get_frame(0)
+    except Exception as exc:
+        return False, "MoviePy cannot decode first frame: {}".format(exc)
+    finally:
+        if clip is not None:
+            clip.close()
+    return True, ""
 
 
 def validate_video_first_frame(path):
