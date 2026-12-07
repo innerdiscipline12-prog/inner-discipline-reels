@@ -39,7 +39,7 @@
     "scene_broken": 5,
     "scene_dangerous": 2
   },
-  "updated_at": "2026-12-06T17:14:35",
+  "updated_at": "2026-12-07T04:55:14",
   "recent_series_intros": [
     "the work is simple.",
     "do this without negotiation."
@@ -768,13 +768,13 @@
     "#innerdiscipline #selfmastery #habits"
   ],
   "recent_hook_variants_v31_2": [
+    "you noticed it early.",
     "you knew before it hurt.",
     "you felt the shift.",
     "this is the pattern.",
     "the cost eventually arrives.",
     "here is what changed.",
     "you saw this coming.",
-    "you noticed it early.",
     "weakness does not stay small.",
     "the result catches up.",
     "the signal was there.",
@@ -787,6 +787,12 @@
     "you know what this is."
   ],
   "recent_smart_scripts_v32": [
+    "your standard moved. | nobody forced the change. | comfort made the argument. | you accepted it.",
+    "you made room for it. | first it was temporary. | then it became familiar. | familiar can still destroy standards.",
+    "you broke your word. | nobody else needed to know. | you still recorded the choice. | trust starts there.",
+    "you let it slide. | once. | then again. | then it stopped feeling wrong. | then the habit got stronger. | then the standard got weaker. | then the result made sense. | that is how it happens.",
+    "you felt the shift. | before the result changed. | before anyone noticed. | before the habit looked serious. | something in you already knew. | that was not random. | that was the first signal. | most people ignore it.",
+    "you watched it happen. | the routine got weaker. | the excuses got easier. | the standard moved lower. | you noticed it early. | then you called it temporary. | temporary became normal. | that is how drift wins.",
     "you keep protecting it. | the excuse sounds reasonable. | the result keeps exposing it. | that is the pattern.",
     "the cost finds you. | even when nobody sees the choice. | even when the excuse sounds valid. | even when you call it temporary. | the pattern still records it. | the result still follows. | that is why discipline matters. | before it hurts.",
     "the second decision matters. | the first one feels powerful. | the next one feels ordinary. | ordinary is where standards live.",
@@ -810,15 +816,10 @@
     "the real problem is quieter. | is not motivation. | motivation comes and goes. | the real problem is the routine. | you keep protecting. | with excuses. | that sound reasonable. | but still cost you.",
     "you know the pattern. | strong start. | private compromise. | silent guilt. | another explanation. | another restart. | same routine. | different week.",
     "the day you don't feel it. | nothing is wrong. | the mood simply left. | discipline continues anyway.",
-    "you know what this is. | the problem is not information. | you already saw the habit. | you already felt the warning. | you already knew the cost. | the part you avoid is obedience. | especially when comfort gets loud. | that is where discipline begins.",
-    "you saw the slide. | one exception became easier. | then another followed. | that is how standards fall.",
-    "the loss is slow. | that makes it easy to dismiss. | but slow damage still accumulates. | notice the pattern early.",
-    "you made room for it. | first it was temporary. | then it became familiar. | familiar can still destroy standards.",
-    "you keep explaining. | the same pattern. | with better words. | you can make the excuse sound intelligent. | you can make delay sound strategic. | but the routine still knows. | what really happened. | so do you.",
-    "the first crack. | is not failure. | it is permission. | one excuse. | one lowered standard. | one compromise. | you stop challenging. | then it gets normal.",
-    "you're avoiding it. | not because it is impossible. | because it demands proof. | and proof removes excuses. | that is why it feels heavy. | but that is also why it works. | start with the truth. | then repeat it."
+    "you know what this is. | the problem is not information. | you already saw the habit. | you already felt the warning. | you already knew the cost. | the part you avoid is obedience. | especially when comfort gets loud. | that is where discipline begins."
   ],
   "recent_smart_final_scripts_v32": [
+    "your standard moved. | nobody forced the change. | comfort made the argument. | you accepted it.",
     "you keep protecting it. | the excuse sounds reasonable. | the result keeps exposing it. | that is the pattern.",
     "you called it tomorrow. | the problem is not time. | it is the standard. | that keeps moving.",
     "you know the cost. | the habit keeps asking. | you keep saying later. | later is becoming your life.",
@@ -847,14 +848,13 @@
     "you watched it happen. | then you called it temporary. | temporary became normal. | that is how drift wins.",
     "what delay takes. | it takes time first. | eventually it takes trust.",
     "you felt the warning. | the pattern was visible. | you delayed the correction. | now the habit feels normal.",
-    "the day you don't feel it. | nothing is wrong. | the mood simply left. | discipline continues anyway.",
-    "the cost keeps growing. | small compromises stack. | stacked compromises become routine. | routine becomes direction."
+    "the day you don't feel it. | nothing is wrong. | the mood simply left. | discipline continues anyway."
   ],
   "recent_smart_concepts_v32": [
+    "standards",
     "excuses",
     "procrastination",
     "consistency",
-    "standards",
     "recovery",
     "comfort",
     "leadership",
@@ -863,6 +863,7 @@
     "environment"
   ],
   "recent_smart_covers_v32": [
+    "when nobody checks",
     "the excuse is familiar",
     "you watched it happen",
     "you made room for it",
@@ -889,10 +890,10 @@
     "prove it on tuesday",
     "you're avoiding it",
     "the standard slipped",
-    "your future pays",
-    "the warning was enough"
+    "your future pays"
   ],
   "recent_captions_v32": [
+    "when the same weakness keeps getting another chance, the pattern is no longer accidental.",
     "the truth is often obvious before it is comfortable. stop waiting for discomfort to disappear before you act.",
     "the strongest correction is often the one nobody sees because you made it before the mistake grew.",
     "the person you become is shaped by the choices you repeat after the excitement is gone.",
@@ -951,8 +952,7 @@
     "progress is often quiet enough to be mistaken for nothing. keep the practice long enough for the evidence to accumulate.",
     "clarity is not the same as change. you can understand the problem perfectly and still protect the habit that causes it.",
     "the first repetition proves you can begin. the next ones show whether you are building a system or chasing a feeling.",
-    "you do not need to fear every mistake. you do need to notice when the same mistake is becoming your preferred response.",
-    "you usually notice the warning before the consequences arrive. the difficult part is acting while the correction is still small."
+    "you do not need to fear every mistake. you do need to notice when the same mistake is becoming your preferred response."
   ],
   "recent_caption_concepts_v32": [
     "comfort",
@@ -967,6 +967,7 @@
     "boundaries"
   ],
   "recent_cover_quality_v1": [
+    "LOW STANDARD",
     "COMFORT WON",
     "NO STANDARD",
     "LATER GETS EXPENSIVE",
