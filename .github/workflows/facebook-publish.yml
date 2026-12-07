@@ -87,12 +87,13 @@ jobs:
           python -m py_compile facebook_publisher.py test_facebook_publisher.py instagram_publisher.py test_instagram_publisher.py cover_intro.py test_cover_intro.py
           python -m unittest -v test_facebook_publisher.py test_instagram_publisher.py test_cover_intro.py
 
-      - name: Record scheduled slot and actual publisher start
+      - name: Enforce scheduled publishing time (Nairobi)
         env:
           GENERATOR_RUN_TITLE: ${{ github.event.workflow_run.display_title }}
         run: |
           python - <<'PY'
           import os
+          import time
           from datetime import datetime
           from zoneinfo import ZoneInfo
 
@@ -107,19 +108,27 @@ jobs:
           zone = ZoneInfo("Africa/Nairobi")
           now = datetime.now(zone)
           target = now.replace(hour=target_hour, minute=0, second=0, microsecond=0)
-          delay = (now - target).total_seconds()
-          if delay > 0:
+
+          if now < target:
+              wait_seconds = (target - now).total_seconds()
               print(
-                  f"WARNING: GitHub delivered the {target_hour:02d}:00 EAT slot "
-                  f"{delay:.0f} seconds late. Publishing immediately instead of "
-                  "discarding the generated Reel."
+                  f"Early start for {target_hour:02d}:00 EAT slot. "
+                  f"Waiting {wait_seconds:.0f} seconds until the target."
+              )
+              time.sleep(wait_seconds)
+              now = datetime.now(zone)
+              if now < target:
+                  raise SystemExit("Clock check failed: publisher is still before its target time.")
+          elif now > target:
+              late_seconds = (now - target).total_seconds()
+              print(
+                  f"Late start for {target_hour:02d}:00 EAT slot by "
+                  f"{late_seconds:.0f} seconds. User policy: publish immediately."
               )
           else:
-              print(
-                  f"Publisher started {abs(delay):.0f} seconds before the "
-                  f"{target_hour:02d}:00 EAT target. Publishing immediately."
-              )
-          print(f"Publisher start time: {now.isoformat(timespec='seconds')}")
+              print(f"Publisher reached the {target_hour:02d}:00 EAT target.")
+
+          print(f"Publishing gate passed at {now.isoformat(timespec='seconds')}")
           PY
 
       - name: Validate Facebook publishing credentials
