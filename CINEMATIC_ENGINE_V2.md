@@ -2,7 +2,7 @@
 
 ## What V2 does
 
-Before a Reel is rendered, V2 compares up to five candidate clips against the actual Reel script. It samples four frames from each candidate and sends those frames, plus the title, cover, mood and narration, to a vision-capable model through the OpenAI Responses API.
+Before a Reel is rendered, V2 compares up to five candidate clips against the actual Reel script. It samples four frames from each candidate and sends those frames, plus the title, cover, mood and narration, to a vision-capable model through the Gemini Interactions API.
 
 The review scores:
 
@@ -19,22 +19,22 @@ The selected clip is checked again by V1 during final background preparation.
 
 ## Required GitHub Actions secret
 
-Production generation requires an OpenAI API key:
+Production generation requires an Gemini API key:
 
 1. Open the repository on GitHub.
 2. Go to **Settings → Secrets and variables → Actions**.
 3. Select **New repository secret**.
-4. Name it exactly `OPENAI_API_KEY`.
-5. Paste the API key as the secret value and save it.
+4. Name it exactly `GEMINI_API_KEY`.
+5. Create a Gemini API key in Google AI Studio, then paste it as the secret value and save it.
 
 Do not paste the API key into source code, a commit, an issue, or this chat.
 
-The API is billed separately from a ChatGPT subscription. V2 limits each Reel review to at most five candidates and four sampled frames per candidate. Actual usage varies with the images and model response.
+Gemini API usage has separate quotas and billing from ChatGPT. The free tier is limited, and Google may use free-tier submitted content to improve its products. V2 limits each Reel review to at most five candidates and four sampled frames per candidate. Actual usage varies with the images and model response.
 
 ## Configuration
 
-- `OPENAI_API_KEY` — required for production visual review.
-- `CINEMATIC_VISION_MODEL` — optional model override; default is `gpt-6.1-terra`.
+- `GEMINI_API_KEY` — required for production visual review.
+- `CINEMATIC_VISION_MODEL` — optional model override; default is `gemini-3.8-flash`.
 - `CINEMATIC_VISION_ENABLED` — workflow-controlled. Pull-request builds disable live API calls; main and scheduled builds enable them.
 - `CINEMATIC_VISION_REQUIRED` — workflow-controlled. Main and scheduled builds fail closed if the API key or visual review is unavailable.
 
