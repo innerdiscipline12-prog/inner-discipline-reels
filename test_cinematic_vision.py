@@ -79,6 +79,40 @@ class CinematicVisionTests(unittest.TestCase):
         self.assertEqual(result["candidates"][0]["reason"], "V1 technical gate: Source footage failed technical visual-quality checks.")
         self.assertEqual(result["candidates"][-1]["path"], "scene-b.mp4")
 
+    def test_reviews_five_candidates_in_small_batches_and_ranks_them_together(self):
+        calls = []
+
+        def request(payload, api_key):
+            image_count = sum(1 for part in payload["input"] if part["type"] == "image")
+            calls.append(image_count)
+            batch_number = len(calls)
+            ids = {
+                1: ["1", "2"],
+                2: ["3", "4"],
+                3: ["5"],
+            }[batch_number]
+            return {
+                "candidates": [
+                    good_review(candidate_id, relevance=9.5 if candidate_id == "5" else 7.0)
+                    for candidate_id in ids
+                ]
+            }
+
+        result = rank_video_candidates(
+            ["scene-a.mp4", "scene-b.mp4", "scene-c.mp4", "scene-d.mp4", "scene-e.mp4"],
+            script=type("Script", (), {"lines": ["Hold your standard under pressure"]})(),
+            api_key="test-key",
+            request_fn=request,
+            frame_sampler=lambda path: [
+                {"time_seconds": i, "image": good_frame()} for i in range(4)
+            ],
+        )
+
+        self.assertEqual(calls, [8, 8, 4])
+        self.assertEqual(len(result["candidates"]), 5)
+        self.assertTrue(result["passed"])
+        self.assertEqual(result["selected_path"], "scene-e.mp4")
+
     def test_rejects_candidate_below_any_hard_threshold(self):
         scores = {key: 9.0 for key in HARD_THRESHOLDS}
         scores["message_relevance"] = 5.9
