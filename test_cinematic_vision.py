@@ -128,16 +128,20 @@ class CinematicVisionTests(unittest.TestCase):
         self.assertEqual(prefix, "data:image/jpeg;base64")
         self.assertTrue(base64.b64decode(encoded).startswith(b"\xff\xd8"))
 
-    def test_extracts_responses_api_output_text(self):
+    def test_extracts_gemini_interactions_output_text(self):
         response = {
-            "output": [{
-                "type": "message",
+            "steps": [{
+                "type": "model_output",
                 "content": [{
-                    "type": "output_text",
+                    "type": "text",
                     "text": '{"candidates": []}',
                 }],
             }]
         }
+        self.assertEqual(_extract_structured_result(response), {"candidates": []})
+
+    def test_extracts_gemini_top_level_output_text(self):
+        response = {"output_text": '{"candidates": []}'}
         self.assertEqual(_extract_structured_result(response), {"candidates": []})
 
     def test_rejects_out_of_range_model_scores(self):
