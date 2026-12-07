@@ -1,4 +1,4 @@
-"""Tests for first-frame validation and safe background filtering."""
+"""Tests for MoviePy decoder validation and safe background filtering."""
 import os
 import tempfile
 import unittest
@@ -27,23 +27,26 @@ class BackgroundValidationTests(unittest.TestCase):
                 result.stderr = "" if result.returncode == 0 else "Invalid data found"
                 return result
 
-            with patch.object(validation.subprocess, "run", side_effect=fake_run):
-                self.assertEqual(validation.filter_decodable_videos([bad, good]), [good])
+            with patch.object(validation.imageio_ffmpeg, "get_ffmpeg_exe", return_value="moviepy-ffmpeg"):
+                with patch.object(validation.subprocess, "run", side_effect=fake_run):
+                    self.assertEqual(validation.filter_decodable_videos([bad, good]), [good])
 
     def test_missing_clip_is_rejected_without_invoking_ffmpeg(self):
         with tempfile.TemporaryDirectory() as folder:
             missing = os.path.join(folder, "missing.mp4")
-            with patch.object(validation.subprocess, "run") as run:
-                self.assertEqual(validation.filter_decodable_videos([missing]), [])
-                run.assert_not_called()
+            with patch.object(validation.imageio_ffmpeg, "get_ffmpeg_exe", return_value="moviepy-ffmpeg"):
+                with patch.object(validation.subprocess, "run") as run:
+                    self.assertEqual(validation.filter_decodable_videos([missing]), [])
+                    run.assert_not_called()
 
     def test_ffmpeg_timeout_is_a_rejection_not_a_crash(self):
         with tempfile.TemporaryDirectory() as folder:
             clip = os.path.join(folder, "slow.mp4")
             open(clip, "wb").close()
             from subprocess import TimeoutExpired
-            with patch.object(validation.subprocess, "run", side_effect=TimeoutExpired("ffmpeg", 20)):
-                self.assertEqual(validation.filter_decodable_videos([clip]), [])
+            with patch.object(validation.imageio_ffmpeg, "get_ffmpeg_exe", return_value="moviepy-ffmpeg"):
+                with patch.object(validation.subprocess, "run", side_effect=TimeoutExpired("moviepy-ffmpeg", 45)):
+                    self.assertEqual(validation.filter_decodable_videos([clip]), [])
 
 
 if __name__ == "__main__":
