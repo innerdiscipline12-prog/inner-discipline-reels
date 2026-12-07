@@ -40,7 +40,7 @@ class ExternalFootageTests(unittest.TestCase):
             task = ""
 
         query = visual.build_search_query(Script())
-        self.assertTrue(query.startswith("man thinking"))
+        self.assertTrue(query.startswith("man walking alone"))
         self.assertIn("pattern", query)
         self.assertLessEqual(len(query), 100)
 
@@ -54,7 +54,22 @@ class ExternalFootageTests(unittest.TestCase):
 
         history = {"items": [{"query": "gym workout training"}]}
         query = visual.build_search_query(Script(), history)
-        self.assertTrue(query.startswith("boxing training"))
+        self.assertTrue(query.startswith("man boxing training"))
+
+    def test_pixabay_relevance_accepts_male_mood_matched_footage(self):
+        candidate = {"tags": "man, male, boxing, training, dark, silhouette"}
+        self.assertGreaterEqual(
+            visual._pixabay_visual_relevance_score(candidate, "dangerous"),
+            visual.PIXABAY_MIN_RELEVANCE_SCORE,
+        )
+
+    def test_pixabay_relevance_rejects_missing_male_or_mood_context(self):
+        female_gym = {"tags": "woman, fitness, gym, workout"}
+        generic_man = {"tags": "man, portrait, person"}
+        unrelated_man = {"tags": "man, dance, party, celebration"}
+        self.assertEqual(visual._pixabay_visual_relevance_score(female_gym, "dangerous"), -1)
+        self.assertEqual(visual._pixabay_visual_relevance_score(generic_man, "dangerous"), -1)
+        self.assertEqual(visual._pixabay_visual_relevance_score(unrelated_man, "dangerous"), -1)
 
     def test_candidate_ranking_avoids_recent_creators_when_alternatives_exist(self):
         def candidate(clip_id, creator, score_height):
@@ -88,6 +103,7 @@ class ExternalFootageTests(unittest.TestCase):
             "id": 123,
             "pageURL": "https://pixabay.com/videos/example-123/",
             "user": "creator",
+            "tags": "man, male, gym, workout, training",
             "duration": 18,
             "videos": {
                 "large": {"url": "https://cdn.example/landscape.mp4", "width": 1920, "height": 1080},
@@ -97,6 +113,7 @@ class ExternalFootageTests(unittest.TestCase):
         result = visual._normalise_pixabay(item)
         self.assertEqual(result["download_url"], "https://cdn.example/portrait.mp4")
         self.assertEqual(result["provider"], "pixabay")
+        self.assertIn("man", result["tags"])
 
     def test_pixabay_uses_broader_fallback_when_primary_has_no_hits(self):
         item = {
