@@ -2442,6 +2442,12 @@ def choose_background_with_vision(script, preferred_path=None):
     preferred = [path for path in unique if path == preferred_path]
     fresh = [path for path in unique if path not in recent and path not in preferred]
     recently_used = [path for path in unique if path in recent and path not in preferred]
+    # Move through the full library across runs so a rejected first batch does not
+    # trap the generator into reviewing the same five files forever.
+    run_number = os.getenv("GITHUB_RUN_NUMBER", "").strip()
+    if fresh and run_number.isdigit():
+        offset = int(run_number) % len(fresh)
+        fresh = fresh[offset:] + fresh[:offset]
     ordered = (preferred + fresh + recently_used)[:5]
 
     if not ordered:
