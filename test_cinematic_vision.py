@@ -43,11 +43,11 @@ class CinematicVisionTests(unittest.TestCase):
         def request(payload, api_key):
             self.assertEqual(api_key, "test-key")
             image_parts = [
-                part for part in payload["input"][0]["content"]
-                if part["type"] == "input_image"
+                part for part in payload["input"]
+                if part["type"] == "image"
             ]
             self.assertEqual(len(image_parts), 8)
-            self.assertEqual(payload["model"], "gpt-6.1-terra")
+            self.assertEqual(payload["model"], "gemini-3.8-flash")
             return {
                 "candidates": [
                     good_review("1", relevance=7.0, composition=7.0),
@@ -104,7 +104,7 @@ class CinematicVisionTests(unittest.TestCase):
         self.assertIsNone(result["selected_path"])
 
     def test_missing_api_key_fails_closed(self):
-        with self.assertRaisesRegex(RuntimeError, "OPENAI_API_KEY is missing"):
+        with self.assertRaisesRegex(RuntimeError, "GEMINI_API_KEY is missing"):
             rank_video_candidates(["scene.mp4"], script=object(), api_key="")
 
     def test_requires_review_for_every_technically_valid_candidate(self):
