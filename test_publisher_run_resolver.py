@@ -49,7 +49,7 @@ class ResolveGeneratorRunTests(unittest.TestCase):
             resolve_generator_run(self.runs, 231737270, "3")
 
     def test_rejects_unsupported_generator_event(self):
-        with self.assertRaisesRegex(ValueError, "not successful"):
+        with self.assertRaisesRegex(ValueError, "Unsupported generator event"):
             resolve_generator_run(self.runs, 231737270, "765")
 
     def test_rejects_ambiguous_matches(self):
