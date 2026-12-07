@@ -32,7 +32,13 @@ def _probe_first_frame(path, mtime_ns, size):
     clip = None
     try:
         clip = VideoFileClip(path, audio=False)
-        clip.get_frame(0)
+        duration = max(0.0, float(clip.duration or 0.0))
+        sample_times = [
+            min(max(t, 0.0), max(0.0, duration - 0.01))
+            for t in [0.08 + (max(0.08, duration - 0.08) - 0.08) * i / 4 for i in range(5)]
+        ]
+        for timestamp in sample_times:
+            clip.get_frame(float(timestamp))
     except Exception as exc:
         return False, "MoviePy cannot decode first frame: {}".format(exc)
     finally:
