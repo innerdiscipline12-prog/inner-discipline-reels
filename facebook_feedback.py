@@ -270,7 +270,16 @@ def discover_supported_metrics(registry):
                 })
                 # An object/edge error means this Reel cannot be used to test
                 # metric validity. Try the next published Reel instead.
-                if exc.code == 100 and exc.subcode == 33:
+                message = str(exc).lower()
+                object_edge_missing = (
+                    exc.code == 100
+                    and (
+                        exc.subcode == 33
+                        or "video_insights" in message
+                        or "unsupported get request" in message
+                    )
+                )
+                if object_edge_missing:
                     break
 
         if endpoint_usable:
