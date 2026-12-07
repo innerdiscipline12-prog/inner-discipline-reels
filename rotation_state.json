@@ -39,7 +39,7 @@
     "scene_broken": 5,
     "scene_dangerous": 2
   },
-  "updated_at": "2026-12-07T06:49:42",
+  "updated_at": "2026-12-07T12:10:38",
   "recent_series_intros": [
     "the work is simple.",
     "do this without negotiation."
@@ -787,6 +787,10 @@
     "small weakness compounds."
   ],
   "recent_smart_scripts_v32": [
+    "the day you don't feel it. | nothing is wrong. | the mood simply left. | discipline continues anyway.",
+    "what delay takes. | it takes time first. | then options. | eventually it takes trust.",
+    "the boring part counts. | excitement cannot carry you. | systems have to. | that is what discipline proves.",
+    "delay takes options. | one day feels harmless. | repeated delay narrows choices. | that is the hidden cost.",
     "the part after yes. | promises feel powerful. | repetition makes them expensive. | proof is what remains.",
     "you know the cost. | the habit keeps asking. | you keep saying later. | later is becoming your life.",
     "your excuse got better. | your discipline did not. | the words became convincing. | the pattern stayed the same.",
@@ -812,13 +816,10 @@
     "the part you avoid. | is the part that changes you. | not the plan. | not the quote. | not the announcement. | the proof. | repeated quietly. | when nobody claps.",
     "the first win fades. | the routine remains. | that is the real test. | keep the standard anyway.",
     "the hard part starts here. | is not starting. | starting feels good. | starting gives you hope. | starting makes you feel changed. | the hardest part is continuing. | when nobody is watching. | and no mood is helping.",
-    "the real test. | is not the beginning. | it is the repetition. | after the mood fades. | after comfort speaks. | after nobody is watching. | that is where identity forms. | not before.",
-    "the cost keeps growing. | small compromises stack. | stacked compromises become routine. | routine becomes direction.",
-    "you saw it coming. | the warning was there. | the drop was there. | the old habit was there. | you did not lack clarity. | you delayed the truth. | then the result spoke. | that is the lesson.",
-    "you felt the warning. | the pattern was visible. | you delayed the correction. | now the habit feels normal.",
-    "the novelty dies. | the goal is still there. | the feeling is not. | now the work becomes real."
+    "the real test. | is not the beginning. | it is the repetition. | after the mood fades. | after comfort speaks. | after nobody is watching. | that is where identity forms. | not before."
   ],
   "recent_smart_final_scripts_v32": [
+    "the day you don't feel it. | nothing is wrong. | the mood simply left. | discipline continues anyway.",
     "the part after yes. | promises feel powerful. | repetition makes them expensive. | proof is what remains.",
     "your excuse got better. | your discipline did not. | the words became convincing. | the pattern stayed the same.",
     "your standard moved. | nobody forced the change. | comfort made the argument. | you accepted it.",
@@ -847,10 +848,10 @@
     "delay takes options. | one day feels harmless. | repeated delay narrows choices. | that is the hidden cost.",
     "you knew before it hurt. | the part you avoid is obedience. | especially when comfort gets loud, that is where discipline begins.",
     "you broke your word. | nobody else needed to know. | you still recorded the choice. | trust starts there.",
-    "you watched it happen. | then you called it temporary. | temporary became normal. | that is how drift wins.",
-    "what delay takes. | it takes time first. | eventually it takes trust."
+    "you watched it happen. | then you called it temporary. | temporary became normal. | that is how drift wins."
   ],
   "recent_smart_concepts_v32": [
+    "emotional_control",
     "consistency",
     "excuses",
     "standards",
@@ -858,11 +859,11 @@
     "recovery",
     "comfort",
     "leadership",
-    "emotional_control",
     "identity",
     "environment"
   ],
   "recent_smart_covers_v32": [
+    "your future pays",
     "consistency has a sound",
     "the warning was enough",
     "when nobody checks",
@@ -889,10 +890,10 @@
     "comfort sends a bill",
     "weakness compounds",
     "later gets expensive",
-    "prove it on tuesday",
-    "you're avoiding it"
+    "prove it on tuesday"
   ],
   "recent_captions_v32": [
+    "the promise gets you moving. the routine decides whether you arrive.",
     "reliable effort looks unimpressive in the moment and powerful in retrospect.",
     "you usually notice the warning before the consequences arrive. the difficult part is acting while the correction is still small.",
     "when the same weakness keeps getting another chance, the pattern is no longer accidental.",
@@ -951,14 +952,13 @@
     "the damage is often gradual, which makes it easy to dismiss. measure the pattern, not just the latest incident.",
     "starting can feel powerful because the decision is new. discipline is proven later, when the same task stops feeling special.",
     "the plan is only the opening move. the result depends on what you do when the plan becomes ordinary.",
-    "progress is often quiet enough to be mistaken for nothing. keep the practice long enough for the evidence to accumulate.",
-    "clarity is not the same as change. you can understand the problem perfectly and still protect the habit that causes it."
+    "progress is often quiet enough to be mistaken for nothing. keep the practice long enough for the evidence to accumulate."
   ],
   "recent_caption_concepts_v32": [
+    "consistency",
     "physical_effort",
     "comfort",
     "identity",
-    "consistency",
     "standards",
     "leadership",
     "procrastination",
@@ -967,6 +967,7 @@
     "boundaries"
   ],
   "recent_cover_quality_v1": [
+    "WEAK MORNING",
     "PRIVATE PROOF",
     "SAME PATTERN",
     "LOW STANDARD",
