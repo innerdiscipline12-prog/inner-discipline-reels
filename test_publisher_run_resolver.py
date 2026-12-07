@@ -23,7 +23,7 @@ class ResolveGeneratorRunTests(unittest.TestCase):
                 "name": "INNER Discipline scheduled build (push)",
                 "head_branch": "main",
                 "event": "push",
-                "conclusion": "failure",
+                "conclusion": "success",
             },
             {
                 "id": 47865674915,
