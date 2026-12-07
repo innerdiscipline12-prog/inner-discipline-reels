@@ -30,9 +30,12 @@ class BackgroundValidationTests(unittest.TestCase):
             class FakeClip:
                 def __init__(self, path, audio=False):
                     self.path = path
+                    self.duration = 10.0
+                    self.timestamps = []
                 def get_frame(self, timestamp):
-                    if self.path == bad:
-                        raise OSError("MoviePy decode failed")
+                    self.timestamps.append(timestamp)
+                    if self.path == bad and timestamp > 0:
+                        raise OSError("MoviePy seek/decode failed")
                     return object()
                 def close(self):
                     pass
