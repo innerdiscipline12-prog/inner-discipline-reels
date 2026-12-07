@@ -1,5 +1,8 @@
 import base64
+import io
 import unittest
+import urllib.error
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 
@@ -8,6 +11,7 @@ from cinematic_vision import (
     _encode_frame_data_url,
     _extract_structured_result,
     _score_review,
+    _call_gemini_interactions,
     rank_video_candidates,
 )
 
@@ -121,6 +125,24 @@ class CinematicVisionTests(unittest.TestCase):
                     {"time_seconds": i, "image": good_frame()} for i in range(4)
                 ],
             )
+
+
+    def test_retries_transient_gemini_503_then_succeeds(self):
+        error = urllib.error.HTTPError(
+            "https://example.test", 503, "Service Unavailable",
+            {"Retry-After": "3"}, io.BytesIO(b'{"error":"busy"}')
+        )
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = b'{"status":"completed"}'
+        with patch("cinematic_vision.urllib.request.urlopen", side_effect=[error, response]) as urlopen:
+            with patch("cinematic_vision.time.sleep") as sleep:
+                result = _call_gemini_interactions(
+                    {"model": "gemini-3.8-flash", "input": [], "store": False},
+                    "test-key",
+                )
+        self.assertEqual(result, {"status": "completed"})
+        self.assertEqual(urlopen.call_count, 2)
+        sleep.assert_called_once_with(3.0)
 
     def test_encodes_rgb_frame_as_jpeg_data_url(self):
         data_url = _encode_frame_data_url(good_frame())
