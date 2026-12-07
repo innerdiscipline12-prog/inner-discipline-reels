@@ -2,8 +2,8 @@
   "recent_line_keys": [],
   "recent_covers": [],
   "recent_categories": [
-    "two_stage_payoff",
     "mirror",
+    "two_stage_payoff",
     "consequence",
     "mirror_two_stage",
     "identity",
@@ -24,6 +24,7 @@
     "series"
   ],
   "recent_backgrounds": [
+    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg3.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg2.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg5.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg1.mp4",
@@ -31,15 +32,14 @@
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg3.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg6.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg2.mp4",
-    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg5.mp4",
-    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg4.mp4"
+    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg5.mp4"
   ],
   "background_cursor": {
     "global": 2,
     "scene_broken": 5,
-    "scene_dangerous": 2
+    "scene_dangerous": 3
   },
-  "updated_at": "2026-12-07T12:10:38",
+  "updated_at": "2026-12-07T14:15:34",
   "recent_series_intros": [
     "the work is simple.",
     "do this without negotiation."
@@ -762,10 +762,10 @@
     "some truths do not need more explanation. they need a decision followed by repetition."
   ],
   "recent_hashtags_v31_2": [
+    "#innerdiscipline #consistency #mentalstrength",
     "#innerdiscipline #discipline #selfcontrol",
     "#innerdiscipline #selfmastery #habits",
-    "#innerdiscipline #selfdiscipline #consistency",
-    "#innerdiscipline #consistency #mentalstrength"
+    "#innerdiscipline #selfdiscipline #consistency"
   ],
   "recent_hook_variants_v31_2": [
     "you know what this is.",
@@ -787,6 +787,7 @@
     "small weakness compounds."
   ],
   "recent_smart_scripts_v32": [
+    "you saw the slide. | one exception became easier. | then another followed. | that is how standards fall.",
     "the day you don't feel it. | nothing is wrong. | the mood simply left. | discipline continues anyway.",
     "what delay takes. | it takes time first. | then options. | eventually it takes trust.",
     "the boring part counts. | excitement cannot carry you. | systems have to. | that is what discipline proves.",
@@ -815,10 +816,10 @@
     "the standard slipped. | not in one big failure. | not where people could see it. | it slipped in small private choices. | one exception became two. | two became normal. | normal became identity. | that is how it happens.",
     "the part you avoid. | is the part that changes you. | not the plan. | not the quote. | not the announcement. | the proof. | repeated quietly. | when nobody claps.",
     "the first win fades. | the routine remains. | that is the real test. | keep the standard anyway.",
-    "the hard part starts here. | is not starting. | starting feels good. | starting gives you hope. | starting makes you feel changed. | the hardest part is continuing. | when nobody is watching. | and no mood is helping.",
-    "the real test. | is not the beginning. | it is the repetition. | after the mood fades. | after comfort speaks. | after nobody is watching. | that is where identity forms. | not before."
+    "the hard part starts here. | is not starting. | starting feels good. | starting gives you hope. | starting makes you feel changed. | the hardest part is continuing. | when nobody is watching. | and no mood is helping."
   ],
   "recent_smart_final_scripts_v32": [
+    "you saw the slide. | one exception became easier. | then another followed. | that is how standards fall.",
     "the day you don't feel it. | nothing is wrong. | the mood simply left. | discipline continues anyway.",
     "the part after yes. | promises feel powerful. | repetition makes them expensive. | proof is what remains.",
     "your excuse got better. | your discipline did not. | the words became convincing. | the pattern stayed the same.",
@@ -847,14 +848,13 @@
     "you broke it quietly. | then trust got weaker. | then discipline felt harder. | that is the cost.",
     "delay takes options. | one day feels harmless. | repeated delay narrows choices. | that is the hidden cost.",
     "you knew before it hurt. | the part you avoid is obedience. | especially when comfort gets loud, that is where discipline begins.",
-    "you broke your word. | nobody else needed to know. | you still recorded the choice. | trust starts there.",
-    "you watched it happen. | then you called it temporary. | temporary became normal. | that is how drift wins."
+    "you broke your word. | nobody else needed to know. | you still recorded the choice. | trust starts there."
   ],
   "recent_smart_concepts_v32": [
+    "standards",
     "emotional_control",
     "consistency",
     "excuses",
-    "standards",
     "procrastination",
     "recovery",
     "comfort",
@@ -863,6 +863,7 @@
     "environment"
   ],
   "recent_smart_covers_v32": [
+    "you're avoiding it",
     "your future pays",
     "consistency has a sound",
     "the warning was enough",
@@ -889,10 +890,10 @@
     "the truth got quiet",
     "comfort sends a bill",
     "weakness compounds",
-    "later gets expensive",
-    "prove it on tuesday"
+    "later gets expensive"
   ],
   "recent_captions_v32": [
+    "the habit you defend today may be the limit you regret tomorrow.",
     "the promise gets you moving. the routine decides whether you arrive.",
     "reliable effort looks unimpressive in the moment and powerful in retrospect.",
     "you usually notice the warning before the consequences arrive. the difficult part is acting while the correction is still small.",
@@ -951,22 +952,22 @@
     "self-respect is built in moments that offer no applause. keep the promise when breaking it would be easier.",
     "the damage is often gradual, which makes it easy to dismiss. measure the pattern, not just the latest incident.",
     "starting can feel powerful because the decision is new. discipline is proven later, when the same task stops feeling special.",
-    "the plan is only the opening move. the result depends on what you do when the plan becomes ordinary.",
-    "progress is often quiet enough to be mistaken for nothing. keep the practice long enough for the evidence to accumulate."
+    "the plan is only the opening move. the result depends on what you do when the plan becomes ordinary."
   ],
   "recent_caption_concepts_v32": [
+    "procrastination",
     "consistency",
     "physical_effort",
     "comfort",
     "identity",
     "standards",
     "leadership",
-    "procrastination",
     "excuses",
     "emotional_control",
     "boundaries"
   ],
   "recent_cover_quality_v1": [
+    "YOU'RE AVOIDING IT",
     "WEAK MORNING",
     "PRIVATE PROOF",
     "SAME PATTERN",
