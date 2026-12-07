@@ -27,9 +27,20 @@ class BackgroundValidationTests(unittest.TestCase):
                 result.stderr = "" if result.returncode == 0 else "Invalid data found"
                 return result
 
+            class FakeClip:
+                def __init__(self, path, audio=False):
+                    self.path = path
+                def get_frame(self, timestamp):
+                    if self.path == bad:
+                        raise OSError("MoviePy decode failed")
+                    return object()
+                def close(self):
+                    pass
+
             with patch.object(validation.imageio_ffmpeg, "get_ffmpeg_exe", return_value="moviepy-ffmpeg"):
                 with patch.object(validation.subprocess, "run", side_effect=fake_run):
-                    self.assertEqual(validation.filter_decodable_videos([bad, good]), [good])
+                    with patch.object(validation, "VideoFileClip", side_effect=FakeClip):
+                        self.assertEqual(validation.filter_decodable_videos([bad, good]), [good])
 
     def test_missing_clip_is_rejected_without_invoking_ffmpeg(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -46,7 +57,9 @@ class BackgroundValidationTests(unittest.TestCase):
             from subprocess import TimeoutExpired
             with patch.object(validation.imageio_ffmpeg, "get_ffmpeg_exe", return_value="moviepy-ffmpeg"):
                 with patch.object(validation.subprocess, "run", side_effect=TimeoutExpired("moviepy-ffmpeg", 45)):
-                    self.assertEqual(validation.filter_decodable_videos([clip]), [])
+                    with patch.object(validation, "VideoFileClip") as moviepy:
+                        self.assertEqual(validation.filter_decodable_videos([clip]), [])
+                        moviepy.assert_not_called()
 
 
 if __name__ == "__main__":
