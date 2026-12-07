@@ -1,0 +1,144 @@
+name: INNER Discipline Facebook Manual Publisher
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_run_id:
+        description: "Successful INNER Discipline generator run ID containing the outputs artifact"
+        required: true
+        type: string
+      confirm_publish:
+        description: "Confirm that you want to publish the generated Reel to Facebook now"
+        required: true
+        type: boolean
+        default: false
+
+concurrency:
+  group: inner-discipline-facebook-manual-publisher
+  cancel-in-progress: false
+
+jobs:
+  publish-facebook:
+    if: inputs.confirm_publish == true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Validate source generator run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          python - <<'PY'
+          import json, os, subprocess, sys
+          run_id = os.environ["SOURCE_RUN_ID"].strip()
+          if not run_id.isdigit():
+              raise SystemExit("source_run_id must be a numeric GitHub Actions run ID.")
+          raw = subprocess.check_output([
+              "gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{run_id}"
+          ], text=True)
+          run = json.loads(raw)
+          if run.get("name") != "Inner Discipline":
+              raise SystemExit(f"Refusing unexpected source workflow: {run.get('name')!r}")
+          if run.get("conclusion") != "success":
+              raise SystemExit(f"Source generator run is not successful: {run.get('conclusion')!r}")
+          if run.get("head_branch") != "main":
+              raise SystemExit(f"Source generator must be from main, got {run.get('head_branch')!r}")
+          if run.get("event") not in ("schedule", "workflow_dispatch"):
+              raise SystemExit(f"Unsupported source event: {run.get('event')!r}")
+          print(f"Verified source run {run_id}: {run.get('name')} / {run.get('event')} / {run.get('conclusion')}")
+          PY
+
+      - name: Download generated Reel artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: outputs
+          path: outputs
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.source_run_id }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install publisher dependencies
+        run: pip install -r requirements.txt
+
+      - name: Ensure ffmpeg is available
+        run: |
+          if command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -version
+          else
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
+
+      - name: Test Facebook publisher
+        run: |
+          python -m py_compile facebook_publisher.py test_facebook_publisher.py
+          python -m unittest -v test_facebook_publisher.py
+
+      - name: Verify token can access the configured Facebook Page
+        env:
+          FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+          FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
+          META_GRAPH_API_VERSION: v27.0
+        run: |
+          python - <<'PY'
+          import os, requests
+          page_id = os.environ.get("FACEBOOK_PAGE_ID", "").strip()
+          token = os.environ.get("FACEBOOK_PAGE_ACCESS_TOKEN", "").strip()
+          if not page_id or not token:
+              raise SystemExit("Facebook Page ID or access-token secret is missing.")
+          url = f"https://graph.facebook.com/{os.getenv('META_GRAPH_API_VERSION', 'v27.0')}/me/accounts"
+          response = requests.get(url, params={
+              "fields": "id,name",
+              "limit": 5000,
+              "access_token": token,
+          }, timeout=30)
+          if response.status_code != 200:
+              raise SystemExit(f"Meta Page-access check failed (HTTP {response.status_code}): {response.text[:1000]}")
+          pages = response.json().get("data", [])
+          match = next((p for p in pages if str(p.get("id")) == page_id), None)
+          if not match:
+              available = ", ".join(f"{p.get('name')} ({p.get('id')})" for p in pages) or "none"
+              raise SystemExit(f"Token is valid but cannot access configured Page ID {page_id}. Pages returned: {available}")
+          print(f"PAGE ACCESS CONFIRMED: {match.get('name')} ({match.get('id')})")
+          PY
+
+      - name: Confirm generated video and cover exist
+        run: |
+          test -d outputs || { echo "outputs artifact is missing"; exit 1; }
+          find outputs -maxdepth 2 -type f -printf '%p\n'
+          find outputs -type f -iname '*.mp4' | grep -q . || { echo "No MP4 Reel found in artifact"; exit 1; }
+          find outputs -type f -iname '*.png' | grep -q . || { echo "No PNG cover found in artifact"; exit 1; }
+
+      - name: Publish Reel to Facebook only
+        env:
+          FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+          FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
+          META_GRAPH_API_VERSION: v27.0
+          VIDEO_PATH: ""
+        run: python facebook_publisher.py
+
+      - name: Commit successful Facebook publication registry
+        if: always()
+        run: |
+          git config user.name "inner-discipline-publisher[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -f published_reels.json ]; then git add published_reels.json; fi
+          if git diff --cached --quiet; then
+            echo "No new Facebook publication record to commit."
+          else
+            git commit -m "Register manual Facebook Reel publication"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
