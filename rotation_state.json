@@ -2,9 +2,9 @@
   "recent_line_keys": [],
   "recent_covers": [],
   "recent_categories": [
+    "consequence",
     "mirror",
     "two_stage_payoff",
-    "consequence",
     "mirror_two_stage",
     "identity",
     "open_loop_identity",
@@ -38,7 +38,7 @@
     "scene_broken": 5,
     "scene_dangerous": 0
   },
-  "updated_at": "2026-12-07T17:43:38",
+  "updated_at": "2026-12-08T12:00:51",
   "recent_series_intros": [
     "the work is simple.",
     "do this without negotiation."
@@ -786,6 +786,13 @@
     "small weakness compounds."
   ],
   "recent_smart_scripts_v32": [
+    "the cost keeps growing. | small compromises stack. | stacked compromises become routine. | routine becomes direction.",
+    "your excuse got better. | your discipline did not. | the words became convincing. | the pattern stayed the same.",
+    "the cost finds you. | even when nobody sees the choice. | even when the excuse sounds valid. | even when you call it temporary. | the pattern still records it. | the result still follows. | that is why discipline matters. | before it hurts.",
+    "you're not confused. | you know what needs to change. | you know what keeps costing you. | the hard part is not knowing. | it is obeying the truth. | when comfort argues back. | that moment decides everything. | not the speech.",
+    "you know the pattern. | strong start. | private compromise. | silent guilt. | another explanation. | another restart. | same routine. | different week.",
+    "the hard part starts here. | is not starting. | starting feels good. | starting gives you hope. | starting makes you feel changed. | the hardest part is continuing. | when nobody is watching. | and no mood is helping.",
+    "the novelty dies. | the goal is still there. | the feeling is not. | now the work becomes real.",
     "you broke your word. | nobody else needed to know. | you still recorded the choice. | trust starts there.",
     "you felt the shift. | before the result changed. | before anyone noticed. | before the habit looked serious. | something in you already knew. | that was not random. | that was the first signal. | most people ignore it.",
     "excuses have interest. | they feel harmless now. | then they charge your future. | one repeated delay. | one weak decision. | one comfortable lie. | at a time. | that is the trap.",
@@ -808,16 +815,10 @@
     "the day you don't feel it. | nothing is wrong. | the mood simply left. | discipline continues anyway.",
     "what delay takes. | it takes time first. | then options. | eventually it takes trust.",
     "the boring part counts. | excitement cannot carry you. | systems have to. | that is what discipline proves.",
-    "delay takes options. | one day feels harmless. | repeated delay narrows choices. | that is the hidden cost.",
-    "the part after yes. | promises feel powerful. | repetition makes them expensive. | proof is what remains.",
-    "you know the cost. | the habit keeps asking. | you keep saying later. | later is becoming your life.",
-    "your excuse got better. | your discipline did not. | the words became convincing. | the pattern stayed the same.",
-    "you knew earlier. | the first compromise was small. | the second felt easier. | that is what repetition does.",
-    "comfort has a cost. | it feels safe now. | it feels easy now. | it feels harmless now. | but repeated comfort becomes weakness. | repeated weakness becomes regret. | that is the price. | pay attention.",
-    "you know the pattern. | strong start. | private compromise. | silent guilt. | another explanation. | another restart. | same routine. | different week.",
-    "you're not confused. | you know what needs to change. | you know what keeps costing you. | the hard part is not knowing. | it is obeying the truth. | when comfort argues back. | that moment decides everything. | not the speech."
+    "delay takes options. | one day feels harmless. | repeated delay narrows choices. | that is the hidden cost."
   ],
   "recent_smart_final_scripts_v32": [
+    "the cost keeps growing. | small compromises stack. | stacked compromises become routine. | routine becomes direction.",
     "you broke your word. | nobody else needed to know. | you still recorded the choice. | trust starts there.",
     "you felt the warning. | the pattern was visible. | you delayed the correction. | now the habit feels normal.",
     "you saw the slide. | one exception became easier. | then another followed. | that is how standards fall.",
@@ -846,10 +847,10 @@
     "your future pays. | every repeated delay borrows. | eventually the debt returns. | usually with fewer options.",
     "you saw it coming. | you delayed the truth. | then the result spoke. | that is the lesson.",
     "comfort has a cost. | repeated weakness becomes regret. | that is the price. | pay attention.",
-    "you broke it quietly. | then trust got weaker. | then discipline felt harder. | that is the cost.",
-    "delay takes options. | one day feels harmless. | repeated delay narrows choices. | that is the hidden cost."
+    "you broke it quietly. | then trust got weaker. | then discipline felt harder. | that is the cost."
   ],
   "recent_smart_concepts_v32": [
+    "identity",
     "leadership",
     "consistency",
     "standards",
@@ -858,10 +859,10 @@
     "procrastination",
     "recovery",
     "comfort",
-    "identity",
     "environment"
   ],
   "recent_smart_covers_v32": [
+    "later gets expensive",
     "you pay in time",
     "small costs stack up",
     "you're avoiding it",
@@ -888,10 +889,10 @@
     "you knew earlier",
     "no one had to tell you",
     "nothing stays small",
-    "the truth got quiet",
-    "comfort sends a bill"
+    "the truth got quiet"
   ],
   "recent_captions_v32": [
+    "a consequence can arrive long after the decision that created it, but the connection is still there.",
     "the quietest discipline is often the most important because nobody is there to reward it.",
     "a private exception can become a public pattern if you keep granting it permission.",
     "the habit you defend today may be the limit you regret tomorrow.",
@@ -950,8 +951,7 @@
     "stop measuring your intentions. look at the behaviour that survives a difficult day.",
     "a weak routine does not need a dramatic failure to expose itself. repeated small choices are already telling the story.",
     "the question is not whether you know your pattern. it is whether you are willing to interrupt it today.",
-    "self-respect is built in moments that offer no applause. keep the promise when breaking it would be easier.",
-    "the damage is often gradual, which makes it easy to dismiss. measure the pattern, not just the latest incident."
+    "self-respect is built in moments that offer no applause. keep the promise when breaking it would be easier."
   ],
   "recent_caption_concepts_v32": [
     "identity",
@@ -966,6 +966,7 @@
     "boundaries"
   ],
   "recent_cover_quality_v1": [
+    "WEAK ROUTINE",
     "STILL WEAK",
     "VISIBLE STANDARD",
     "YOU'RE AVOIDING IT",
