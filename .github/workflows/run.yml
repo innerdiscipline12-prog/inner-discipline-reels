@@ -1,6 +1,6 @@
 name: Inner Discipline
 
-run-name: INNER Discipline scheduled build (${{ github.event.schedule || github.event_name }})
+run-name: INNER Discipline scheduled build (${{ github.event.schedule || github.event_name }})${{ inputs.script == 'generate' && inputs.publish_after_generation && ' [publish]' || '' }}
 
 # Serialize all generator runs so scheduled builds cannot race while saving state.
 concurrency:
@@ -40,6 +40,11 @@ on:
         options:
           - generate
           - promo
+      publish_after_generation:
+        description: "After a successful generate run, publish this Reel to Facebook and Instagram"
+        required: true
+        default: false
+        type: boolean
 
 jobs:
   test:
