@@ -20,7 +20,9 @@ on:
       - "test_facebook_publisher.py"
       - "test_instagram_publisher.py"
       - ".github/workflows/facebook-publish.yml"
+      - ".github/workflows/facebook-manual-publish.yml"
       - ".github/workflows/run.yml"
+      - "test_publishing_workflows.py"
   pull_request:
     branches:
       - main
