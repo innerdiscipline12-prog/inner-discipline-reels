@@ -390,5 +390,17 @@
     "predicted_duration": 13.5,
     "cover_status": "accepted",
     "cover_error": null
+  },
+  {
+    "video_id": "1180708391599238",
+    "post_id": "122159584101163183",
+    "output_base": "outputs/reel_v33_smart_completion_engine_v31_2_mirror_20261208_145659_20261208_145623_2d9a1485",
+    "published_at": "2026-12-08T15:01:11+00:00",
+    "category": "mirror",
+    "hook_family": "mirror",
+    "retention_score": 17.4,
+    "predicted_duration": 13.5,
+    "cover_status": "accepted",
+    "cover_error": null
   }
 ]
