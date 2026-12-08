@@ -165,7 +165,7 @@ jobs:
       - name: Confirm generated video and matching cover exist
         run: |
           test -d outputs || { echo "outputs artifact is missing"; exit 1; }
-          VIDEO=$(find outputs -maxdepth 1 -type f -iname '*.mp4' -size +0c -printf '%T@ %p\\n' | sort -nr | head -n1 | cut -d' ' -f2-)
+          VIDEO=$(python -c 'from pathlib import Path; files=list(Path("outputs").glob("*.mp4")); files=[p for p in files if p.is_file() and p.stat().st_size > 0]; print(max(files, key=lambda p: p.stat().st_mtime) if files else "")')
           test -n "$VIDEO" || { echo "No non-empty MP4 Reel found in artifact"; exit 1; }
           COVER="${VIDEO%.mp4}_cover.png"
           test -s "$COVER" || { echo "Matching generated cover is missing: $COVER"; exit 1; }
