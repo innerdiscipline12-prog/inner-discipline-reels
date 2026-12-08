@@ -13,7 +13,8 @@
     "pixabay:8291",
     "pixabay:148054",
     "pixabay:184510",
-    "pixabay:122389"
+    "pixabay:122389",
+    "pixabay:36702"
   ],
   "recent_hashes": [
     "bf8dbab38272b99bb9d6518b1630c7db13273a54e2ea0f189154e60172147807",
@@ -29,7 +30,8 @@
     "331a5ddab9bd41cbb013ec6aeb239f07befe5db2dace561821ff561cc8803466",
     "b5cccc26b3ab3e55465f4d6e3b26519fd5340c492ff7f678d06f3275619cd14c",
     "ee68fecc2b19133b134ef8493bd924bb7a00fd3c1601fb02ef26fffc3cad1edf",
-    "4a60525745ba5725e6e494549deaca7ac8d1eeb9907a07a35f23dc10f36c7cfa"
+    "4a60525745ba5725e6e494549deaca7ac8d1eeb9907a07a35f23dc10f36c7cfa",
+    "a925af2e952aa753a78903bad6ba6acc794881a5fe84f0ecc4b73784d615b698"
   ],
   "items": [
     {
@@ -241,6 +243,21 @@
       "bytes": 23941837,
       "sha256": "4a60525745ba5725e6e494549deaca7ac8d1eeb9907a07a35f23dc10f36c7cfa",
       "used_at": 1796731250
+    },
+    {
+      "provider": "pixabay",
+      "id": "36702",
+      "query": "man thinking alone weakness",
+      "source_url": "https://pixabay.com/videos/id-36702/",
+      "creator": "InsomneMedia",
+      "creator_url": "",
+      "license": "Pixabay Content License - verify current terms for each use",
+      "width": 3840,
+      "height": 2160,
+      "duration": 8,
+      "bytes": 22804010,
+      "sha256": "a925af2e952aa753a78903bad6ba6acc794881a5fe84f0ecc4b73784d615b698",
+      "used_at": 1796733810
     }
   ]
 }

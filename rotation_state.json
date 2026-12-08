@@ -38,7 +38,7 @@
     "scene_broken": 5,
     "scene_dangerous": 0
   },
-  "updated_at": "2026-12-08T12:00:51",
+  "updated_at": "2026-12-08T12:43:31",
   "recent_series_intros": [
     "the work is simple.",
     "do this without negotiation."
@@ -786,6 +786,10 @@
     "small weakness compounds."
   ],
   "recent_smart_scripts_v32": [
+    "delay takes options. | one day feels harmless. | repeated delay narrows choices. | that is the hidden cost.",
+    "the boring part counts. | excitement cannot carry you. | systems have to. | that is what discipline proves.",
+    "you made room for it. | first it was temporary. | then it became familiar. | familiar can still destroy standards.",
+    "the second decision matters. | the first one feels powerful. | the next one feels ordinary. | ordinary is where standards live.",
     "the cost keeps growing. | small compromises stack. | stacked compromises become routine. | routine becomes direction.",
     "your excuse got better. | your discipline did not. | the words became convincing. | the pattern stayed the same.",
     "the cost finds you. | even when nobody sees the choice. | even when the excuse sounds valid. | even when you call it temporary. | the pattern still records it. | the result still follows. | that is why discipline matters. | before it hurts.",
@@ -811,13 +815,10 @@
     "the real test. | is not the beginning. | it is the repetition. | after the mood fades. | after comfort speaks. | after nobody is watching. | that is where identity forms. | not before.",
     "you're avoiding it. | not because it is impossible. | because it demands proof. | and proof removes excuses. | that is why it feels heavy. | but that is also why it works. | start with the truth. | then repeat it.",
     "you felt that drop. | that small loss of respect. | after you broke your word. | after you chose comfort. | after you said tomorrow again. | that feeling was feedback. | not weakness. | listen to it.",
-    "you saw the slide. | one exception became easier. | then another followed. | that is how standards fall.",
-    "the day you don't feel it. | nothing is wrong. | the mood simply left. | discipline continues anyway.",
-    "what delay takes. | it takes time first. | then options. | eventually it takes trust.",
-    "the boring part counts. | excitement cannot carry you. | systems have to. | that is what discipline proves.",
-    "delay takes options. | one day feels harmless. | repeated delay narrows choices. | that is the hidden cost."
+    "you saw the slide. | one exception became easier. | then another followed. | that is how standards fall."
   ],
   "recent_smart_final_scripts_v32": [
+    "delay takes options. | one day feels harmless. | repeated delay narrows choices. | that is the hidden cost.",
     "the cost keeps growing. | small compromises stack. | stacked compromises become routine. | routine becomes direction.",
     "you broke your word. | nobody else needed to know. | you still recorded the choice. | trust starts there.",
     "you felt the warning. | the pattern was visible. | you delayed the correction. | now the habit feels normal.",
@@ -846,22 +847,22 @@
     "you keep lowering the standard. | that is why the result looks familiar. | nothing changed at the root.",
     "your future pays. | every repeated delay borrows. | eventually the debt returns. | usually with fewer options.",
     "you saw it coming. | you delayed the truth. | then the result spoke. | that is the lesson.",
-    "comfort has a cost. | repeated weakness becomes regret. | that is the price. | pay attention.",
-    "you broke it quietly. | then trust got weaker. | then discipline felt harder. | that is the cost."
+    "comfort has a cost. | repeated weakness becomes regret. | that is the price. | pay attention."
   ],
   "recent_smart_concepts_v32": [
+    "procrastination",
     "identity",
     "leadership",
     "consistency",
     "standards",
     "emotional_control",
     "excuses",
-    "procrastination",
     "recovery",
     "comfort",
     "environment"
   ],
   "recent_smart_covers_v32": [
+    "weakness compounds",
     "later gets expensive",
     "you pay in time",
     "small costs stack up",
@@ -888,10 +889,10 @@
     "your habits leave receipts",
     "you knew earlier",
     "no one had to tell you",
-    "nothing stays small",
-    "the truth got quiet"
+    "nothing stays small"
   ],
   "recent_captions_v32": [
+    "small neglect is dangerous because it rarely demands attention until the damage is larger.",
     "a consequence can arrive long after the decision that created it, but the connection is still there.",
     "the quietest discipline is often the most important because nobody is there to reward it.",
     "a private exception can become a public pattern if you keep granting it permission.",
@@ -950,10 +951,10 @@
     "a pattern becomes dangerous when you can explain it without feeling responsible for changing it.",
     "stop measuring your intentions. look at the behaviour that survives a difficult day.",
     "a weak routine does not need a dramatic failure to expose itself. repeated small choices are already telling the story.",
-    "the question is not whether you know your pattern. it is whether you are willing to interrupt it today.",
-    "self-respect is built in moments that offer no applause. keep the promise when breaking it would be easier."
+    "the question is not whether you know your pattern. it is whether you are willing to interrupt it today."
   ],
   "recent_caption_concepts_v32": [
+    "attention",
     "identity",
     "procrastination",
     "consistency",
@@ -966,6 +967,7 @@
     "boundaries"
   ],
   "recent_cover_quality_v1": [
+    "WEAKNESS COMPOUNDS",
     "WEAK ROUTINE",
     "STILL WEAK",
     "VISIBLE STANDARD",
