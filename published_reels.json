@@ -354,5 +354,17 @@
     "predicted_duration": 13.5,
     "cover_status": "accepted",
     "cover_error": null
+  },
+  {
+    "video_id": "1521440606796541",
+    "post_id": "122159566671163183",
+    "output_base": "outputs/reel_v33_smart_completion_engine_v31_2_consequence_20261208_120050_20261208_120033_7976d3ae",
+    "published_at": "2026-12-08T12:16:01+00:00",
+    "category": "consequence",
+    "hook_family": "consequence",
+    "retention_score": 12.3,
+    "predicted_duration": 13.5,
+    "cover_status": "accepted",
+    "cover_error": null
   }
 ]
