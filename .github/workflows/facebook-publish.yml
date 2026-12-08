@@ -46,8 +46,14 @@ jobs:
     if: >-
       github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'schedule' &&
-      github.event.workflow_run.head_branch == 'main'
+      github.event.workflow_run.head_branch == 'main' &&
+      (
+        github.event.workflow_run.event == 'schedule' ||
+        (
+          github.event.workflow_run.event == 'workflow_dispatch' &&
+          contains(github.event.workflow_run.display_title, '[publish]')
+        )
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -87,9 +93,10 @@ jobs:
           python -m py_compile facebook_publisher.py test_facebook_publisher.py instagram_publisher.py test_instagram_publisher.py cover_intro.py test_cover_intro.py
           python -m unittest -v test_facebook_publisher.py test_instagram_publisher.py test_cover_intro.py
 
-      - name: Enforce scheduled publishing time (Nairobi)
+      - name: Enforce scheduled time or explicit manual approval
         env:
           GENERATOR_RUN_TITLE: ${{ github.event.workflow_run.display_title }}
+          GENERATOR_EVENT: ${{ github.event.workflow_run.event }}
         run: |
           python - <<'PY'
           import os
@@ -98,9 +105,13 @@ jobs:
           from zoneinfo import ZoneInfo
 
           title = os.environ.get("GENERATOR_RUN_TITLE", "")
-          if "(47 2 * * *)" in title:
+          event = os.environ.get("GENERATOR_EVENT", "")
+          if event == "workflow_dispatch" and "[publish]" in title:
+              print("Explicit manual publish approval detected; publishing immediately.")
+              raise SystemExit(0)
+          if " (47 2 * * *)" in title:
               target_hour = 7
-          elif "(47 3 * * *)" in title:
+          elif " (47 3 * * *)" in title:
               target_hour = 8
           else:
               raise SystemExit(f"Unrecognized scheduled generator slot: {title!r}")
@@ -132,6 +143,7 @@ jobs:
           PY
 
       - name: Validate Facebook publishing credentials
+        continue-on-error: true
         env:
           FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
           FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}

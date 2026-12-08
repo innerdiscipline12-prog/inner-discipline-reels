@@ -1,26 +1,27 @@
-name: INNER Discipline Facebook Manual Publisher
+name: INNER Discipline Facebook + Instagram Manual Publisher
 
 on:
   workflow_dispatch:
     inputs:
       source_run_id:
-        description: "Generator run number (for example 764) or internal GitHub run ID; must contain the outputs artifact"
+        description: "Successful generator run number or internal GitHub run ID containing the outputs artifact"
         required: true
         type: string
       confirm_publish:
-        description: "Confirm that you want to publish the generated Reel to Facebook now"
+        description: "Confirm that you want to publish this Reel to Facebook and Instagram now"
         required: true
         type: boolean
         default: false
 
 concurrency:
-  group: inner-discipline-facebook-manual-publisher
+  group: inner-discipline-manual-social-publisher
   cancel-in-progress: false
 
 jobs:
-  publish-facebook:
+  publish-both:
     if: inputs.confirm_publish == true
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: write
       actions: read
@@ -68,7 +69,7 @@ jobs:
           if not output_artifact:
               raise SystemExit(f"Generator run #{run.get('run_number')} has no available 'outputs' artifact.")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              out.write(f"resolved_run_id={run['id']}\n")
+              out.write(f"resolved_run_id={run['id']}\\n")
           print(
               f"RESOLVED GENERATOR RUN: #{run.get('run_number')} "
               f"(internal ID {run['id']}); event={run.get('event')}; "
@@ -101,12 +102,13 @@ jobs:
             sudo apt-get update && sudo apt-get install -y ffmpeg
           fi
 
-      - name: Test Facebook publisher
+      - name: Test both publishers and run resolver
         run: |
-          python -m py_compile facebook_publisher.py test_facebook_publisher.py publisher_run_resolver.py test_publisher_run_resolver.py
-          python -m unittest -v test_facebook_publisher.py test_publisher_run_resolver.py
+          python -m py_compile facebook_publisher.py test_facebook_publisher.py instagram_publisher.py test_instagram_publisher.py publisher_run_resolver.py test_publisher_run_resolver.py
+          python -m unittest -v test_facebook_publisher.py test_instagram_publisher.py test_publisher_run_resolver.py
 
-      - name: Verify token can access the configured Facebook Page
+      - name: Verify Facebook Page access
+        continue-on-error: true
         env:
           FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
           FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
@@ -131,17 +133,47 @@ jobs:
           if not match:
               available = ", ".join(f"{p.get('name')} ({p.get('id')})" for p in pages) or "none"
               raise SystemExit(f"Token is valid but cannot access configured Page ID {page_id}. Pages returned: {available}")
-          print(f"PAGE ACCESS CONFIRMED: {match.get('name')} ({match.get('id')})")
+          print(f"FACEBOOK PAGE ACCESS CONFIRMED: {match.get('name')} ({match.get('id')})")
           PY
 
-      - name: Confirm generated video and cover exist
+      - name: Verify Instagram professional account access
+        continue-on-error: true
+        env:
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          INSTAGRAM_USER_ID: "17841480472742248"
+          META_GRAPH_API_VERSION: v27.0
+        run: |
+          python - <<'PY'
+          import os, requests
+          token = os.environ.get("INSTAGRAM_ACCESS_TOKEN", "").strip()
+          account_id = os.environ.get("INSTAGRAM_USER_ID", "").strip()
+          if not token or not account_id:
+              raise SystemExit("Instagram access token or account ID is missing.")
+          url = f"https://graph.facebook.com/{os.getenv('META_GRAPH_API_VERSION', 'v27.0')}/{account_id}"
+          response = requests.get(url, params={
+              "fields": "id,username",
+              "access_token": token,
+          }, timeout=30)
+          if response.status_code != 200:
+              raise SystemExit(f"Instagram account-access check failed (HTTP {response.status_code}): {response.text[:1000]}")
+          account = response.json()
+          if str(account.get("id")) != account_id:
+              raise SystemExit(f"Meta returned an unexpected Instagram account: {account}")
+          print(f"INSTAGRAM ACCOUNT ACCESS CONFIRMED: @{account.get('username')} ({account_id})")
+          PY
+
+      - name: Confirm generated video and matching cover exist
         run: |
           test -d outputs || { echo "outputs artifact is missing"; exit 1; }
-          find outputs -maxdepth 2 -type f -printf '%p\\n'
-          find outputs -type f -iname '*.mp4' | grep -q . || { echo "No MP4 Reel found in artifact"; exit 1; }
-          find outputs -type f -iname '*.png' | grep -q . || { echo "No PNG cover found in artifact"; exit 1; }
+          VIDEO=$(python -c 'from pathlib import Path; files=list(Path("outputs").glob("*.mp4")); files=[p for p in files if p.is_file() and p.stat().st_size > 0]; print(max(files, key=lambda p: p.stat().st_mtime) if files else "")')
+          test -n "$VIDEO" || { echo "No non-empty MP4 Reel found in artifact"; exit 1; }
+          COVER="${VIDEO%.mp4}_cover.png"
+          test -s "$COVER" || { echo "Matching generated cover is missing: $COVER"; exit 1; }
+          echo "Verified Reel and matching cover: $VIDEO / $COVER"
 
-      - name: Publish Reel to Facebook only
+      - name: Publish Reel to Facebook
+        id: publish_facebook
+        continue-on-error: true
         env:
           FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
           FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
@@ -149,16 +181,41 @@ jobs:
           VIDEO_PATH: ""
         run: python facebook_publisher.py
 
-      - name: Commit successful Facebook publication registry
-        if: success()
+      - name: Publish Reel to Instagram
+        id: publish_instagram
+        continue-on-error: true
+        env:
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          INSTAGRAM_USER_ID: "17841480472742248"
+          META_GRAPH_API_VERSION: v27.0
+        run: python instagram_publisher.py
+
+      - name: Commit successful publication registries
+        if: always()
         run: |
           git config user.name "inner-discipline-publisher[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if [ -f published_reels.json ]; then git add published_reels.json; fi
+          if [ -f published_instagram_reels.json ]; then git add published_instagram_reels.json; fi
           if git diff --cached --quiet; then
-            echo "No new Facebook publication record to commit."
+            echo "No new publication records to commit."
           else
-            git commit -m "Register manual Facebook Reel publication"
-            git pull --rebase origin main
-            git push origin HEAD:main
+            git commit -m "Register manual Facebook and Instagram Reel publications"
+            for attempt in 1 2 3; do
+              git pull --rebase origin main || { git rebase --abort || true; exit 1; }
+              if git push origin HEAD:main; then
+                exit 0
+              fi
+              sleep 3
+            done
+            echo "Could not push publication registries after three attempts."
+            exit 1
           fi
+
+      - name: Mark run failed if either platform failed
+        if: always() && (steps.publish_facebook.outcome != 'success' || steps.publish_instagram.outcome != 'success')
+        run: |
+          echo "At least one platform did not confirm Reel publication."
+          echo "Facebook outcome: ${{ steps.publish_facebook.outcome }}"
+          echo "Instagram outcome: ${{ steps.publish_instagram.outcome }}"
+          exit 1
