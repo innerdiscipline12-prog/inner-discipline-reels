@@ -70,6 +70,12 @@ class PixabayAcquisitionTests(unittest.TestCase):
         self.assertEqual(len(list((self.root / "downloads").glob("*.jpg"))), 4)
         self.assertTrue(all(item["source"] == "Pixabay" for item in result["stories"]))
 
+    def test_rejects_smoking_and_other_conflicting_visual_tags(self):
+        unsafe = {"tags": "portrait male smoking cigarette nicotine"}
+        safe = {"tags": "man training discipline portrait"}
+        self.assertIsNotNone(acquisition._hit_rejection_reason(unsafe))
+        self.assertIsNone(acquisition._hit_rejection_reason(safe))
+
     def test_missing_key_fails_closed(self):
         with patch.dict("os.environ", {}, clear=True):
             with self.assertRaises(acquisition.PixabayAcquisitionError):
