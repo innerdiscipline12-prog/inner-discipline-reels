@@ -29,6 +29,8 @@ on:
       - "generate.py"
       - "performance_baseline_v4.json"
       - "test_performance_intelligence.py"
+      - "v4_creative_intelligence.py"
+      - "test_v4_creative_intelligence.py"
       - ".github/workflows/v4-performance-intelligence.yml"
   workflow_dispatch:
 
