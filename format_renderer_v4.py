@@ -24,7 +24,7 @@ MUTED = (190, 184, 181)
 SAFE_X = 86
 PHOTO_SAFE_TOP, PHOTO_SAFE_BOTTOM = 110, 1110
 STORY_SAFE_TOP, STORY_SAFE_BOTTOM = 260, 1540
-STORY_LOGO_Y = 0.895
+STORY_LOGO_Y = 0.765
 
 
 def _require_brand_assets(font_path, logo_path):
@@ -42,7 +42,7 @@ def _require_brand_assets(font_path, logo_path):
             raise ValueError("Brand logo dimensions are unexpectedly small.")
 
 
-def _background(size, source_path):
+def _background(size, source_path, zoom=1.0):
     source_path = Path(source_path)
     if not source_path.is_file():
         raise FileNotFoundError(f"Cinematic background still not found: {source_path}")
@@ -58,6 +58,12 @@ def _background(size, source_path):
             new_height = int(source.width / target_ratio)
             top = (source.height - new_height) // 2
             source = source.crop((0, top, source.width, top + new_height))
+        if zoom > 1.0:
+            crop_w = max(1, int(source.width / zoom))
+            crop_h = max(1, int(source.height / zoom))
+            left = (source.width - crop_w) // 2
+            top = (source.height - crop_h) // 2
+            source = source.crop((left, top, left + crop_w, top + crop_h))
         image = source.resize(size, Image.Resampling.LANCZOS)
     # Darken footage for reliable white type while retaining visible subject detail.
     shade = Image.new("RGBA", size, (0, 0, 0, 118))
@@ -112,15 +118,28 @@ def _fit_font(draw, text, font_path, max_size, min_size, max_width, max_height, 
     raise ValueError("Headline cannot fit the approved safe area without clipping.")
 
 
-def _place_logo(image, logo_path, y_ratio, max_width=190):
+def _place_logo(image, logo_path, font_path, y_ratio, max_width=190):
+    """Render the original brain/clock mark with the complete brand wordmark."""
     with Image.open(logo_path) as source:
         logo = source.convert("RGBA")
     scale = min(max_width / max(1, logo.width), 1.0)
     logo = logo.resize((int(logo.width * scale), int(logo.height * scale)), Image.Resampling.LANCZOS)
-    x = (image.width - logo.width) // 2
-    y = int(image.height * y_ratio - logo.height / 2)
-    image.paste(logo, (x, y), logo)
-    return (x, y, x + logo.width, y + logo.height)
+    wordmark_font = ImageFont.truetype(str(font_path), 25 if image.height < 1500 else 28)
+    label = "INNER Discipline"
+    probe = ImageDraw.Draw(image)
+    text_box = probe.textbbox((0, 0), label, font=wordmark_font)
+    text_w, text_h = text_box[2] - text_box[0], text_box[3] - text_box[1]
+    gap = 8
+    total_h = logo.height + gap + text_h
+    top = int(image.height * y_ratio - total_h / 2)
+    logo_x = (image.width - logo.width) // 2
+    image.paste(logo, (logo_x, top), logo)
+    text_x = (image.width - text_w) // 2
+    text_y = top + logo.height + gap - text_box[1]
+    ImageDraw.Draw(image).text((text_x, text_y), label, font=wordmark_font,
+                               fill=WHITE, stroke_width=1, stroke_fill=(0, 0, 0))
+    return (min(logo_x, text_x), top, max(logo_x + logo.width, text_x + text_w),
+            top + total_h)
 
 
 def _assert_bounds(boxes, size, top, bottom, horizontal=SAFE_X):
@@ -155,7 +174,7 @@ def render_photo(brief, output_path, *, font_path, logo_path, background_path):
     if brief.get("format") != "photo":
         raise ValueError("render_photo requires a photo creative brief")
     _require_brand_assets(font_path, logo_path)
-    image = _background(PHOTO_SIZE, background_path)
+    image = _background(PHOTO_SIZE, background_path, zoom=1.18)
     draw = ImageDraw.Draw(image)
     title = str(brief["structure"]["image_text"]).upper()
     title_font = _fit_font(draw, title, font_path, 108, 64, PHOTO_SIZE[0] - 2 * SAFE_X, 440)
@@ -165,7 +184,7 @@ def render_photo(brief, output_path, *, font_path, logo_path, background_path):
     supporting_boxes = _draw_supporting(draw, supporting, font_path, 0.625 * PHOTO_SIZE[1],
                                          PHOTO_SIZE[0] - 2 * SAFE_X, size=27)
     _assert_bounds(title_boxes + supporting_boxes, PHOTO_SIZE, PHOTO_SAFE_TOP, PHOTO_SAFE_BOTTOM)
-    logo_box = _place_logo(image, logo_path, 0.75, max_width=176)
+    logo_box = _place_logo(image, logo_path, font_path, 0.75, max_width=176)
     _assert_bounds([logo_box], PHOTO_SIZE, PHOTO_SAFE_TOP, PHOTO_SAFE_BOTTOM, horizontal=0)
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
     image.save(output_path, format="PNG", optimize=True)
@@ -190,7 +209,7 @@ def render_story(brief, output_dir, *, font_path, logo_path, background_paths):
         text = str(frame["text"]).strip()
         assert_novel(text, previous, label="Story frame", threshold=0.42)
         previous.append(text)
-        image = _background(STORY_SIZE, background_path)
+        image = _background(STORY_SIZE, background_path, zoom=1.08)
         draw = ImageDraw.Draw(image)
         role = str(frame["role"]).upper()
         font = _fit_font(draw, text.upper(), font_path, 94, 58,
@@ -198,7 +217,7 @@ def render_story(brief, output_dir, *, font_path, logo_path, background_paths):
         boxes = _draw_centered(draw, text.upper(), font, STORY_SIZE[1] * 0.48,
                                STORY_SIZE[0] - 2 * SAFE_X, line_gap=20, stroke=3)
         _assert_bounds(boxes, STORY_SIZE, STORY_SAFE_TOP, STORY_SAFE_BOTTOM)
-        logo_box = _place_logo(image, logo_path, STORY_LOGO_Y, max_width=145)
+        logo_box = _place_logo(image, logo_path, font_path, STORY_LOGO_Y, max_width=145)
         path = output_dir / f"story_{index:02d}_{role.lower()}.png"
         image.save(path, format="PNG", optimize=True)
         outputs.append({"path": str(path), "size": list(STORY_SIZE), "role": role,
