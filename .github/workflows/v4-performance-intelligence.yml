@@ -7,10 +7,14 @@ on:
     paths:
       - "performance_intelligence.py"
       - "generate.py"
+      - "v4_generation_validation.py"
+      - "test_v4_generation_validation.py"
       - "facebook_feedback.py"
       - "test_facebook_feedback.py"
       - ".github/workflows/facebook-feedback.yml"
       - "performance_baseline_v4.json"
+      - "v4_generation_validation.py"
+      - "test_v4_generation_validation.py"
       - "test_performance_intelligence.py"
       - ".github/workflows/v4-performance-intelligence.yml"
   pull_request:
@@ -38,6 +42,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: Compile V4 intelligence module
-        run: python -m py_compile performance_intelligence.py generate.py facebook_feedback.py test_performance_intelligence.py test_facebook_feedback.py
+        run: python -m py_compile performance_intelligence.py generate.py facebook_feedback.py v4_generation_validation.py test_v4_generation_validation.py test_performance_intelligence.py test_facebook_feedback.py
       - name: Run V4 intelligence tests
-        run: python -m unittest -v test_performance_intelligence.py test_facebook_feedback.py
+        run: python -m unittest -v test_performance_intelligence.py test_facebook_feedback.py test_v4_generation_validation.py
