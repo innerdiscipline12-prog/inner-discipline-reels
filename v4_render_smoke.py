@@ -1,11 +1,14 @@
-"""Create reviewable V4 assets from existing cinematic source footage.
+"""Create exactly four reviewable V4 deliverables from cinematic source footage.
 
-Extracts distinct stills from the repository's owned background clips. This is
-a rendering smoke test only; no publisher is imported or invoked.
+The review artifact contains one photo post and three Story frames only.
+Temporary source stills are kept outside the artifact directory and removed
+when rendering finishes. This is a rendering smoke test; no publisher runs.
 """
 from __future__ import annotations
 
 import json
+import shutil
+import tempfile
 from pathlib import Path
 
 import cv2
@@ -19,20 +22,11 @@ OUTPUT_DIR = ROOT / "outputs" / "v4_smoke"
 FONT_PATH = ROOT / "Anton-Regular.ttf"
 LOGO_PATH = ROOT / "logo.png"
 
-# Separate source clips give Story frames genuinely different photographic layers.
 PHOTO_SOURCE = ROOT / "backgrounds" / "rebuild" / "bg2.mp4"
 STORY_SOURCES = [
     ROOT / "backgrounds" / "morning" / "bg1.mp4",
     ROOT / "backgrounds" / "challenge" / "bg2.mp4",
     ROOT / "backgrounds" / "dangerous" / "bg3.mp4",
-]
-CANDIDATE_SOURCES = [
-    ROOT / "backgrounds" / "challenge" / "bg1.mp4",
-    ROOT / "backgrounds" / "rebuild" / "bg1.mp4",
-    ROOT / "backgrounds" / "dangerous" / "bg1.mp4",
-    ROOT / "backgrounds" / "broken" / "bg1.mp4",
-    ROOT / "backgrounds" / "morning" / "bg2.mp4",
-    ROOT / "backgrounds" / "generic" / "bg.mp4",
 ]
 
 
@@ -65,34 +59,56 @@ def main():
     for asset in (FONT_PATH, LOGO_PATH):
         if not asset.is_file():
             raise FileNotFoundError(f"Required brand asset missing: {asset}")
+
+    # Start clean so an old run cannot inflate the deliverable count.
+    if OUTPUT_DIR.exists():
+        shutil.rmtree(OUTPUT_DIR)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    still_dir = OUTPUT_DIR / "source_stills"
-    photo_still = extract_still(PHOTO_SOURCE, still_dir / "photo_source.png", 2.0)
-    story_stills = [
-        extract_still(source, still_dir / f"story_source_{index}.png", seconds)
-        for index, (source, seconds) in enumerate(zip(STORY_SOURCES, (2.0, 2.5, 3.0)), start=1)
-    ]
-    candidate_stills = [
-        extract_still(source, still_dir / f"candidate_{index:02d}.png", 2.0)
-        for index, source in enumerate(CANDIDATE_SOURCES, start=1)
-    ]
+
     store = (json.loads(STORE_PATH.read_text(encoding="utf-8"))
              if STORE_PATH.is_file() else {"schema_version": 1, "observations": []})
     bundle = creative.build_creative_briefs(store)
-    result = render_all(bundle, OUTPUT_DIR, font_path=FONT_PATH, logo_path=LOGO_PATH,
-                        photo_background=photo_still, story_backgrounds=story_stills)
-    manifest = {"publishing_enabled": False, "brand_assets": {
-                    "font": str(FONT_PATH), "logo": str(LOGO_PATH)},
-                "source_clips": {"photo": str(PHOTO_SOURCE),
-                                 "stories": [str(p) for p in STORY_SOURCES],
-                                 "visual_candidates": [str(p) for p in CANDIDATE_SOURCES]},
-                "briefs": bundle["briefs"], "rendered": result,
-                "candidate_stills": [str(p) for p in candidate_stills]}
+
+    # Source stills are temporary inputs, never part of the review artifact.
+    with tempfile.TemporaryDirectory(prefix="inner-discipline-v4-") as temp:
+        temp_dir = Path(temp)
+        photo_still = extract_still(PHOTO_SOURCE, temp_dir / "photo_source.png", 2.0)
+        story_stills = [
+            extract_still(source, temp_dir / f"story_source_{index}.png", seconds)
+            for index, (source, seconds) in enumerate(
+                zip(STORY_SOURCES, (2.0, 2.5, 3.0)), start=1)
+        ]
+        result = render_all(
+            bundle, OUTPUT_DIR, font_path=FONT_PATH, logo_path=LOGO_PATH,
+            photo_background=photo_still, story_backgrounds=story_stills)
+
+    deliverables = [Path(result["photo"]["path"])] + [
+        Path(item["path"]) for item in result["story"]]
+    image_files = sorted(OUTPUT_DIR.rglob("*.png"))
+    if len(deliverables) != 4 or len(image_files) != 4:
+        raise RuntimeError(
+            f"V4 must produce exactly 4 image deliverables (1 photo + 3 Stories); "
+            f"found {len(deliverables)} rendered and {len(image_files)} PNG files.")
+
+    manifest = {
+        "publishing_enabled": False,
+        "deliverable_count": 4,
+        "deliverables": [str(path) for path in deliverables],
+        "brand_assets": {"font": str(FONT_PATH), "logo": str(LOGO_PATH)},
+        "source_clips": {"photo": str(PHOTO_SOURCE),
+                         "stories": [str(p) for p in STORY_SOURCES]},
+        "briefs": bundle["briefs"],
+        "rendered": result,
+    }
     manifest_path = OUTPUT_DIR / "render_manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    print(json.dumps({"publishing_enabled": False, "photo": result["photo"]["path"],
-                      "story_frames": [item["path"] for item in result["story"]],
-                      "manifest": str(manifest_path)}, indent=2))
+    print(json.dumps({
+        "publishing_enabled": False,
+        "deliverable_count": 4,
+        "photo": result["photo"]["path"],
+        "story_frames": [item["path"] for item in result["story"]],
+        "manifest": str(manifest_path),
+    }, indent=2))
 
 
 if __name__ == "__main__":
