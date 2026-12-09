@@ -20,6 +20,21 @@ API_URL = "https://pixabay.com/api/"
 CACHE_TTL_SECONDS = 24 * 60 * 60
 MAX_DOWNLOAD_BYTES = 24 * 1024 * 1024
 
+# Metadata screening is a first fail-closed gate, not a substitute for human
+# review or an image-content classifier.
+REJECT_TAGS = {
+    "smoke", "smoking", "cigarette", "cigarettes", "cigar", "cigars",
+    "vape", "vaping", "tobacco", "alcohol", "beer", "wine", "liquor",
+    "drugs", "drug", "marijuana", "cannabis", "weed", "joint", "hookah",
+}
+
+
+def _hit_rejection_reason(hit):
+    import re
+    tokens = set(re.findall(r"[a-z]+", str(hit.get("tags", "")).lower()))
+    blocked = sorted(tokens & REJECT_TAGS)
+    return "blocked visual tags: " + ", ".join(blocked) if blocked else None
+
 
 class PixabayAcquisitionError(RuntimeError):
     """Raised when Pixabay cannot supply a valid, usable photo."""
@@ -123,9 +138,10 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, cache_dir=None,
     used_ids = set()
     photo_hits = _search(photo_query, "vertical", api_key, cache_dir, opener)
     photo_hit = next((hit for hit in photo_hits if hit.get("id") not in used_ids
-                      and hit.get("largeImageURL")), None)
+                      and hit.get("largeImageURL") and not _hit_rejection_reason(hit)), None)
     if not photo_hit:
-        raise PixabayAcquisitionError("Pixabay returned no usable photo-post image.")
+        raise PixabayAcquisitionError(
+            "Pixabay returned no safe, usable photo-post image after tag screening.")
     used_ids.add(photo_hit.get("id"))
     assets["photo"] = _download(photo_hit, output_dir / "pixabay_photo.jpg", opener)
 
@@ -136,9 +152,10 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, cache_dir=None,
             raise PixabayAcquisitionError(f"Story frame {index} has no visual search query.")
         hits = _search(query, "vertical", api_key, cache_dir, opener)
         hit = next((item for item in hits if item.get("id") not in used_ids
-                    and item.get("largeImageURL")), None)
+                    and item.get("largeImageURL") and not _hit_rejection_reason(item)), None)
         if not hit:
-            raise PixabayAcquisitionError(f"Pixabay returned no distinct image for Story frame {index}.")
+            raise PixabayAcquisitionError(
+                f"Pixabay returned no safe, distinct image for Story frame {index} after tag screening.")
         used_ids.add(hit.get("id"))
         stories.append(_download(hit, output_dir / f"pixabay_story_{index:02d}.jpg", opener))
 
