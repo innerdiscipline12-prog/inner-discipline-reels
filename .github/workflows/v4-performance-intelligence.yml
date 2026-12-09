@@ -42,6 +42,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: Compile V4 intelligence module
-        run: python -m py_compile performance_intelligence.py generate.py facebook_feedback.py v4_generation_validation.py test_v4_generation_validation.py test_performance_intelligence.py test_facebook_feedback.py
+        run: python -m py_compile performance_intelligence.py generate.py facebook_feedback.py v4_generation_validation.py test_v4_generation_validation.py v4_creative_intelligence.py test_v4_creative_intelligence.py test_performance_intelligence.py test_facebook_feedback.py
       - name: Run V4 intelligence tests
-        run: python -m unittest -v test_performance_intelligence.py test_facebook_feedback.py test_v4_generation_validation.py
+        run: python -m unittest -v test_performance_intelligence.py test_facebook_feedback.py test_v4_generation_validation.py test_v4_creative_intelligence.py
