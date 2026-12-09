@@ -58,6 +58,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
         return FakeResponse(self.image_bytes)
 
     def test_acquires_exactly_four_distinct_downloaded_photos(self):
+        self.assertTrue(self.bundle["briefs"]["photo"]["visual_search_query"])
         result = acquisition.acquire_v4_photos(
             self.bundle, self.root / "downloads", api_key="test-key",
             cache_dir=self.root / "cache", opener=self._opener)
