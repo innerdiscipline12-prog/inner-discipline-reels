@@ -10,6 +10,8 @@ on:
       - "v4_generation_validation.py"
       - "test_v4_generation_validation.py"
       - "v4_creative_intelligence.py"
+      - "daily_remix_v4.py"
+      - "test_daily_remix_v4.py"
       - "test_v4_creative_intelligence.py"
       - "format_renderer_v4.py"
       - "test_format_renderer_v4.py"
@@ -33,6 +35,8 @@ on:
       - "performance_store_v4.json"
       - "test_performance_intelligence.py"
       - "v4_creative_intelligence.py"
+      - "daily_remix_v4.py"
+      - "test_daily_remix_v4.py"
       - "test_v4_creative_intelligence.py"
       - "format_renderer_v4.py"
       - "test_format_renderer_v4.py"
@@ -64,9 +68,9 @@ jobs:
           key: pixabay-v4-${{ runner.os }}-${{ github.run_id }}
           restore-keys: pixabay-v4-${{ runner.os }}-
       - name: Compile V4 modules
-        run: python -m py_compile performance_intelligence.py generate.py facebook_feedback.py v4_generation_validation.py test_v4_generation_validation.py v4_creative_intelligence.py test_v4_creative_intelligence.py format_renderer_v4.py test_format_renderer_v4.py test_performance_intelligence.py test_facebook_feedback.py v4_render_smoke.py pixabay_acquisition_v4.py test_pixabay_acquisition_v4.py
+        run: python -m py_compile performance_intelligence.py generate.py facebook_feedback.py v4_generation_validation.py test_v4_generation_validation.py v4_creative_intelligence.py daily_remix_v4.py test_daily_remix_v4.py test_v4_creative_intelligence.py format_renderer_v4.py test_format_renderer_v4.py test_performance_intelligence.py test_facebook_feedback.py v4_render_smoke.py pixabay_acquisition_v4.py test_pixabay_acquisition_v4.py
       - name: Run V4 tests
-        run: python -m unittest -v test_performance_intelligence.py test_facebook_feedback.py test_v4_generation_validation.py test_v4_creative_intelligence.py test_format_renderer_v4.py test_pixabay_acquisition_v4.py
+        run: python -m unittest -v test_performance_intelligence.py test_facebook_feedback.py test_v4_generation_validation.py test_daily_remix_v4.py test_v4_creative_intelligence.py test_format_renderer_v4.py test_pixabay_acquisition_v4.py
       - name: Render reviewable photo and Story assets
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
