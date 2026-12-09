@@ -1,0 +1,191 @@
+"""V4 format-aware creative briefs for Reels, photo posts, and Stories.
+
+This layer turns format-specific performance profiles into structured briefs.
+It does not render assets, call Meta, schedule, or publish anything.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+import performance_intelligence as pi
+
+
+CREATIVE_OPTIONS = {
+    "reel": [
+        {
+            "topic": "self_control",
+            "creative_angle": "private_decisions",
+            "hook_family": "mirror",
+            "hook": "Your private decisions are setting your public standard.",
+            "visual": "cinematic close-up; quiet workspace; deliberate movement",
+            "payoff": "Self-trust grows when your actions match your words.",
+            "cta": "Keep one promise to yourself today.",
+        },
+        {
+            "topic": "consistency",
+            "creative_angle": "small_repetitions",
+            "hook_family": "consequence",
+            "hook": "The small habit you keep excusing is becoming your routine.",
+            "visual": "repeated daily action; changing light; restrained camera movement",
+            "payoff": "A standard is built by the action you repeat.",
+            "cta": "Repeat the right action before the day ends.",
+        },
+        {
+            "topic": "attention",
+            "creative_angle": "protecting_focus",
+            "hook_family": "contrast",
+            "hook": "Your attention cannot build two different lives at once.",
+            "visual": "phone placed aside; focused hands; uncluttered frame",
+            "payoff": "What receives your attention receives your effort.",
+            "cta": "Protect one uninterrupted block of time.",
+        },
+    ],
+    "photo": [
+        {
+            "topic": "ownership",
+            "creative_angle": "honest_self_review",
+            "hook_family": "direct_statement",
+            "hook": "STOP EXPLAINING. START OWNING.",
+            "visual": "single black-and-red brutalist portrait graphic; strong negative space",
+            "payoff": "Progress starts when responsibility replaces explanation.",
+            "cta": "Name one thing you will take responsibility for today.",
+        },
+        {
+            "topic": "patience",
+            "creative_angle": "long_term_construction",
+            "hook_family": "reframe",
+            "hook": "BUILD WHAT TIME CANNOT TAKE.",
+            "visual": "minimal cinematic silhouette; architectural lines; restrained typography",
+            "payoff": "Slow progress is still progress when the work is consistent.",
+            "cta": "Stay with the work that matters.",
+        },
+        {
+            "topic": "boundaries",
+            "creative_angle": "self_respect",
+            "hook_family": "standard",
+            "hook": "NOT EVERY DEMAND DESERVES ACCESS.",
+            "visual": "solitary figure at a threshold; high contrast; uncluttered composition",
+            "payoff": "A clear boundary protects the priorities you chose.",
+            "cta": "Protect one boundary without overexplaining.",
+        },
+    ],
+    "story": [
+        {
+            "topic": "accountability",
+            "creative_angle": "daily_check",
+            "hook_family": "question",
+            "hook": "DAILY CHECK: DID YOU DO WHAT YOU SAID?",
+            "visual": "journal and checklist; close framing; one clear focal point",
+            "payoff": "Your answer is evidence. Use it to choose the next action.",
+            "cta": "Choose one promise and complete it today.",
+        },
+        {
+            "topic": "emotional_control",
+            "creative_angle": "pause_before_reaction",
+            "hook_family": "challenge",
+            "hook": "READ THIS TWICE: YOU DO NOT HAVE TO REACT.",
+            "visual": "quiet mirror scene; restrained lighting; calm negative space",
+            "payoff": "A pause gives your standards time to lead.",
+            "cta": "Pause before your next difficult reply.",
+        },
+        {
+            "topic": "habits",
+            "creative_angle": "small_commitment",
+            "hook_family": "commitment",
+            "hook": "ONE SMALL STANDARD. NO NEGOTIATION.",
+            "visual": "minimal habit tracker; single marked task; cinematic close-up",
+            "payoff": "A small completed action is stronger than a large unkept promise.",
+            "cta": "Commit to one action before tonight.",
+        },
+    ],
+}
+
+
+def _choose_option(format_name, profile):
+    options = CREATIVE_OPTIONS[format_name]
+    ranked = []
+    for option in options:
+        tags = {key: option[key] for key in pi.GENERATION_DIMENSIONS if key in option}
+        ranked.append((pi.candidate_adjustment(tags, profile), option))
+    # Keep the default authored option when there is no qualifying evidence.
+    if profile.get("mode") != "evidence_based":
+        return options[0]
+    ranked.sort(key=lambda item: (-item[0], item[1]["topic"]))
+    return ranked[0][1]
+
+
+def build_creative_briefs(store, *, min_sample=pi.DEFAULT_MIN_SAMPLE):
+    """Return one independently scored creative brief per format.
+
+    Each format uses its own profile and outcome metric. Reel, photo, and Story
+    observations are never pooled or used to rank another format.
+    """
+    briefs = {}
+    for format_name in ("reel", "photo", "story"):
+        profile = pi.build_generation_profile(
+            store, format_name=format_name, min_sample=min_sample
+        )
+        option = _choose_option(format_name, profile)
+        if format_name == "reel":
+            structure = {
+                "hook": option["hook"],
+                "progression": [
+                    "Mirror the viewer's current behaviour.",
+                    "Name the tension between intention and action.",
+                    "Expose the quiet cost of repeating the pattern.",
+                    "Show the consequence if nothing changes.",
+                    "Introduce a practical point of control.",
+                    "Demonstrate the smallest credible action.",
+                    "Land the standard and invite commitment.",
+                ],
+                "payoff": option["payoff"],
+                "cta": option["cta"],
+            }
+        elif format_name == "photo":
+            structure = {
+                "image_text": option["hook"],
+                "caption": (
+                    f"{option['payoff']} "
+                    "Do not measure the day only by what went wrong. "
+                    "Measure it by the responsibility you accepted and the action you completed."
+                ),
+                "payoff": option["payoff"],
+                "cta": option["cta"],
+            }
+        else:
+            structure = {
+                "frames": [
+                    {"role": "hook", "text": option["hook"]},
+                    {"role": "reflection", "text": option["payoff"]},
+                    {"role": "action", "text": option["cta"]},
+                ],
+                "interaction": "Use a poll or question sticker only when it directly matches the story prompt.",
+                "payoff": option["payoff"],
+                "cta": option["cta"],
+            }
+
+        briefs[format_name] = {
+            "format": format_name,
+            "mode": profile["mode"],
+            "performance_profile": profile,
+            "topic": option["topic"],
+            "emotional_angle": option["creative_angle"],
+            "hook_family": option["hook_family"],
+            "visual_direction": option["visual"],
+            "structure": structure,
+            "rendered": False,
+            "published": False,
+        }
+
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "schema_version": 1,
+        "publishing_enabled": False,
+        "briefs": briefs,
+        "guardrails": [
+            "Use only format-specific performance evidence.",
+            "Insufficient evidence means exploration, not a declared winner.",
+            "Originality, quality, and visual-safe-area checks remain mandatory.",
+            "Brief generation does not render or publish content.",
+        ],
+    }
