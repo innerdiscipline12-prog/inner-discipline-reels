@@ -52,6 +52,8 @@ class FormatRendererV4Tests(unittest.TestCase):
             self.assertEqual(item["font"], "Anton")
             self.assertIsNotNone(item["logo_bounds"])
             self.assertNotIn("header_bounds", item)
+            self.assertGreater(item["logo_bounds"][3] - item["logo_bounds"][1], 150)
+            self.assertLessEqual(item["logo_bounds"][3], renderer.STORY_SAFE_BOTTOM)
             renderer._assert_bounds(item["text_bounds"],
                                     renderer.STORY_SIZE, renderer.STORY_SAFE_TOP,
                                     renderer.STORY_SAFE_BOTTOM)
