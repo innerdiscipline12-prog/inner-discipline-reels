@@ -55,7 +55,7 @@ def _background(size):
 
 
 def _wrap(draw, text, font, max_width):
-    words = re.sub(r"\\s+", " ", str(text or "").strip()).split()
+    words = re.sub(r"\s+", " ", str(text or "").strip()).split()
     lines, current = [], []
     for word in words:
         candidate = " ".join(current + [word])
