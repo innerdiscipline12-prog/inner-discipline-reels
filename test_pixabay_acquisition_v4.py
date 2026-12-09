@@ -1,0 +1,87 @@
+"""Unit tests for the V4 Pixabay photo acquisition layer."""
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from PIL import Image
+
+import pixabay_acquisition_v4 as acquisition
+import v4_creative_intelligence as creative
+
+
+class FakeResponse:
+    def __init__(self, data):
+        self.data = data
+    def __enter__(self):
+        return self
+    def __exit__(self, *args):
+        return False
+    def read(self, size=-1):
+        return self.data if size < 0 else self.data[:size]
+
+
+class PixabayAcquisitionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.bundle = creative.build_creative_briefs({"schema_version": 1, "observations": []})
+        self.calls = []
+        self.image_bytes = self._image_bytes()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    @staticmethod
+    def _image_bytes():
+        stream = io.BytesIO()
+        Image.new("RGB", (900, 1400), (25, 20, 22)).save(stream, format="JPEG")
+        return stream.getvalue()
+
+    def _opener(self, request, timeout=0):
+        url = request.full_url
+        self.calls.append(url)
+        if "pixabay.com/api/?" in url:
+            query = __import__("urllib.parse", fromlist=["parse_qs"]).parse_qs(
+                __import__("urllib.parse", fromlist=["urlparse"]).urlparse(url).query
+            ).get("q", [""])[0]
+            image_id = abs(hash(query)) % 100000 + len(self.calls)
+            hit = {
+                "id": image_id, "largeImageURL": f"https://cdn.pixabay.com/photo/{image_id}.jpg",
+                "pageURL": f"https://pixabay.com/photos/{image_id}/",
+                "user": "sample-contributor", "tags": "cinematic portrait",
+                "imageWidth": 900, "imageHeight": 1400,
+            }
+            return FakeResponse(json.dumps({"hits": [hit]}).encode())
+        return FakeResponse(self.image_bytes)
+
+    def test_acquires_exactly_four_distinct_downloaded_photos(self):
+        result = acquisition.acquire_v4_photos(
+            self.bundle, self.root / "downloads", api_key="test-key",
+            cache_dir=self.root / "cache", opener=self._opener)
+        self.assertEqual(result["image_count"], 4)
+        self.assertEqual(len(result["stories"]), 3)
+        self.assertEqual(len({result["photo"]["pixabay_id"],
+                              *[item["pixabay_id"] for item in result["stories"]]}), 4)
+        self.assertTrue(Path(result["photo"]["path"]).is_file())
+        self.assertEqual(len(list((self.root / "downloads").glob("*.jpg"))), 4)
+        self.assertTrue(all(item["source"] == "Pixabay" for item in result["stories"]))
+
+    def test_missing_key_fails_closed(self):
+        with patch.dict("os.environ", {}, clear=True):
+            with self.assertRaises(acquisition.PixabayAcquisitionError):
+                acquisition.acquire_v4_photos(self.bundle, self.root / "out")
+
+    def test_search_results_are_cached_for_24_hours(self):
+        cache = self.root / "cache"
+        first = acquisition._search("man journal desk", "vertical", "key", cache, self._opener)
+        calls_after_first = len(self.calls)
+        second = acquisition._search("man journal desk", "vertical", "key", cache, self._opener)
+        self.assertEqual(first, second)
+        self.assertEqual(len(self.calls), calls_after_first)
+
+
+if __name__ == "__main__":
+    unittest.main()
