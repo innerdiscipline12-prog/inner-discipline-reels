@@ -135,3 +135,81 @@ def build_daily_guidance(store, *, min_sample=DEFAULT_MIN_SAMPLE):
         ],
         "format_coverage": {name: any(row.get("format") == name for row in store.get("observations", [])) for name in sorted(FORMATS)},
     }
+
+
+GENERATION_DIMENSIONS = ("topic", "hook_family", "creative_angle", "visual", "cta")
+
+
+def _engagement_rate(row):
+    reach = _numeric(row, "reach")
+    reactions = _numeric(row, "reactions")
+    comments = _numeric(row, "comments")
+    shares = _numeric(row, "shares")
+    if reach is None or reach <= 0 or None in (reactions, comments, shares):
+        return None
+    return (reactions + comments + shares) / reach
+
+
+def build_generation_profile(store, *, format_name="reel", min_sample=DEFAULT_MIN_SAMPLE):
+    """Build conservative per-dimension boosts for one format.
+
+    Comparisons are isolated by platform and format. Only observations with
+    complete reach/reaction/comment/share metrics count. The profile is neutral
+    until both a platform baseline and a dimension group meet min_sample.
+    """
+    rows = [
+        row for row in store.get("observations", [])
+        if row.get("format") == format_name
+    ]
+    by_platform = defaultdict(list)
+    by_dimension = {
+        dimension: defaultdict(list) for dimension in GENERATION_DIMENSIONS
+    }
+    for row in rows:
+        rate = _engagement_rate(row)
+        if rate is None:
+            continue
+        platform = str(row.get("platform", "unknown")).lower()
+        by_platform[platform].append(rate)
+        tags = row.get("tags", {})
+        for dimension in GENERATION_DIMENSIONS:
+            value = tags.get(dimension)
+            if value is not None and str(value).strip():
+                by_dimension[dimension][(platform, str(value))].append(rate)
+
+    platform_baselines = {
+        platform: sum(values) / len(values)
+        for platform, values in by_platform.items()
+        if len(values) >= min_sample
+    }
+    boosts = {dimension: {} for dimension in GENERATION_DIMENSIONS}
+    samples = {}
+    for dimension, groups in by_dimension.items():
+        for (platform, value), values in groups.items():
+            baseline = platform_baselines.get(platform)
+            if baseline is None or len(values) < min_sample:
+                continue
+            delta = (sum(values) / len(values)) - baseline
+            boosts[dimension][value] = round(max(-0.5, min(0.5, delta * 10.0)), 3)
+            samples[f"{dimension}:{value}"] = len(values)
+
+    return {
+        "format": format_name,
+        "mode": "evidence_based" if any(boosts.values()) else "exploration",
+        "boosts": boosts,
+        "samples": samples,
+        "minimum_sample": min_sample,
+    }
+
+
+def candidate_adjustment(tags, profile):
+    """Return a bounded nudge; it can never bypass V33 quality/originality gates."""
+    if profile.get("mode") != "evidence_based":
+        return 0.0
+    boosts = profile.get("boosts", {})
+    total = sum(
+        float(boosts.get(dimension, {}).get(str(value), 0.0))
+        for dimension, value in (tags or {}).items()
+        if value is not None
+    )
+    return round(max(-1.0, min(1.0, total)), 3)
