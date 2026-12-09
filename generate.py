@@ -40,6 +40,7 @@ from retention_engine import (
 )
 
 import performance_intelligence as performance_intelligence_v4
+import v4_creative_intelligence
 
 
 # ================================================================
@@ -578,6 +579,10 @@ PERFORMANCE_PROFILE_V4 = performance_intelligence_v4.build_generation_profile(
     format_name="reel",
 )
 print("V4 GENERATION GUIDANCE:", PERFORMANCE_PROFILE_V4.get("mode", "exploration"))
+V4_CREATIVE_BUNDLE = v4_creative_intelligence.build_creative_briefs(
+    safe_load_json(PERFORMANCE_STORE_V4_FILE, {"schema_version": 1, "observations": []})
+)
+V4_REEL_BRIEF = V4_CREATIVE_BUNDLE["briefs"]["reel"]
 
 
 def auto_commit_state_files():
@@ -1993,6 +1998,9 @@ def build_retention_reel_script():
                         {
                             "topic": candidate_category,
                             "hook_family": hook_family(str(candidate).split("|")[0]),
+                            "creative_angle": V4_REEL_BRIEF.get("emotional_angle"),
+                            "visual": V4_REEL_BRIEF.get("visual_direction"),
+                            "cta": V4_REEL_BRIEF.get("structure", {}).get("cta"),
                         },
                         PERFORMANCE_PROFILE_V4,
                     )
@@ -2032,7 +2040,13 @@ def build_retention_reel_script():
     v33_score = retention_candidate_score(lines, category, PERFORMANCE_PROFILE_V33)
     v33_hook_family = hook_family(lines[0] if lines else "")
     v4_generation_adjustment = performance_intelligence_v4.candidate_adjustment(
-        {"topic": category, "hook_family": v33_hook_family},
+        {
+            "topic": category,
+            "hook_family": v33_hook_family,
+            "creative_angle": V4_REEL_BRIEF.get("emotional_angle"),
+            "visual": V4_REEL_BRIEF.get("visual_direction"),
+            "cta": V4_REEL_BRIEF.get("structure", {}).get("cta"),
+        },
         PERFORMANCE_PROFILE_V4,
     )
     print("V4 GENERATION ADJUSTMENT:", round(v4_generation_adjustment, 3))
@@ -4216,6 +4230,17 @@ def main():
 
     if ok:
         write_visual_source_metadata(bg, out_path)
+        # V33 retains control of the spoken script and rendering. V4 supplies
+        # the creative direction and stores the exact brief for audit/review.
+        brief_path = os.path.splitext(out_path)[0] + "_creative_brief.json"
+        save_json(brief_path, {
+            "format": "reel",
+            "v4_brief": V4_REEL_BRIEF,
+            "actual_v33_script": list(getattr(script, "lines", []) or []),
+            "rendered_by": "existing_v33_reel_pipeline",
+            "publishing_enabled": False,
+        })
+        print("V4 CREATIVE BRIEF:", brief_path)
         print("\nOUTPUTS")
         print(f"Video:   {out_path}")
         print(f"Title:   {os.path.splitext(out_path)[0]}_title.txt")
