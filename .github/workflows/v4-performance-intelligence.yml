@@ -9,6 +9,8 @@ on:
       - "generate.py"
       - "v4_generation_validation.py"
       - "test_v4_generation_validation.py"
+      - "v4_creative_intelligence.py"
+      - "test_v4_creative_intelligence.py"
       - "facebook_feedback.py"
       - "test_facebook_feedback.py"
       - ".github/workflows/facebook-feedback.yml"
@@ -16,6 +18,8 @@ on:
       - "v4_generation_validation.py"
       - "test_v4_generation_validation.py"
       - "test_performance_intelligence.py"
+      - "v4_creative_intelligence.py"
+      - "test_v4_creative_intelligence.py"
       - ".github/workflows/v4-performance-intelligence.yml"
   pull_request:
     branches:
