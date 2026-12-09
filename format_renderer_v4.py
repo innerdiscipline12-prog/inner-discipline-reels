@@ -42,7 +42,7 @@ def _require_brand_assets(font_path, logo_path):
             raise ValueError("Brand logo dimensions are unexpectedly small.")
 
 
-def _background(size, source_path, zoom=1.0):
+def _background(size, source_path, zoom=1.0, focus=(0.5, 0.5)):
     source_path = Path(source_path)
     if not source_path.is_file():
         raise FileNotFoundError(f"Cinematic background still not found: {source_path}")
@@ -61,12 +61,18 @@ def _background(size, source_path, zoom=1.0):
         if zoom > 1.0:
             crop_w = max(1, int(source.width / zoom))
             crop_h = max(1, int(source.height / zoom))
-            left = (source.width - crop_w) // 2
-            top = (source.height - crop_h) // 2
+            center_x = int(source.width * min(1.0, max(0.0, focus[0])))
+            center_y = int(source.height * min(1.0, max(0.0, focus[1])))
+            left = min(max(0, center_x - crop_w // 2), source.width - crop_w)
+            top = min(max(0, center_y - crop_h // 2), source.height - crop_h)
             source = source.crop((left, top, left + crop_w, top + crop_h))
         image = source.resize(size, Image.Resampling.LANCZOS)
-    # Darken footage for reliable white type while retaining visible subject detail.
-    shade = Image.new("RGBA", size, (0, 0, 0, 118))
+    # Adapt the dark overlay to the source so dark portraits retain detail
+    # and bright, washed-out photographs are pulled into the cinematic palette.
+    from PIL import ImageStat
+    mean_luma = ImageStat.Stat(image.convert("L")).mean[0]
+    shade_alpha = 45 if mean_luma < 65 else (165 if mean_luma > 155 else 105)
+    shade = Image.new("RGBA", size, (0, 0, 0, shade_alpha))
     image = Image.alpha_composite(image.convert("RGBA"), shade)
     draw = ImageDraw.Draw(image)
     draw.rectangle((0, 0, 13, size[1]), fill=RED)
@@ -174,7 +180,7 @@ def render_photo(brief, output_path, *, font_path, logo_path, background_path):
     if brief.get("format") != "photo":
         raise ValueError("render_photo requires a photo creative brief")
     _require_brand_assets(font_path, logo_path)
-    image = _background(PHOTO_SIZE, background_path, zoom=1.18)
+    image = _background(PHOTO_SIZE, background_path, zoom=1.32, focus=(0.28, 0.78))
     draw = ImageDraw.Draw(image)
     title = str(brief["structure"]["image_text"]).upper()
     title_font = _fit_font(draw, title, font_path, 108, 64, PHOTO_SIZE[0] - 2 * SAFE_X, 440)
