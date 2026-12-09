@@ -33,6 +33,8 @@ on:
       - "test_performance_intelligence.py"
       - "v4_creative_intelligence.py"
       - "test_v4_creative_intelligence.py"
+      - "format_renderer_v4.py"
+      - "test_format_renderer_v4.py"
       - ".github/workflows/v4-performance-intelligence.yml"
   workflow_dispatch:
 
