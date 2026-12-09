@@ -1,12 +1,13 @@
-"""Create exactly four reviewable V4 deliverables from cinematic source footage.
+"""Create exactly four reviewable V4 deliverables using Pixabay photos when configured.
 
 The review artifact contains one photo post and three Story frames only.
-Temporary source stills are kept outside the artifact directory and removed
-when rendering finishes. This is a rendering smoke test; no publisher runs.
+Pixabay photos are downloaded locally into a temporary directory; only the
+four rendered branded PNGs and manifest are retained. No publishing occurs.
 """
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import tempfile
 from pathlib import Path
@@ -15,6 +16,7 @@ import cv2
 
 import v4_creative_intelligence as creative
 from format_renderer_v4 import render_all
+from pixabay_acquisition_v4 import acquire_v4_photos
 
 ROOT = Path(__file__).resolve().parent
 STORE_PATH = ROOT / "performance_store_v4.json"
@@ -60,7 +62,6 @@ def main():
         if not asset.is_file():
             raise FileNotFoundError(f"Required brand asset missing: {asset}")
 
-    # Start clean so an old run cannot inflate the deliverable count.
     if OUTPUT_DIR.exists():
         shutil.rmtree(OUTPUT_DIR)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -69,18 +70,32 @@ def main():
              if STORE_PATH.is_file() else {"schema_version": 1, "observations": []})
     bundle = creative.build_creative_briefs(store)
 
-    # Source stills are temporary inputs, never part of the review artifact.
     with tempfile.TemporaryDirectory(prefix="inner-discipline-v4-") as temp:
         temp_dir = Path(temp)
-        photo_still = extract_still(PHOTO_SOURCE, temp_dir / "photo_source.png", 2.0)
-        story_stills = [
-            extract_still(source, temp_dir / f"story_source_{index}.png", seconds)
-            for index, (source, seconds) in enumerate(
-                zip(STORY_SOURCES, (2.0, 2.5, 3.0)), start=1)
-        ]
+        api_key = os.environ.get("PIXABAY_API_KEY", "").strip()
+        if api_key:
+            acquisition = acquire_v4_photos(
+                bundle, temp_dir / "pixabay",
+                api_key=api_key, cache_dir=ROOT / ".pixabay_cache")
+            photo_background = Path(acquisition["photo"]["path"])
+            story_backgrounds = [Path(item["path"]) for item in acquisition["stories"]]
+            source_metadata = acquisition
+        else:
+            # Local cinematic footage remains a deterministic offline test fallback.
+            photo_background = extract_still(PHOTO_SOURCE, temp_dir / "photo_source.png", 2.0)
+            story_backgrounds = [
+                extract_still(source, temp_dir / f"story_source_{index}.png", seconds)
+                for index, (source, seconds) in enumerate(
+                    zip(STORY_SOURCES, (2.0, 2.5, 3.0)), start=1)
+            ]
+            source_metadata = {
+                "source": "local_cinematic_footage",
+                "note": "PIXABAY_API_KEY not present; used offline footage fallback."
+            }
+
         result = render_all(
             bundle, OUTPUT_DIR, font_path=FONT_PATH, logo_path=LOGO_PATH,
-            photo_background=photo_still, story_backgrounds=story_stills)
+            photo_background=photo_background, story_backgrounds=story_backgrounds)
 
     deliverables = [Path(result["photo"]["path"])] + [
         Path(item["path"]) for item in result["story"]]
@@ -95,8 +110,7 @@ def main():
         "deliverable_count": 4,
         "deliverables": [str(path) for path in deliverables],
         "brand_assets": {"font": str(FONT_PATH), "logo": str(LOGO_PATH)},
-        "source_clips": {"photo": str(PHOTO_SOURCE),
-                         "stories": [str(p) for p in STORY_SOURCES]},
+        "visual_acquisition": source_metadata,
         "briefs": bundle["briefs"],
         "rendered": result,
     }
@@ -105,6 +119,7 @@ def main():
     print(json.dumps({
         "publishing_enabled": False,
         "deliverable_count": 4,
+        "visual_source": source_metadata.get("source"),
         "photo": result["photo"]["path"],
         "story_frames": [item["path"] for item in result["story"]],
         "manifest": str(manifest_path),
