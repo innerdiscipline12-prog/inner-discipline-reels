@@ -65,7 +65,7 @@ def _background(size, source_path):
     draw = ImageDraw.Draw(image)
     draw.rectangle((0, 0, 13, size[1]), fill=RED)
     draw.rectangle((14, 0, size[0], 8), fill=(125, 12, 25, 150))
-    return image.convert("RGB)
+    return image.convert("RGB")
 
 
 def _wrap(draw, text, font, max_width, stroke=0):
@@ -170,7 +170,7 @@ def render_photo(brief, output_path, *, font_path, logo_path, background_path):
     header_box = draw.textbbox((SAFE_X, 126), header, font=header_font)
     _assert_bounds([header_box], PHOTO_SIZE, PHOTO_SAFE_TOP, PHOTO_SAFE_BOTTOM)
     _assert_bounds(title_boxes + supporting_boxes, PHOTO_SIZE, PHOTO_SAFE_TOP, PHOTO_SAFE_BOTTOM)
-    logo_box = _place_logo(image, logo_path, 0.775, max_width=176)
+    logo_box = _place_logo(image, logo_path, 0.75, max_width=176)
     _assert_bounds([logo_box], PHOTO_SIZE, PHOTO_SAFE_TOP, PHOTO_SAFE_BOTTOM, horizontal=0)
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
     image.save(output_path, format="PNG", optimize=True)
