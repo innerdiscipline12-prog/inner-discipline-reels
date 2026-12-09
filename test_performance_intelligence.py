@@ -56,6 +56,51 @@ class PerformanceIntelligenceTests(unittest.TestCase):
             pi.save_store(path, store)
             self.assertEqual(pi.load_store(path), store)
 
+
+    def test_generation_profile_requires_comparable_minimum_samples(self):
+        store = {"observations": []}
+        for index in range(5):
+            store["observations"].append(pi.make_observation(
+                content_id=str(index), platform="facebook", format_name="reel",
+                published_at="2026-12-01",
+                tags={"topic": "discipline", "hook_family": "mirror",
+                      "creative_angle": "accountability", "visual": "dark_mirror",
+                      "cta": "take_ownership"},
+                metrics={"reach": pi.metric(100), "reactions": pi.metric(20),
+                         "comments": pi.metric(5), "shares": pi.metric(5)},
+            ))
+        profile = pi.build_generation_profile(store, format_name="reel")
+        self.assertEqual(profile["mode"], "evidence_based")
+        self.assertIn("discipline", profile["boosts"]["topic"])
+        self.assertIn("mirror", profile["boosts"]["hook_family"])
+        self.assertIn("dark_mirror", profile["boosts"]["visual"])
+        self.assertIn("take_ownership", profile["boosts"]["cta"])
+
+    def test_generation_profile_stays_neutral_with_insufficient_sample(self):
+        store = {"observations": []}
+        for index in range(4):
+            store["observations"].append(pi.make_observation(
+                content_id=str(index), platform="facebook", format_name="reel",
+                published_at="2026-12-01", tags={"topic": "discipline"},
+                metrics={"reach": pi.metric(100), "reactions": pi.metric(20),
+                         "comments": pi.metric(5), "shares": pi.metric(5)},
+            ))
+        profile = pi.build_generation_profile(store, format_name="reel")
+        self.assertEqual(profile["mode"], "exploration")
+        self.assertEqual(pi.candidate_adjustment({"topic": "discipline"}, profile), 0.0)
+
+    def test_generation_profile_does_not_mix_formats_or_platforms(self):
+        store = {"observations": []}
+        for index in range(5):
+            store["observations"].append(pi.make_observation(
+                content_id=f"photo-{index}", platform="facebook", format_name="photo",
+                published_at="2026-12-01", tags={"topic": "discipline"},
+                metrics={"reach": pi.metric(100), "reactions": pi.metric(20),
+                         "comments": pi.metric(5), "shares": pi.metric(5)},
+            ))
+        profile = pi.build_generation_profile(store, format_name="reel")
+        self.assertEqual(profile["mode"], "exploration")
+
     def test_unsupported_format_rejected(self):
         with self.assertRaises(ValueError):
             pi.make_observation(content_id="x", platform="facebook",
