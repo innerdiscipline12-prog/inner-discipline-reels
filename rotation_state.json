@@ -24,6 +24,7 @@
     "series"
   ],
   "recent_backgrounds": [
+    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg1.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg6.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg2.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg1.mp4",
@@ -31,15 +32,14 @@
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg4.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg3.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg5.mp4",
-    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg4.mp4",
-    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg3.mp4"
+    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg4.mp4"
   ],
   "background_cursor": {
     "global": 2,
-    "scene_broken": 0,
+    "scene_broken": 1,
     "scene_dangerous": 2
   },
-  "updated_at": "2026-12-09T14:39:40",
+  "updated_at": "2026-12-09T15:33:48",
   "recent_series_intros": [
     "the work is simple.",
     "do this without negotiation."
@@ -762,12 +762,13 @@
     "some truths do not need more explanation. they need a decision followed by repetition."
   ],
   "recent_hashtags_v31_2": [
-    "#innerdiscipline #selfmastery #habits",
     "#innerdiscipline #discipline #selfcontrol",
+    "#innerdiscipline #selfmastery #habits",
     "#innerdiscipline #consistency #mentalstrength",
     "#innerdiscipline #selfdiscipline #consistency"
   ],
   "recent_hook_variants_v31_2": [
+    "waiting costs more.",
     "you knew before it hurt.",
     "the signal was there.",
     "this is the pattern.",
@@ -787,6 +788,12 @@
     "small weakness compounds."
   ],
   "recent_smart_scripts_v32": [
+    "what delay takes. | it takes time first. | then options. | eventually it takes trust.",
+    "the damage grows. | when you keep excusing it. | small habits become normal. | normal becomes identity. | identity becomes results. | then you call it life. | that is the danger. | correct it early.",
+    "you know the cost. | the habit keeps asking. | you keep saying later. | later is becoming your life.",
+    "what most people miss. | is the first warning. | not the final failure. | not the public result. | the small private slip. | that stopped bothering them. | that is where the damage starts.",
+    "delay gets expensive. | most people miss the cost. | because it does not arrive immediately. | it arrives as a pattern. | then as a result. | then as a life. | that delay is dangerous. | that is why today matters.",
+    "you called it tomorrow. | again. | then again. | then tomorrow became a pattern. | then the pattern became proof. | the problem is not time. | it is the standard. | that keeps moving.",
     "comfort has a cost. | it feels safe now. | it feels easy now. | it feels harmless now. | but repeated comfort becomes weakness. | repeated weakness becomes regret. | that is the price. | pay attention.",
     "you knew earlier. | the first compromise was small. | the second felt easier. | that is what repetition does.",
     "you're avoiding it. | not because it is impossible. | because it demands proof. | and proof removes excuses. | that is why it feels heavy. | but that is also why it works. | start with the truth. | then repeat it.",
@@ -810,15 +817,10 @@
     "you felt the shift. | before the result changed. | before anyone noticed. | before the habit looked serious. | something in you already knew. | that was not random. | that was the first signal. | most people ignore it.",
     "excuses have interest. | they feel harmless now. | then they charge your future. | one repeated delay. | one weak decision. | one comfortable lie. | at a time. | that is the trap.",
     "the first crack. | is not failure. | it is permission. | one excuse. | one lowered standard. | one compromise. | you stop challenging. | then it gets normal.",
-    "the part you avoid. | is the part that changes you. | not the plan. | not the quote. | not the announcement. | the proof. | repeated quietly. | when nobody claps.",
-    "you keep protecting it. | the excuse sounds reasonable. | the result keeps exposing it. | that is the pattern.",
-    "your future pays. | every repeated delay borrows. | eventually the debt returns. | usually with fewer options.",
-    "the real test comes later. | starting creates emotion. | repetition removes it. | that is where proof begins.",
-    "the quiet truth. | nobody has to see it. | for it to matter. | nobody has to clap. | for it to count. | your future still records it. | your identity still feels it. | every time.",
-    "you felt the warning. | the pattern was visible. | you delayed the correction. | now the habit feels normal.",
-    "you keep explaining. | the same pattern. | with better words. | you can make the excuse sound intelligent. | you can make delay sound strategic. | but the routine still knows. | what really happened. | so do you."
+    "the part you avoid. | is the part that changes you. | not the plan. | not the quote. | not the announcement. | the proof. | repeated quietly. | when nobody claps."
   ],
   "recent_smart_final_scripts_v32": [
+    "what delay takes. | it takes time first. | eventually it takes trust.",
     "comfort has a cost. | repeated weakness becomes regret. | that is the price. | pay attention.",
     "you broke it quietly. | then trust got weaker. | then discipline felt harder. | that is the cost.",
     "you knew before it hurt. | the part you avoid is obedience. | especially when comfort gets loud, that is where discipline begins.",
@@ -847,14 +849,13 @@
     "excuses have interest. | one weak decision. | one comfortable lie at a time. | that is the trap.",
     "the standard slipped. | two became normal. | normal became identity. | that is how it happens.",
     "weakness does not stay small. | then in regret. | that is the sequence. | stop it early.",
-    "you keep explaining. | but the routine still knows. | what really happened. | so do you.",
-    "you keep lowering the standard. | that is why the result looks familiar. | nothing changed at the root."
+    "you keep explaining. | but the routine still knows. | what really happened. | so do you."
   ],
   "recent_smart_concepts_v32": [
+    "procrastination",
     "comfort",
     "standards",
     "consistency",
-    "procrastination",
     "identity",
     "leadership",
     "emotional_control",
@@ -863,6 +864,7 @@
     "environment"
   ],
   "recent_smart_covers_v32": [
+    "comfort sends a bill",
     "no debt disappears",
     "nothing stays small",
     "the truth got quiet",
@@ -889,10 +891,10 @@
     "you felt that drop",
     "the cost keeps growing",
     "regret starts here",
-    "what are you defending",
-    "your habits leave receipts"
+    "what are you defending"
   ],
   "recent_captions_v32": [
+    "a missed opportunity rarely arrives with a warning label. sometimes it looks like another ordinary delay.",
     "the habit you leave unchallenged gets stronger through practice, not permission.",
     "the question is not whether you know your pattern. it is whether you are willing to interrupt it today.",
     "private choices reveal the truth before public results do. pay attention to what you keep allowing when nobody checks.",
@@ -951,15 +953,14 @@
     "the work becomes meaningful when it no longer needs to feel exciting. that is where consistency starts to separate itself.",
     "if the same problem keeps returning, look beyond the latest mistake. study the decision that keeps giving it permission.",
     "the first compromise rarely looks serious. its power comes from making the next compromise easier to accept.",
-    "what you postpone does not always disappear. sometimes it grows while you are busy convincing yourself there is still time.",
-    "a pattern becomes dangerous when you can explain it without feeling responsible for changing it."
+    "what you postpone does not always disappear. sometimes it grows while you are busy convincing yourself there is still time."
   ],
   "recent_caption_concepts_v32": [
+    "procrastination",
     "consistency",
     "boundaries",
     "attention",
     "identity",
-    "procrastination",
     "physical_effort",
     "comfort",
     "standards",
@@ -968,6 +969,7 @@
     "emotional_control"
   ],
   "recent_cover_quality_v1": [
+    "WHAT DELAY TAKES",
     "REGRET STARTS HERE",
     "NOTHING STAYS SMALL",
     "THE QUIET TRUTH",
