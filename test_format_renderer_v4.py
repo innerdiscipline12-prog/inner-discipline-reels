@@ -36,6 +36,7 @@ class FormatRendererV4Tests(unittest.TestCase):
             self.assertEqual(image.size, renderer.PHOTO_SIZE)
         self.assertEqual(report["font"], "Anton")
         self.assertIsNotNone(report["logo_bounds"])
+        self.assertNotIn("header_bounds", report)
         renderer._assert_bounds(report["text_bounds"] + report["supporting_bounds"],
                                 renderer.PHOTO_SIZE, renderer.PHOTO_SAFE_TOP,
                                 renderer.PHOTO_SAFE_BOTTOM)
@@ -50,7 +51,8 @@ class FormatRendererV4Tests(unittest.TestCase):
                 self.assertEqual(image.size, renderer.STORY_SIZE)
             self.assertEqual(item["font"], "Anton")
             self.assertIsNotNone(item["logo_bounds"])
-            renderer._assert_bounds(item["text_bounds"] + item["header_bounds"],
+            self.assertNotIn("header_bounds", item)
+            renderer._assert_bounds(item["text_bounds"],
                                     renderer.STORY_SIZE, renderer.STORY_SAFE_TOP,
                                     renderer.STORY_SAFE_BOTTOM)
 
