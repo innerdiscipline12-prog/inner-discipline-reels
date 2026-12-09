@@ -150,48 +150,66 @@ def _engagement_rate(row):
     return (reactions + comments + shares) / reach
 
 
-def build_generation_profile(store, *, format_name="reel", min_sample=DEFAULT_MIN_SAMPLE):
-    """Build conservative per-dimension boosts for one format.
+def _performance_signal(row, format_name):
+    """Select one consistent, format-appropriate outcome signal."""
+    if format_name == "reel":
+        for name in ("average_watch_pct", "completion_rate"):
+            value = _numeric(row, name)
+            if value is not None:
+                return name, value
+        return None, None
+    if format_name == "photo":
+        value = _engagement_rate(row)
+        return ("engagement_rate", value) if value is not None else (None, None)
+    for name in ("completion_rate", "reply_rate"):
+        value = _numeric(row, name)
+        if value is not None:
+            return name, value
+    value = _engagement_rate(row)
+    return ("engagement_rate", value) if value is not None else (None, None)
 
-    Comparisons are isolated by platform and format. Only observations with
-    complete reach/reaction/comment/share metrics count. The profile is neutral
-    until both a platform baseline and a dimension group meet min_sample.
+
+def build_generation_profile(store, *, format_name="reel", min_sample=DEFAULT_MIN_SAMPLE):
+    """Build conservative per-dimension boosts using format-appropriate metrics.
+
+    Reel watch percentage, photo engagement rate, and Story completion/reply
+    signals are never mixed. Comparisons are isolated by platform and metric.
     """
     rows = [
         row for row in store.get("observations", [])
         if row.get("format") == format_name
     ]
-    by_platform = defaultdict(list)
+    baselines = defaultdict(list)
     by_dimension = {
         dimension: defaultdict(list) for dimension in GENERATION_DIMENSIONS
     }
     for row in rows:
-        rate = _engagement_rate(row)
-        if rate is None:
+        signal_name, value = _performance_signal(row, format_name)
+        if value is None:
             continue
         platform = str(row.get("platform", "unknown")).lower()
-        by_platform[platform].append(rate)
+        baselines[(platform, signal_name)].append(value)
         tags = row.get("tags", {})
         for dimension in GENERATION_DIMENSIONS:
-            value = tags.get(dimension)
-            if value is not None and str(value).strip():
-                by_dimension[dimension][(platform, str(value))].append(rate)
+            tag_value = tags.get(dimension)
+            if tag_value is not None and str(tag_value).strip():
+                by_dimension[dimension][(platform, signal_name, str(tag_value))].append(value)
 
     platform_baselines = {
-        platform: sum(values) / len(values)
-        for platform, values in by_platform.items()
+        key: sum(values) / len(values)
+        for key, values in baselines.items()
         if len(values) >= min_sample
     }
     boosts = {dimension: {} for dimension in GENERATION_DIMENSIONS}
     samples = {}
     for dimension, groups in by_dimension.items():
-        for (platform, value), values in groups.items():
-            baseline = platform_baselines.get(platform)
+        for (platform, signal_name, tag_value), values in groups.items():
+            baseline = platform_baselines.get((platform, signal_name))
             if baseline is None or len(values) < min_sample:
                 continue
             delta = (sum(values) / len(values)) - baseline
-            boosts[dimension][value] = round(max(-0.5, min(0.5, delta * 10.0)), 3)
-            samples[f"{dimension}:{value}"] = len(values)
+            boosts[dimension][tag_value] = round(max(-0.5, min(0.5, delta * 2.0)), 3)
+            samples[f"{dimension}:{tag_value}"] = len(values)
 
     return {
         "format": format_name,
@@ -199,7 +217,61 @@ def build_generation_profile(store, *, format_name="reel", min_sample=DEFAULT_MI
         "boosts": boosts,
         "samples": samples,
         "minimum_sample": min_sample,
+        "signal_metrics": sorted({key[1] for key in platform_baselines}),
     }
+
+
+def observation_from_reel_history(record):
+    """Convert a Meta-API-backed V33 Reel record without inventing metrics."""
+    tags = {
+        "topic": record.get("category"),
+        "hook_family": record.get("hook_family"),
+    }
+    for name in ("creative_angle", "visual", "cta"):
+        if record.get(name) is not None:
+            tags[name] = record[name]
+    metrics = {}
+    mapping = {
+        "average_watch_time": "average_watch_time",
+        "average_watch_pct": "average_watch_pct",
+        "completion_rate": "completion_rate",
+        "plays": "plays",
+        "unique_impressions": "unique_impressions",
+        "followers": "followers",
+        "likes": "likes",
+        "social_actions": "social_actions",
+        "share_comment_rate": "share_comment_rate",
+        "follow_rate": "follow_rate",
+        "like_rate": "like_rate",
+    }
+    for metric_name, record_name in mapping.items():
+        value = record.get(record_name)
+        if isinstance(value, (int, float)):
+            metrics[metric_name] = metric(value, source="meta_graph_api")
+        else:
+            metrics[metric_name] = metric(
+                state="not_yet_collected", source="meta_graph_api"
+            )
+    return make_observation(
+        content_id=record.get("video_id", ""),
+        platform="facebook",
+        format_name="reel",
+        published_at=record.get("published_at"),
+        tags={key: value for key, value in tags.items() if value is not None},
+        metrics=metrics,
+        provenance={"kind": "meta_graph_api", "verified": True},
+    )
+
+
+def ingest_reel_history(history, store):
+    """Idempotently ingest existing API-collected Reel insights into V4."""
+    count = 0
+    for record in history or []:
+        if not isinstance(record, dict) or not record.get("video_id"):
+            continue
+        upsert_observation(store, observation_from_reel_history(record))
+        count += 1
+    return count
 
 
 def candidate_adjustment(tags, profile):
