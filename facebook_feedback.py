@@ -1,11 +1,9 @@
 """Facebook Reels performance feedback collector for INNER Discipline.
 
-Reads published_reels.json, fetches lifetime Reel insights from Meta Graph API,
-updates performance_history_v33.json in-place, and emits a compact summary.
-
-The collector is deliberately resilient: a single unavailable Reel or metric
-must not erase previously learned history or fail the scheduled workflow.
-Meta's error payload is preserved in diagnostics so API problems are actionable.
+The collector verifies Meta insight metrics against a real Page Reel before
+using them across the published Reel registry. Unsupported metrics are
+isolated instead of invalidating the entire request. A run with published
+Reels but zero newly collected records exits non-zero and preserves history.
 """
 
 import json
@@ -22,6 +20,8 @@ TOKEN_ENV = "FACEBOOK_PAGE_ACCESS_TOKEN"
 REGISTRY_FILE = os.getenv("PUBLISHED_REELS_FILE", "published_reels.json")
 HISTORY_FILE = os.getenv("PERFORMANCE_HISTORY_FILE", "performance_history_v33.json")
 
+# Candidate metrics are probed individually. Only metrics accepted by Meta on
+# a real Page Reel are used in the subsequent combined collection request.
 REEL_METRICS = [
     "blue_reels_play_count",
     "fb_reels_replay_count",
@@ -87,10 +87,9 @@ def _decode_http_error(exc):
 
     if isinstance(payload, dict) and isinstance(payload.get("error"), dict):
         error = payload["error"]
-        message = error.get("message") or str(exc)
+        message = error.get("message") or "Meta Graph API request failed."
         return payload, message
-
-    return payload, str(exc)
+    return payload, "Meta Graph API request failed with HTTP status " + str(exc.code)
 
 
 def api_get(path, params):
@@ -98,18 +97,14 @@ def api_get(path, params):
     url = f"{GRAPH_BASE}/{path.lstrip('/')}?{query}"
     request = urllib.request.Request(
         url,
-        headers={"User-Agent": "inner-discipline-retention-engine/34"},
+        headers={"User-Agent": "inner-discipline-retention-engine/35"},
     )
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
             payload = json.load(response)
     except urllib.error.HTTPError as exc:
         payload, message = _decode_http_error(exc)
-        raise MetaAPIError(
-            message,
-            status=exc.code,
-            payload=payload,
-        ) from exc
+        raise MetaAPIError(message, status=exc.code, payload=payload) from exc
 
     if isinstance(payload, dict) and payload.get("error"):
         raise MetaAPIError(
@@ -152,10 +147,7 @@ def retention_curve(value):
         return None
     curve = []
     for item in value:
-        if isinstance(item, dict):
-            raw = item.get("value")
-        else:
-            raw = item
+        raw = item.get("value") if isinstance(item, dict) else item
         try:
             curve.append(float(raw))
         except (TypeError, ValueError):
@@ -177,9 +169,7 @@ def build_record(item, metrics):
     social = flatten_social_actions(
         extract_metric(metrics, "post_video_social_actions")
     )
-    curve = retention_curve(
-        extract_metric(metrics, "post_video_retention_graph")
-    )
+    curve = retention_curve(extract_metric(metrics, "post_video_retention_graph"))
 
     duration = item.get("predicted_duration")
     try:
@@ -193,14 +183,13 @@ def build_record(item, metrics):
         avg_watch = None
 
     completion_rate = curve[-1] if curve else None
-
     avg_watch_pct = None
     if avg_watch is not None and duration and duration > 0:
         avg_watch_pct = avg_watch / duration
 
     def rate(numerator, denominator):
         try:
-            if denominator and float(denominator) > 0:
+            if numerator is not None and denominator and float(denominator) > 0:
                 return float(numerator) / float(denominator)
         except (TypeError, ValueError):
             pass
@@ -237,24 +226,97 @@ def build_record(item, metrics):
     }
 
 
-def fetch_reel(video_id):
-    response = api_get(
+def fetch_reel(video_id, metrics=None):
+    requested = metrics or REEL_METRICS
+    return api_get(
         f"{video_id}/video_insights",
         {
-            "metric": ",".join(REEL_METRICS),
+            "metric": ",".join(requested),
             "period": "lifetime",
             "access_token": os.environ[TOKEN_ENV],
         },
     )
-    return response
+
+
+def discover_supported_metrics(registry):
+    """Probe candidates one at a time, skipping inaccessible IDs until one works."""
+    failures = []
+    for item in reversed(registry):
+        video_id = item.get("video_id")
+        if not video_id:
+            continue
+        accepted = []
+        metric_failures = []
+        endpoint_usable = False
+        for metric in REEL_METRICS:
+            try:
+                api_get(
+                    f"{video_id}/video_insights",
+                    {
+                        "metric": metric,
+                        "period": "lifetime",
+                        "access_token": os.environ[TOKEN_ENV],
+                    },
+                )
+                accepted.append(metric)
+                endpoint_usable = True
+            except MetaAPIError as exc:
+                metric_failures.append({
+                    "metric": metric,
+                    "status": exc.status,
+                    "code": exc.code,
+                    "subcode": exc.subcode,
+                    "message": str(exc),
+                })
+                # An object/edge error means this Reel cannot be used to test
+                # metric validity. Try the next published Reel instead.
+                message = str(exc).lower()
+                object_edge_missing = (
+                    exc.code == 100
+                    and (
+                        exc.subcode == 33
+                        or "video_insights" in message
+                        or "unsupported get request" in message
+                    )
+                )
+                if object_edge_missing:
+                    break
+
+        if endpoint_usable:
+            return {
+                "probe_video_id": str(video_id),
+                "supported_metrics": accepted,
+                "rejected_metrics": metric_failures,
+            }
+        failures.append({
+            "video_id": str(video_id),
+            "reason": metric_failures[-1] if metric_failures else "No metrics tested",
+        })
+
+    raise RuntimeError(
+        "Could not validate any insight metrics against the published Reel registry. "
+        "Check that registry IDs are Page Reel IDs and that the Page token has "
+        "the required Page access and insights permissions. Probe failures: "
+        + json.dumps(failures[-5:], ensure_ascii=False)
+    )
+
+
+def diagnose():
+    token = os.getenv(TOKEN_ENV)
+    if not token:
+        raise RuntimeError(f"{TOKEN_ENV} is not configured.")
+    registry = load_json(REGISTRY_FILE, [])
+    if not isinstance(registry, list) or not registry:
+        raise RuntimeError(f"{REGISTRY_FILE} contains no published Reel records.")
+    result = discover_supported_metrics(registry)
+    print(json.dumps({"diagnostic": "PASS", **result}, ensure_ascii=False, indent=2))
+    if not result["supported_metrics"]:
+        raise RuntimeError("Meta accepted none of the candidate insight metrics.")
 
 
 def collect():
-    token = os.getenv(TOKEN_ENV)
-    if not token:
-        raise RuntimeError(
-            f"{TOKEN_ENV} is not set. Add a Page access token as a GitHub Actions secret."
-        )
+    if not os.getenv(TOKEN_ENV):
+        raise RuntimeError(f"{TOKEN_ENV} is not configured.")
 
     registry = load_json(REGISTRY_FILE, [])
     history = load_json(HISTORY_FILE, [])
@@ -262,8 +324,21 @@ def collect():
         raise RuntimeError(f"{REGISTRY_FILE} must contain a JSON list.")
     if not isinstance(history, list):
         raise RuntimeError(f"{HISTORY_FILE} must contain a JSON list.")
+    if not registry:
+        print("No published Reel records are available; nothing to collect.")
+        return
 
-    by_video = {str(row.get("video_id")): row for row in history if row.get("video_id")}
+    # Never let one invalid metric invalidate the whole insights request.
+    discovery = discover_supported_metrics(registry)
+    supported_metrics = discovery["supported_metrics"]
+    if not supported_metrics:
+        raise RuntimeError("Meta did not accept any candidate insight metrics.")
+
+    by_video = {
+        str(row.get("video_id")): row
+        for row in history
+        if isinstance(row, dict) and row.get("video_id")
+    }
     collected = 0
     skipped = 0
     failures = []
@@ -273,9 +348,8 @@ def collect():
         if not video_id:
             skipped += 1
             continue
-
         try:
-            metrics = fetch_reel(str(video_id))
+            metrics = fetch_reel(str(video_id), supported_metrics)
             by_video[str(video_id)] = build_record(item, metrics)
             collected += 1
         except Exception as exc:
@@ -289,24 +363,36 @@ def collect():
         key=lambda row: row.get("published_at") or "",
         reverse=True,
     )
+    # Save successful updates and preserve prior records before deciding status.
     save_json(HISTORY_FILE, updated)
 
     summary = {
         "collected": collected,
         "skipped": skipped,
+        "failed": len(failures),
+        "supported_metrics": supported_metrics,
+        "probe_video_id": discovery["probe_video_id"],
         "failures": failures,
         "history_records": len(updated),
         "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     print(json.dumps(summary, ensure_ascii=False, indent=2))
 
+    if collected == 0:
+        raise RuntimeError(
+            "Feedback collection failed: zero published Reels returned insights. "
+            "Existing history was preserved."
+        )
     if failures:
         print(
             f"WARNING: {len(failures)} Reel insight request(s) failed; "
-            "successful history was preserved and the scheduled feedback run will continue.",
+            "successful records and prior history were preserved.",
             file=sys.stderr,
         )
 
 
 if __name__ == "__main__":
-    collect()
+    if "--diagnose" in sys.argv:
+        diagnose()
+    else:
+        collect()
