@@ -66,8 +66,7 @@ class PerformanceIntelligenceTests(unittest.TestCase):
                 tags={"topic": "discipline", "hook_family": "mirror",
                       "creative_angle": "accountability", "visual": "dark_mirror",
                       "cta": "take_ownership"},
-                metrics={"reach": pi.metric(100), "reactions": pi.metric(20),
-                         "comments": pi.metric(5), "shares": pi.metric(5)},
+                metrics={"average_watch_pct": pi.metric(0.75)},
             ))
         profile = pi.build_generation_profile(store, format_name="reel")
         self.assertEqual(profile["mode"], "evidence_based")
@@ -82,8 +81,7 @@ class PerformanceIntelligenceTests(unittest.TestCase):
             store["observations"].append(pi.make_observation(
                 content_id=str(index), platform="facebook", format_name="reel",
                 published_at="2026-12-01", tags={"topic": "discipline"},
-                metrics={"reach": pi.metric(100), "reactions": pi.metric(20),
-                         "comments": pi.metric(5), "shares": pi.metric(5)},
+                metrics={"average_watch_pct": pi.metric(0.75)},
             ))
         profile = pi.build_generation_profile(store, format_name="reel")
         self.assertEqual(profile["mode"], "exploration")
@@ -100,6 +98,41 @@ class PerformanceIntelligenceTests(unittest.TestCase):
             ))
         profile = pi.build_generation_profile(store, format_name="reel")
         self.assertEqual(profile["mode"], "exploration")
+
+
+    def test_reel_history_bridge_preserves_meta_provenance_and_unknown_metrics(self):
+        observation = pi.observation_from_reel_history({
+            "video_id": "reel-123", "published_at": "2026-12-01",
+            "category": "discipline", "hook_family": "mirror",
+            "average_watch_pct": 0.82, "likes": 17,
+            "social_actions": 8,
+        })
+        self.assertEqual(observation["provenance"]["kind"], "meta_graph_api")
+        self.assertTrue(observation["provenance"]["verified"])
+        self.assertEqual(observation["metrics"]["average_watch_pct"]["value"], 0.82)
+        self.assertEqual(observation["metrics"]["comments"]["state"] if "comments" in observation["metrics"] else "not_mapped", "not_mapped")
+        self.assertNotIn("comments", observation["metrics"])
+
+    def test_reel_generation_profile_uses_watch_percentage(self):
+        store = {"observations": []}
+        for index in range(5):
+            store["observations"].append(pi.observation_from_reel_history({
+                "video_id": f"winner-{index}", "category": "discipline",
+                "hook_family": "mirror", "average_watch_pct": 0.9,
+            }))
+        for index in range(5):
+            store["observations"].append(pi.observation_from_reel_history({
+                "video_id": f"baseline-{index}", "category": "routine",
+                "hook_family": "general", "average_watch_pct": 0.5,
+            }))
+        profile = pi.build_generation_profile(store, format_name="reel")
+        self.assertEqual(profile["mode"], "evidence_based")
+        self.assertIn("average_watch_pct", profile["signal_metrics"])
+        self.assertGreater(profile["boosts"]["topic"]["discipline"], 0)
+        self.assertGreater(
+            pi.candidate_adjustment({"topic": "discipline", "hook_family": "mirror"}, profile),
+            0,
+        )
 
     def test_unsupported_format_rejected(self):
         with self.assertRaises(ValueError):
