@@ -28,20 +28,22 @@ STORY_SOURCES = [
 ]
 
 
-def extract_still(video_path: Path, output_path: Path, fraction: float):
+def extract_still(video_path: Path, output_path: Path, seconds: float):
     if not video_path.is_file():
         raise FileNotFoundError(f"Required cinematic source clip missing: {video_path}")
     capture = cv2.VideoCapture(str(video_path))
     try:
         if not capture.isOpened():
             raise RuntimeError(f"Could not open cinematic source clip: {video_path}")
-        frame_count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT))
-        if frame_count < 3:
-            raise RuntimeError(f"Source clip has too few frames: {video_path}")
-        capture.set(cv2.CAP_PROP_POS_FRAMES, min(frame_count - 1, int(frame_count * fraction)))
-        ok, frame = capture.read()
-        if not ok or frame is None:
-            raise RuntimeError(f"Could not extract still from: {video_path}")
+        fps = float(capture.get(cv2.CAP_PROP_FPS) or 0.0)
+        if fps <= 0.0:
+            raise RuntimeError(f"Source clip has invalid frame rate: {video_path}")
+        target_frame = min(240, max(0, int(fps * seconds)))
+        frame = None
+        for _ in range(target_frame + 1):
+            ok, frame = capture.read()
+            if not ok or frame is None:
+                raise RuntimeError(f"Could not extract still from: {video_path}")
         rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         output_path.parent.mkdir(parents=True, exist_ok=True)
         from PIL import Image
@@ -57,10 +59,10 @@ def main():
             raise FileNotFoundError(f"Required brand asset missing: {asset}")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     still_dir = OUTPUT_DIR / "source_stills"
-    photo_still = extract_still(PHOTO_SOURCE, still_dir / "photo_source.png", 0.38)
+    photo_still = extract_still(PHOTO_SOURCE, still_dir / "photo_source.png", 2.0)
     story_stills = [
-        extract_still(source, still_dir / f"story_source_{index}.png", fraction)
-        for index, (source, fraction) in enumerate(zip(STORY_SOURCES, (0.32, 0.46, 0.58)), start=1)
+        extract_still(source, still_dir / f"story_source_{index}.png", seconds)
+        for index, (source, seconds) in enumerate(zip(STORY_SOURCES, (2.0, 2.5, 3.0)), start=1)
     ]
     store = (json.loads(STORE_PATH.read_text(encoding="utf-8"))
              if STORE_PATH.is_file() else {"schema_version": 1, "observations": []})
