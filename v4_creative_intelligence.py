@@ -123,7 +123,7 @@ def _choose_option(format_name, profile):
     return ranked[0][1]
 
 
-def build_creative_briefs(store, *, min_sample=pi.DEFAULT_MIN_SAMPLE):
+def build_creative_briefs(store, *, min_sample=pi.DEFAULT_MIN_SAMPLE, selected_options=None):
     """Return one independently scored creative brief per format.
 
     Each format uses its own profile and outcome metric. Reel, photo, and Story
@@ -134,7 +134,10 @@ def build_creative_briefs(store, *, min_sample=pi.DEFAULT_MIN_SAMPLE):
         profile = pi.build_generation_profile(
             store, format_name=format_name, min_sample=min_sample
         )
-        option = _choose_option(format_name, profile)
+        selected = (selected_options or {}).get(format_name)
+        if selected is not None and not isinstance(selected, dict):
+            raise ValueError(f"Selected creative option for {format_name} must be a dictionary")
+        option = dict(selected) if selected is not None else _choose_option(format_name, profile)
         if format_name == "reel":
             structure = {
                 "hook": option["hook"],
