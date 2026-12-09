@@ -51,11 +51,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install image-rendering dependency
-        run: python -m pip install Pillow==9.5.0
-      - name: Compile V4 intelligence module
+      - name: Install V4 rendering dependencies
+        run: python -m pip install Pillow==9.5.0 opencv-python-headless==4.10.0.84
+      - name: Compile V4 modules
         run: python -m py_compile performance_intelligence.py generate.py facebook_feedback.py v4_generation_validation.py test_v4_generation_validation.py v4_creative_intelligence.py test_v4_creative_intelligence.py format_renderer_v4.py test_format_renderer_v4.py test_performance_intelligence.py test_facebook_feedback.py v4_render_smoke.py
-      - name: Run V4 intelligence tests
+      - name: Run V4 tests
         run: python -m unittest -v test_performance_intelligence.py test_facebook_feedback.py test_v4_generation_validation.py test_v4_creative_intelligence.py test_format_renderer_v4.py
       - name: Render reviewable photo and Story assets
         run: python v4_render_smoke.py
