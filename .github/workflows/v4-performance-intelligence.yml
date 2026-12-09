@@ -13,15 +13,13 @@ on:
       - "test_v4_creative_intelligence.py"
       - "format_renderer_v4.py"
       - "test_format_renderer_v4.py"
+      - "v4_render_smoke.py"
       - "facebook_feedback.py"
       - "test_facebook_feedback.py"
       - ".github/workflows/facebook-feedback.yml"
       - "performance_baseline_v4.json"
-      - "v4_generation_validation.py"
-      - "test_v4_generation_validation.py"
+      - "performance_store_v4.json"
       - "test_performance_intelligence.py"
-      - "v4_creative_intelligence.py"
-      - "test_v4_creative_intelligence.py"
       - ".github/workflows/v4-performance-intelligence.yml"
   pull_request:
     branches:
@@ -30,11 +28,13 @@ on:
       - "performance_intelligence.py"
       - "generate.py"
       - "performance_baseline_v4.json"
+      - "performance_store_v4.json"
       - "test_performance_intelligence.py"
       - "v4_creative_intelligence.py"
       - "test_v4_creative_intelligence.py"
       - "format_renderer_v4.py"
       - "test_format_renderer_v4.py"
+      - "v4_render_smoke.py"
       - ".github/workflows/v4-performance-intelligence.yml"
   workflow_dispatch:
 
@@ -54,6 +54,15 @@ jobs:
       - name: Install image-rendering dependency
         run: python -m pip install Pillow==9.5.0
       - name: Compile V4 intelligence module
-        run: python -m py_compile performance_intelligence.py generate.py facebook_feedback.py v4_generation_validation.py test_v4_generation_validation.py v4_creative_intelligence.py test_v4_creative_intelligence.py format_renderer_v4.py test_format_renderer_v4.py test_performance_intelligence.py test_facebook_feedback.py
+        run: python -m py_compile performance_intelligence.py generate.py facebook_feedback.py v4_generation_validation.py test_v4_generation_validation.py v4_creative_intelligence.py test_v4_creative_intelligence.py format_renderer_v4.py test_format_renderer_v4.py test_performance_intelligence.py test_facebook_feedback.py v4_render_smoke.py
       - name: Run V4 intelligence tests
         run: python -m unittest -v test_performance_intelligence.py test_facebook_feedback.py test_v4_generation_validation.py test_v4_creative_intelligence.py test_format_renderer_v4.py
+      - name: Render reviewable photo and Story assets
+        run: python v4_render_smoke.py
+      - name: Upload V4 visual review assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: inner-discipline-v4-visual-review
+          path: outputs/v4_smoke/
+          if-no-files-found: error
+          retention-days: 14
