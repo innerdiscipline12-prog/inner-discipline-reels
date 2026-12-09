@@ -57,6 +57,18 @@ def extract_still(video_path: Path, output_path: Path, seconds: float):
     return output_path
 
 
+def public_acquisition_metadata(acquisition):
+    if acquisition.get("source") != "Pixabay":
+        return acquisition
+    assets = [acquisition["photo"], *acquisition["stories"]]
+    fields = ("pixabay_id", "page_url", "photographer", "tags", "width", "height", "source")
+    return {
+        "source": "Pixabay",
+        "image_count": len(assets),
+        "assets": [{key: item.get(key) for key in fields} for item in assets],
+    }
+
+
 def main():
     for asset in (FONT_PATH, LOGO_PATH):
         if not asset.is_file():
@@ -110,7 +122,7 @@ def main():
         "deliverable_count": 4,
         "deliverables": [str(path) for path in deliverables],
         "brand_assets": {"font": str(FONT_PATH), "logo": str(LOGO_PATH)},
-        "visual_acquisition": source_metadata,
+        "visual_acquisition": public_acquisition_metadata(source_metadata),
         "briefs": bundle["briefs"],
         "rendered": result,
     }
