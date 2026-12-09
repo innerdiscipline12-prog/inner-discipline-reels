@@ -6,6 +6,7 @@ on:
       - v4-performance-intelligence
     paths:
       - "performance_intelligence.py"
+      - "generate.py"
       - "performance_baseline_v4.json"
       - "test_performance_intelligence.py"
       - ".github/workflows/v4-performance-intelligence.yml"
@@ -14,6 +15,7 @@ on:
       - main
     paths:
       - "performance_intelligence.py"
+      - "generate.py"
       - "performance_baseline_v4.json"
       - "test_performance_intelligence.py"
       - ".github/workflows/v4-performance-intelligence.yml"
@@ -33,6 +35,6 @@ jobs:
         with:
           python-version: "3.11"
       - name: Compile V4 intelligence module
-        run: python -m py_compile performance_intelligence.py test_performance_intelligence.py
+        run: python -m py_compile performance_intelligence.py generate.py test_performance_intelligence.py
       - name: Run V4 intelligence tests
         run: python -m unittest -v test_performance_intelligence.py
