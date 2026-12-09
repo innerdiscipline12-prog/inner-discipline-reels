@@ -1,4 +1,5 @@
 import unittest
+from pathlib import Path
 
 import v4_generation_validation as validation
 
@@ -15,6 +16,17 @@ class V4GenerationValidationTests(unittest.TestCase):
         result = validation.run_validation()
         self.assertEqual(result["v33_wiring"], "present")
         self.assertEqual(result["exploration_adjustment"], 0.0)
+
+    def test_v4_reel_brief_is_connected_without_replacing_v33(self):
+        source = (Path(__file__).resolve().parent / "generate.py").read_text(encoding="utf-8")
+        self.assertIn("V4_CREATIVE_BUNDLE =", source)
+        self.assertIn('V4_REEL_BRIEF = V4_CREATIVE_BUNDLE["briefs"]["reel"]', source)
+        self.assertIn("performance_intelligence_v4.candidate_adjustment(", source)
+        self.assertIn('"actual_v33_script": list(getattr(script, "lines", []) or [])', source)
+        self.assertIn('"rendered_by": "existing_v33_reel_pipeline"', source)
+        self.assertIn('"publishing_enabled": False', source)
+        self.assertIn("V33 SCRIPT RETENTION/ORIGINALITY BLOCKED GENERATION", source)
+        self.assertIn("V33 SCRIPT QUALITY PREFLIGHT FAILED", source)
 
 
 if __name__ == "__main__":
