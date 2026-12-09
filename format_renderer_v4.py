@@ -24,7 +24,7 @@ MUTED = (190, 184, 181)
 SAFE_X = 86
 PHOTO_SAFE_TOP, PHOTO_SAFE_BOTTOM = 110, 1110
 STORY_SAFE_TOP, STORY_SAFE_BOTTOM = 260, 1540
-STORY_LOGO_Y = 0.765
+STORY_LOGO_Y = 0.735
 
 
 def _require_brand_assets(font_path, logo_path):
@@ -184,7 +184,7 @@ def render_photo(brief, output_path, *, font_path, logo_path, background_path):
     supporting_boxes = _draw_supporting(draw, supporting, font_path, 0.625 * PHOTO_SIZE[1],
                                          PHOTO_SIZE[0] - 2 * SAFE_X, size=27)
     _assert_bounds(title_boxes + supporting_boxes, PHOTO_SIZE, PHOTO_SAFE_TOP, PHOTO_SAFE_BOTTOM)
-    logo_box = _place_logo(image, logo_path, font_path, 0.75, max_width=176)
+    logo_box = _place_logo(image, logo_path, font_path, 0.72, max_width=176)
     _assert_bounds([logo_box], PHOTO_SIZE, PHOTO_SAFE_TOP, PHOTO_SAFE_BOTTOM, horizontal=0)
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
     image.save(output_path, format="PNG", optimize=True)
