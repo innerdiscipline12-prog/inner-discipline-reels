@@ -196,6 +196,7 @@ def build_creative_briefs(store, *, min_sample=pi.DEFAULT_MIN_SAMPLE):
             "emotional_angle": option["creative_angle"],
             "hook_family": option["hook_family"],
             "visual_direction": option["visual"],
+            "visual_search_query": option.get("visual_search_query", ""),
             "structure": structure,
             "rendered": False,
             "published": False,
