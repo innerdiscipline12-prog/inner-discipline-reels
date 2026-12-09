@@ -26,6 +26,14 @@ STORY_SOURCES = [
     ROOT / "backgrounds" / "challenge" / "bg2.mp4",
     ROOT / "backgrounds" / "dangerous" / "bg3.mp4",
 ]
+CANDIDATE_SOURCES = [
+    ROOT / "backgrounds" / "challenge" / "bg1.mp4",
+    ROOT / "backgrounds" / "rebuild" / "bg1.mp4",
+    ROOT / "backgrounds" / "dangerous" / "bg1.mp4",
+    ROOT / "backgrounds" / "broken" / "bg1.mp4",
+    ROOT / "backgrounds" / "morning" / "bg2.mp4",
+    ROOT / "backgrounds" / "generic" / "bg.mp4",
+]
 
 
 def extract_still(video_path: Path, output_path: Path, seconds: float):
@@ -64,6 +72,10 @@ def main():
         extract_still(source, still_dir / f"story_source_{index}.png", seconds)
         for index, (source, seconds) in enumerate(zip(STORY_SOURCES, (2.0, 2.5, 3.0)), start=1)
     ]
+    candidate_stills = [
+        extract_still(source, still_dir / f"candidate_{index:02d}.png", 2.0)
+        for index, source in enumerate(CANDIDATE_SOURCES, start=1)
+    ]
     store = (json.loads(STORE_PATH.read_text(encoding="utf-8"))
              if STORE_PATH.is_file() else {"schema_version": 1, "observations": []})
     bundle = creative.build_creative_briefs(store)
@@ -72,8 +84,10 @@ def main():
     manifest = {"publishing_enabled": False, "brand_assets": {
                     "font": str(FONT_PATH), "logo": str(LOGO_PATH)},
                 "source_clips": {"photo": str(PHOTO_SOURCE),
-                                 "stories": [str(p) for p in STORY_SOURCES]},
-                "briefs": bundle["briefs"], "rendered": result}
+                                 "stories": [str(p) for p in STORY_SOURCES],
+                                 "visual_candidates": [str(p) for p in CANDIDATE_SOURCES]},
+                "briefs": bundle["briefs"], "rendered": result,
+                "candidate_stills": [str(p) for p in candidate_stills]}
     manifest_path = OUTPUT_DIR / "render_manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     print(json.dumps({"publishing_enabled": False, "photo": result["photo"]["path"],
