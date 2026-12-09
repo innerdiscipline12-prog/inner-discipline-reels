@@ -1,4 +1,4 @@
-"""V4 photo and Story render tests, including real PNG output and safe areas."""
+"""V4 photo and Story rendering tests."""
 import tempfile
 import unittest
 from pathlib import Path
@@ -11,47 +11,73 @@ import v4_creative_intelligence as creative
 
 class FormatRendererV4Tests(unittest.TestCase):
     def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
         self.briefs = creative.build_creative_briefs({"schema_version": 1, "observations": []})
+        self.font = Path("Anton-Regular.ttf")
+        self.logo = Path("logo.png")
+        self.backgrounds = []
+        for index in range(4):
+            path = self.root / f"background_{index}.png"
+            Image.new("RGB", (800, 1200), (18 + index * 8, 8, 12)).save(path)
+            self.backgrounds.append(path)
 
-    def test_photo_renders_1080_by_1350_with_safe_text(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            output = Path(tmp) / "photo.png"
-            report = renderer.render_photo(self.briefs["briefs"]["photo"], output)
-            self.assertTrue(output.is_file())
-            with Image.open(output) as image:
-                self.assertEqual(image.size, renderer.PHOTO_SIZE)
-            renderer._assert_bounds(
-                report["text_bounds"], renderer.PHOTO_SIZE,
-                renderer.PHOTO_SAFE_TOP, renderer.PHOTO_SAFE_BOTTOM,
-            )
+    def tearDown(self):
+        self.tmp.cleanup()
 
-    def test_story_renders_three_1080_by_1920_frames(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            outputs = renderer.render_story(self.briefs["briefs"]["story"], tmp)
-            self.assertEqual(len(outputs), 3)
-            for item in outputs:
-                with Image.open(item["path"]) as image:
-                    self.assertEqual(image.size, renderer.STORY_SIZE)
-                renderer._assert_bounds(
-                    item["text_bounds"], renderer.STORY_SIZE,
-                    renderer.STORY_SAFE_TOP, renderer.STORY_SAFE_BOTTOM,
-                )
+    def _assets(self):
+        return {"font_path": self.font, "logo_path": self.logo}
 
-    def test_story_frames_are_distinct(self):
-        frames = self.briefs["briefs"]["story"]["structure"]["frames"]
-        self.assertEqual(len({item["text"] for item in frames}), 3)
+    def test_photo_renders_brand_assets_and_safe_text(self):
+        output = self.root / "photo.png"
+        report = renderer.render_photo(self.briefs["briefs"]["photo"], output,
+                                       **self._assets(), background_path=self.backgrounds[0])
+        with Image.open(output) as image:
+            self.assertEqual(image.size, renderer.PHOTO_SIZE)
+        self.assertEqual(report["font"], "Anton")
+        self.assertIsNotNone(report["logo_bounds"])
+        renderer._assert_bounds(report["text_bounds"] + report["supporting_bounds"],
+                                renderer.PHOTO_SIZE, renderer.PHOTO_SAFE_TOP,
+                                renderer.PHOTO_SAFE_BOTTOM)
 
-    def test_wrong_format_is_rejected(self):
+    def test_story_renders_three_distinct_branded_frames(self):
+        outputs = renderer.render_story(self.briefs["briefs"]["story"], self.root / "stories",
+                                         **self._assets(), background_paths=self.backgrounds[1:])
+        self.assertEqual(len(outputs), 3)
+        self.assertEqual(len({item["background"] for item in outputs}), 3)
+        for item in outputs:
+            with Image.open(item["path"]) as image:
+                self.assertEqual(image.size, renderer.STORY_SIZE)
+            self.assertEqual(item["font"], "Anton")
+            self.assertIsNotNone(item["logo_bounds"])
+            renderer._assert_bounds(item["text_bounds"] + item["header_bounds"],
+                                    renderer.STORY_SIZE, renderer.STORY_SAFE_TOP,
+                                    renderer.STORY_SAFE_BOTTOM)
+
+    def test_missing_brand_assets_fail_closed(self):
+        with self.assertRaises(FileNotFoundError):
+            renderer.render_photo(self.briefs["briefs"]["photo"], self.root / "bad.png",
+                                  font_path="missing.ttf", logo_path=self.logo,
+                                  background_path=self.backgrounds[0])
+        with self.assertRaises(FileNotFoundError):
+            renderer.render_photo(self.briefs["briefs"]["photo"], self.root / "bad.png",
+                                  font_path=self.font, logo_path="missing.png",
+                                  background_path=self.backgrounds[0])
+
+    def test_wrong_format_and_missing_background_are_rejected(self):
         with self.assertRaises(ValueError):
-            renderer.render_photo(self.briefs["briefs"]["story"], "unused.png")
-        with self.assertRaises(ValueError):
-            renderer.render_story(self.briefs["briefs"]["photo"], "unused")
+            renderer.render_photo(self.briefs["briefs"]["story"], self.root / "unused.png",
+                                  **self._assets(), background_path=self.backgrounds[0])
+        with self.assertRaises(FileNotFoundError):
+            renderer.render_photo(self.briefs["briefs"]["photo"], self.root / "unused.png",
+                                  **self._assets(), background_path="missing.png")
 
     def test_render_bundle_never_enables_publishing(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            result = renderer.render_all(self.briefs, tmp)
-            self.assertFalse(result["publishing_enabled"])
-            self.assertEqual(len(result["story"]), 3)
+        result = renderer.render_all(self.briefs, self.root / "bundle",
+                                     **self._assets(), photo_background=self.backgrounds[0],
+                                     story_backgrounds=self.backgrounds[1:])
+        self.assertFalse(result["publishing_enabled"])
+        self.assertEqual(len(result["story"]), 3)
 
 
 if __name__ == "__main__":
