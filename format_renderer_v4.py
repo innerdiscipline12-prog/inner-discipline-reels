@@ -149,14 +149,14 @@ def render_story(brief, output_dir, *, font_path=None, logo_path=None):
         draw = ImageDraw.Draw(image)
         role = str(frame["role"]).upper()
         small = _font(font_path, 28)
-        draw.text((SAFE_X, 92), f"INNER DISCIPLINE  /  {role}", font=small, fill=RED)
+        draw.text((SAFE_X, STORY_SAFE_TOP), f"INNER DISCIPLINE  /  {role}", font=small, fill=RED)
         font = _font(font_path, 100 if len(text) < 45 else 82)
         boxes = _draw_centered(
             draw, text.upper(), font, STORY_SIZE[1] * 0.47,
             STORY_SIZE[0] - 2 * SAFE_X, color=WHITE, line_gap=22, stroke=4,
         )
         _assert_bounds(boxes, STORY_SIZE, STORY_SAFE_TOP, STORY_SAFE_BOTTOM)
-        logo_box = _place_logo(image, logo_path, 0.91, max_width=135)
+        logo_box = _place_logo(image, logo_path, 0.84, max_width=135)
         if logo_box:
             _assert_bounds([logo_box], STORY_SIZE, STORY_SAFE_TOP, STORY_SAFE_BOTTOM, horizontal=0)
         path = output_dir / f"story_{index:02d}_{role.lower()}.png"
