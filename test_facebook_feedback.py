@@ -78,6 +78,7 @@ class FeedbackTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             registry_path = os.path.join(tmp, "published.json")
             history_path = os.path.join(tmp, "history.json")
+            v4_store_path = os.path.join(tmp, "performance_store_v4.json")
             fb.save_json(registry_path, registry)
             fb.save_json(history_path, history)
 
@@ -89,11 +90,14 @@ class FeedbackTests(unittest.TestCase):
                     )
                 return metrics
 
-            with patch.object(fb, "REGISTRY_FILE", registry_path),                  patch.object(fb, "HISTORY_FILE", history_path),                  patch.dict(fb.os.environ, {fb.TOKEN_ENV: "test"}, clear=False),                  patch.object(fb, "fetch_reel", side_effect=fake_fetch):
+            with patch.object(fb, "REGISTRY_FILE", registry_path),                  patch.object(fb, "HISTORY_FILE", history_path),                  patch.object(fb, "V4_STORE_FILE", v4_store_path),                  patch.dict(fb.os.environ, {fb.TOKEN_ENV: "test"}, clear=False),                  patch.object(fb, "fetch_reel", side_effect=fake_fetch):
                 fb.collect()
 
             saved = fb.load_json(history_path, [])
             self.assertEqual({row["video_id"] for row in saved}, {"old", "good"})
+            v4_store = fb.performance_intelligence_v4.load_store(v4_store_path)
+            self.assertEqual({row["content_id"] for row in v4_store["observations"]}, {"old", "good"})
+            self.assertTrue(all(row["provenance"]["verified"] for row in v4_store["observations"]))
 
 
 if __name__ == "__main__":
