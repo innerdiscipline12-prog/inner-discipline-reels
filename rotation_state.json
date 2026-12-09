@@ -24,6 +24,7 @@
     "series"
   ],
   "recent_backgrounds": [
+    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg2.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg1.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg6.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg2.mp4",
@@ -31,15 +32,14 @@
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg6.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg4.mp4",
     "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/dangerous/bg3.mp4",
-    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg5.mp4",
-    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg4.mp4"
+    "/home/runner/work/inner-discipline-reels/inner-discipline-reels/backgrounds/broken/bg5.mp4"
   ],
   "background_cursor": {
     "global": 2,
-    "scene_broken": 1,
+    "scene_broken": 2,
     "scene_dangerous": 2
   },
-  "updated_at": "2026-12-09T15:33:48",
+  "updated_at": "2026-12-09T17:41:20",
   "recent_series_intros": [
     "the work is simple.",
     "do this without negotiation."
@@ -762,12 +762,13 @@
     "some truths do not need more explanation. they need a decision followed by repetition."
   ],
   "recent_hashtags_v31_2": [
-    "#innerdiscipline #discipline #selfcontrol",
     "#innerdiscipline #selfmastery #habits",
+    "#innerdiscipline #discipline #selfcontrol",
     "#innerdiscipline #consistency #mentalstrength",
     "#innerdiscipline #selfdiscipline #consistency"
   ],
   "recent_hook_variants_v31_2": [
+    "weakness does not stay small.",
     "waiting costs more.",
     "you knew before it hurt.",
     "the signal was there.",
@@ -778,7 +779,6 @@
     "the cost eventually arrives.",
     "here is what changed.",
     "you saw this coming.",
-    "weakness does not stay small.",
     "the result catches up.",
     "small choices add up.",
     "this is what happens.",
@@ -788,6 +788,10 @@
     "small weakness compounds."
   ],
   "recent_smart_scripts_v32": [
+    "your future pays. | every repeated delay borrows. | eventually the debt returns. | usually with fewer options.",
+    "small weakness compounds. | first in private. | then in routine. | then in identity. | then in results. | then in regret. | that is the sequence. | stop it early.",
+    "easy choices add up. | one is rarely the danger. | repetition is. | that is where weakness compounds.",
+    "you felt the warning. | the pattern was visible. | you delayed the correction. | now the habit feels normal.",
     "what delay takes. | it takes time first. | then options. | eventually it takes trust.",
     "the damage grows. | when you keep excusing it. | small habits become normal. | normal becomes identity. | identity becomes results. | then you call it life. | that is the danger. | correct it early.",
     "you know the cost. | the habit keeps asking. | you keep saying later. | later is becoming your life.",
@@ -813,13 +817,10 @@
     "you know the pattern. | strong start. | private compromise. | silent guilt. | another explanation. | another restart. | same routine. | different week.",
     "the hard part starts here. | is not starting. | starting feels good. | starting gives you hope. | starting makes you feel changed. | the hardest part is continuing. | when nobody is watching. | and no mood is helping.",
     "the novelty dies. | the goal is still there. | the feeling is not. | now the work becomes real.",
-    "you broke your word. | nobody else needed to know. | you still recorded the choice. | trust starts there.",
-    "you felt the shift. | before the result changed. | before anyone noticed. | before the habit looked serious. | something in you already knew. | that was not random. | that was the first signal. | most people ignore it.",
-    "excuses have interest. | they feel harmless now. | then they charge your future. | one repeated delay. | one weak decision. | one comfortable lie. | at a time. | that is the trap.",
-    "the first crack. | is not failure. | it is permission. | one excuse. | one lowered standard. | one compromise. | you stop challenging. | then it gets normal.",
-    "the part you avoid. | is the part that changes you. | not the plan. | not the quote. | not the announcement. | the proof. | repeated quietly. | when nobody claps."
+    "you broke your word. | nobody else needed to know. | you still recorded the choice. | trust starts there."
   ],
   "recent_smart_final_scripts_v32": [
+    "your future pays. | every repeated delay borrows. | eventually the debt returns. | usually with fewer options.",
     "what delay takes. | it takes time first. | eventually it takes trust.",
     "comfort has a cost. | repeated weakness becomes regret. | that is the price. | pay attention.",
     "you broke it quietly. | then trust got weaker. | then discipline felt harder. | that is the cost.",
@@ -848,8 +849,7 @@
     "the cost finds you. | the pattern still records it. | the result still follows. | that is why discipline matters before it hurts.",
     "excuses have interest. | one weak decision. | one comfortable lie at a time. | that is the trap.",
     "the standard slipped. | two became normal. | normal became identity. | that is how it happens.",
-    "weakness does not stay small. | then in regret. | that is the sequence. | stop it early.",
-    "you keep explaining. | but the routine still knows. | what really happened. | so do you."
+    "weakness does not stay small. | then in regret. | that is the sequence. | stop it early."
   ],
   "recent_smart_concepts_v32": [
     "procrastination",
@@ -864,6 +864,7 @@
     "environment"
   ],
   "recent_smart_covers_v32": [
+    "one more exception",
     "comfort sends a bill",
     "no debt disappears",
     "nothing stays small",
@@ -890,10 +891,10 @@
     "the hardest part",
     "you felt that drop",
     "the cost keeps growing",
-    "regret starts here",
-    "what are you defending"
+    "regret starts here"
   ],
   "recent_captions_v32": [
+    "a weak boundary becomes expensive when other people learn they can always negotiate it.",
     "a missed opportunity rarely arrives with a warning label. sometimes it looks like another ordinary delay.",
     "the habit you leave unchallenged gets stronger through practice, not permission.",
     "the question is not whether you know your pattern. it is whether you are willing to interrupt it today.",
@@ -952,10 +953,10 @@
     "you can make an excuse sound intelligent without making it useful. judge the explanation by what it allows you to repeat.",
     "the work becomes meaningful when it no longer needs to feel exciting. that is where consistency starts to separate itself.",
     "if the same problem keeps returning, look beyond the latest mistake. study the decision that keeps giving it permission.",
-    "the first compromise rarely looks serious. its power comes from making the next compromise easier to accept.",
-    "what you postpone does not always disappear. sometimes it grows while you are busy convincing yourself there is still time."
+    "the first compromise rarely looks serious. its power comes from making the next compromise easier to accept."
   ],
   "recent_caption_concepts_v32": [
+    "excuses",
     "procrastination",
     "consistency",
     "boundaries",
@@ -965,10 +966,10 @@
     "comfort",
     "standards",
     "leadership",
-    "excuses",
     "emotional_control"
   ],
   "recent_cover_quality_v1": [
+    "ONE MORE EXCEPTION",
     "WHAT DELAY TAKES",
     "REGRET STARTS HERE",
     "NOTHING STAYS SMALL",
