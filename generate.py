@@ -39,6 +39,8 @@ from retention_engine import (
     retention_candidate_score,
 )
 
+import performance_intelligence as performance_intelligence_v4
+
 
 # ================================================================
 # INNER DISCIPLINE Ã¢â‚¬â€ SMART COMPLETION ENGINE v31.2
@@ -567,6 +569,15 @@ def save_rotation_state(data):
 PERFORMANCE_PROFILE_V33 = build_performance_profile(
     safe_load_json(PERFORMANCE_HISTORY_FILE, [])
 )
+
+# V4 is a read-only generation guidance layer. It does not alter rendering,
+# state persistence, originality gates, or publishing behavior.
+PERFORMANCE_STORE_V4_FILE = os.path.join(BASE_DIR, "performance_store_v4.json")
+PERFORMANCE_PROFILE_V4 = performance_intelligence_v4.build_generation_profile(
+    safe_load_json(PERFORMANCE_STORE_V4_FILE, {"schema_version": 1, "observations": []}),
+    format_name="reel",
+)
+print("V4 GENERATION GUIDANCE:", PERFORMANCE_PROFILE_V4.get("mode", "exploration"))
 
 
 def auto_commit_state_files():
@@ -1972,10 +1983,19 @@ def build_retention_reel_script():
                 recent_concepts=rotation.get("recent_smart_concepts_v32", [])[:4],
                 max_similarity_threshold=0.42,
                 concept_window=3,
-                quality_fn=lambda candidate: retention_candidate_score(
-                    candidate,
-                    candidate_category,
-                    PERFORMANCE_PROFILE_V33,
+                quality_fn=lambda candidate: (
+                    retention_candidate_score(
+                        candidate,
+                        candidate_category,
+                        PERFORMANCE_PROFILE_V33,
+                    )
+                    + performance_intelligence_v4.candidate_adjustment(
+                        {
+                            "topic": candidate_category,
+                            "hook_family": hook_family(str(candidate).split("|")[0]),
+                        },
+                        PERFORMANCE_PROFILE_V4,
+                    )
                 ),
             )
             category = candidate_category
@@ -2011,6 +2031,11 @@ def build_retention_reel_script():
 
     v33_score = retention_candidate_score(lines, category, PERFORMANCE_PROFILE_V33)
     v33_hook_family = hook_family(lines[0] if lines else "")
+    v4_generation_adjustment = performance_intelligence_v4.candidate_adjustment(
+        {"topic": category, "hook_family": v33_hook_family},
+        PERFORMANCE_PROFILE_V4,
+    )
+    print("V4 GENERATION ADJUSTMENT:", round(v4_generation_adjustment, 3))
     v33_opening_score = opening_score(lines)
     print("V33 RETENTION SCORE:", round(v33_score, 3))
     print("V33 OPENING SCORE:", round(v33_opening_score, 3))
