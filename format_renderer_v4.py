@@ -164,18 +164,13 @@ def render_photo(brief, output_path, *, font_path, logo_path, background_path):
     supporting = str(brief["structure"].get("payoff", "")).strip()
     supporting_boxes = _draw_supporting(draw, supporting, font_path, 0.625 * PHOTO_SIZE[1],
                                          PHOTO_SIZE[0] - 2 * SAFE_X, size=27)
-    header_font = ImageFont.truetype(str(font_path), 24)
-    header = "INNER DISCIPLINE  /  STANDARD"
-    draw.text((SAFE_X, 126), header, font=header_font, fill=RED)
-    header_box = draw.textbbox((SAFE_X, 126), header, font=header_font)
-    _assert_bounds([header_box], PHOTO_SIZE, PHOTO_SAFE_TOP, PHOTO_SAFE_BOTTOM)
     _assert_bounds(title_boxes + supporting_boxes, PHOTO_SIZE, PHOTO_SAFE_TOP, PHOTO_SAFE_BOTTOM)
     logo_box = _place_logo(image, logo_path, 0.75, max_width=176)
     _assert_bounds([logo_box], PHOTO_SIZE, PHOTO_SAFE_TOP, PHOTO_SAFE_BOTTOM, horizontal=0)
     Path(output_path).parent.mkdir(parents=True, exist_ok=True)
     image.save(output_path, format="PNG", optimize=True)
     return {"path": str(output_path), "size": list(PHOTO_SIZE), "text_bounds": title_boxes,
-            "supporting_bounds": supporting_boxes, "header_bounds": [header_box],
+            "supporting_bounds": supporting_boxes,
             "logo_bounds": logo_box, "font": "Anton", "background": str(background_path)}
 
 
@@ -198,11 +193,6 @@ def render_story(brief, output_dir, *, font_path, logo_path, background_paths):
         image = _background(STORY_SIZE, background_path)
         draw = ImageDraw.Draw(image)
         role = str(frame["role"]).upper()
-        small = ImageFont.truetype(str(font_path), 27)
-        header = f"INNER DISCIPLINE  /  {role}"
-        draw.text((SAFE_X, STORY_SAFE_TOP), header, font=small, fill=RED)
-        header_box = draw.textbbox((SAFE_X, STORY_SAFE_TOP), header, font=small)
-        _assert_bounds([header_box], STORY_SIZE, STORY_SAFE_TOP, STORY_SAFE_BOTTOM)
         font = _fit_font(draw, text.upper(), font_path, 94, 58,
                          STORY_SIZE[0] - 2 * SAFE_X, 460, max_lines=4)
         boxes = _draw_centered(draw, text.upper(), font, STORY_SIZE[1] * 0.48,
@@ -212,7 +202,7 @@ def render_story(brief, output_dir, *, font_path, logo_path, background_paths):
         path = output_dir / f"story_{index:02d}_{role.lower()}.png"
         image.save(path, format="PNG", optimize=True)
         outputs.append({"path": str(path), "size": list(STORY_SIZE), "role": role,
-                        "text_bounds": boxes, "header_bounds": [header_box],
+                        "text_bounds": boxes,
                         "logo_bounds": logo_box, "font": "Anton",
                         "background": str(background_path)})
     return outputs
