@@ -110,6 +110,16 @@ class ExperimentTrackerTests(unittest.TestCase):
         self.assertEqual(result["results_recorded"], 0)
         self.assertEqual(store["observations"], [])
 
+    def test_one_published_content_id_cannot_be_assigned_to_two_experiments(self):
+        registry, _ = tracker.register_variations(self._brief())
+        first, second = registry["experiments"][:2]
+        tracker.attach_published_content(registry, first["experiment_id"], "fb-reel-1")
+        with self.assertRaisesRegex(ValueError, "already assigned"):
+            tracker.attach_published_content(registry, second["experiment_id"], "fb-reel-1")
+        self.assertIn("fb-reel-1", first["content_ids"])
+        self.assertEqual(second["content_ids"], [])
+        self.assertEqual(second["status"], "planned")
+
     def test_registry_round_trip_and_summary(self):
         registry, _ = tracker.register_variations(self._brief())
         with tempfile.TemporaryDirectory() as directory:
