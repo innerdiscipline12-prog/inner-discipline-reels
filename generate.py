@@ -12,6 +12,7 @@ import math
 import time
 import uuid
 import subprocess
+import copy
 from datetime import datetime
 from dataclasses import dataclass
 
@@ -24,7 +25,17 @@ from moviepy.video.fx import all as vfx
 
 import edge_tts
 
-from originality import assert_novel, retention_hook_score, select_novel_candidate
+from originality import (
+    assert_novel, retention_hook_score, select_novel_candidate,
+    concept as originality_concept, similarity as originality_similarity,
+)
+from v4_experiment_execution import build_hook_family_variant
+from v4_v33_experiment_integration import (
+    actual_v33_combination,
+    candidate_hooks_for_family,
+    find_matching_planned_experiment,
+    record_generated_experiment,
+)
 from external_footage import acquire_external_footage
 from cover_quality import select_cover
 from cover_intro import embed_cover_intro
@@ -575,6 +586,9 @@ PERFORMANCE_PROFILE_V33 = build_performance_profile(
 # V4 is a read-only generation guidance layer. It does not alter rendering,
 # state persistence, originality gates, or publishing behavior.
 PERFORMANCE_STORE_V4_FILE = os.path.join(BASE_DIR, "performance_store_v4.json")
+V4_EXPERIMENT_REGISTRY_FILE = os.path.join(
+    OUTPUT_DIR, "v4_experiments", "experiment_registry.json"
+)
 PERFORMANCE_PROFILE_V4 = performance_intelligence_v4.build_generation_profile(
     safe_load_json(PERFORMANCE_STORE_V4_FILE, {"schema_version": 1, "observations": []}),
     format_name="reel",
@@ -2218,6 +2232,173 @@ def build_script_with_quality_retries(max_attempts=None):
     )
 
 
+
+def apply_v4_experiment_variant(script, background_path):
+    """Apply one planned hook-family experiment only after actual V33 seed match.
+
+    The control Reel has already passed the ordinary V33 script and TTS gates.
+    This function independently re-runs originality, opening, retention,
+    voice-pacing, and actual TTS gates on the proposed variant. A failed
+    experiment falls back to the already-qualified control script.
+    """
+    registry = safe_load_json(
+        V4_EXPERIMENT_REGISTRY_FILE, {"schema_version": 1, "experiments": []}
+    )
+    if not registry.get("experiments"):
+        return script
+
+    try:
+        actual = actual_v33_combination(
+            getattr(script, "lines", []), background_path,
+            classify_hook=hook_family,
+            angle_from_script=originality_concept,
+        )
+    except ValueError as exc:
+        print("V4 EXPERIMENT SKIPPED: actual V33 provenance incomplete:", exc)
+        return script
+
+    experiment = find_matching_planned_experiment(registry, actual, platform="facebook")
+    if experiment is None:
+        print("V4 EXPERIMENT SKIPPED: no planned Reel experiment exactly matches all four actual V33 seed dimensions.")
+        return script
+
+    current_lines = [str(line).strip() for line in script.lines]
+    current_hook = current_lines[0]
+    family_order = ("mirror", "warning", "consequence", "curiosity", "contrast", "decision", "general")
+    tried = 0
+
+    for target_family in family_order:
+        if target_family == actual["hook_family"]:
+            continue
+        hooks = candidate_hooks_for_family(
+            VIRAL_RETENTION_BANK, target_family,
+            classify_hook=hook_family,
+            reject_hook=is_swipe_risk_hook,
+            current_hook=current_hook,
+            similarity_fn=originality_similarity,
+        )
+        for candidate_hook in hooks:
+            if tried >= 3:
+                break
+            tried += 1
+            registered = dict(experiment, variant_value=target_family)
+            try:
+                execution = build_hook_family_variant(
+                    experiment=registered,
+                    seed_combination=experiment["seed_combination"],
+                    actual_combination=actual,
+                    script_lines=current_lines,
+                    candidate_hook=candidate_hook,
+                    classify_hook=hook_family,
+                )
+                variant_lines = execution["variant_script_lines"]
+                if is_swipe_risk_hook(variant_lines[0]):
+                    raise ValueError("Variant hook failed V33 swipe-risk gate")
+                if fit_inner_discipline_voice_lines(variant_lines) != variant_lines:
+                    raise ValueError("Variant changed under V33 voice-pacing constraints")
+                opening = opening_score(variant_lines)
+                retention = retention_candidate_score(
+                    variant_lines, getattr(script, "category", "general"),
+                    PERFORMANCE_PROFILE_V33,
+                )
+                if opening < OPENING_SCORE_MIN:
+                    raise ValueError(
+                        f"V33 opening gate failed: {opening:.2f} < {OPENING_SCORE_MIN:.2f}"
+                    )
+                if retention < RETENTION_SCORE_MIN:
+                    raise ValueError(
+                        f"V33 retention gate failed: {retention:.2f} < {RETENTION_SCORE_MIN:.2f}"
+                    )
+                if originality_similarity(current_hook, candidate_hook) >= 0.42:
+                    raise ValueError("Variant hook is too similar to the control hook")
+
+                rotation = load_rotation_state()
+                recent_scripts = list(rotation.get("recent_smart_final_scripts_v32", [])[:30])
+                control_key = line_key(" | ".join(current_lines))
+                recent_scripts = [item for item in recent_scripts if item != control_key]
+                assert_novel(
+                    " | ".join(variant_lines), recent_scripts,
+                    label="V4 experiment variant script", threshold=0.42,
+                )
+
+                variant_script = copy.copy(script)
+                variant_script.lines = list(variant_lines)
+                variant_script.v33_hook_family = hook_family(variant_lines[0])
+                variant_script.v33_opening_score = opening
+                variant_script.v33_retention_score = retention
+                variant_script.v33_creative_angle = originality_concept(" | ".join(variant_lines))
+                apply_smart_pacing_v31_2(variant_script)
+
+                # The final gate is actual Edge TTS timing for the variant.
+                temp_files = []
+                cursor = 0.20
+                gap = PACING.get(variant_script.pacing, {}).get("gap", 0.12)
+                try:
+                    for index, line in enumerate(variant_script.lines):
+                        voice_path = os.path.join(
+                            TEMP_DIR,
+                            f"experiment_preflight_{RUN_ID}_{index}_{random.randint(1000,9999)}.mp3",
+                        )
+                        temp_files.append(voice_path)
+                        generate_voice(line, voice_path, variant_script.pacing)
+                        probe = AudioFileClip(voice_path)
+                        duration = float(probe.duration)
+                        probe.close()
+                        cursor += duration + (gap if index < len(variant_script.lines) - 1 else 0.08)
+                    if cursor > RETENTION_TTS_PREFLIGHT_MAX_SECONDS:
+                        raise ValueError(
+                            f"Variant actual TTS duration {cursor:.2f}s exceeds "
+                            f"{RETENTION_TTS_PREFLIGHT_MAX_SECONDS:.2f}s"
+                        )
+                finally:
+                    for voice_path in temp_files:
+                        try:
+                            if os.path.exists(voice_path):
+                                os.remove(voice_path)
+                        except OSError:
+                            pass
+
+                execution.update({
+                    "status": "generated_quality_gates_passed",
+                    "quality_gates_passed": True,
+                    "eligible_for_publication": True,
+                    "quality_gate_evidence": {
+                        "originality_passed": True,
+                        "hook_family": variant_script.v33_hook_family,
+                        "opening_score": opening,
+                        "opening_threshold": OPENING_SCORE_MIN,
+                        "retention_score": retention,
+                        "retention_threshold": RETENTION_SCORE_MIN,
+                        "voice_pacing_passed": True,
+                        "actual_tts_duration_seconds": round(cursor, 3),
+                        "actual_tts_limit_seconds": RETENTION_TTS_PREFLIGHT_MAX_SECONDS,
+                        "background_asset": actual["visual"],
+                        "actual_creative_angle": actual["creative_angle"],
+                        "actual_spoken_cta": actual["cta"],
+                    },
+                    "actual_control_combination": dict(actual),
+                    "actual_variant_combination": {
+                        **dict(actual), "hook_family": variant_script.v33_hook_family,
+                    },
+                })
+                variant_script.v4_experiment_execution = execution
+                variant_script.v4_experiment_registry_snapshot = registry
+                print(
+                    "V4 CONTROLLED EXPERIMENT PASSED:",
+                    experiment["experiment_id"],
+                    "hook_family", actual["hook_family"], "->", target_family,
+                )
+                return variant_script
+            except (ValueError, RuntimeError, OSError) as exc:
+                print("V4 EXPERIMENT VARIANT REJECTED:", target_family, exc)
+                continue
+        if tried >= 3:
+            break
+
+    print("V4 EXPERIMENT SKIPPED: no candidate hook passed all V33 quality and TTS gates.")
+    return script
+
+
 # ================================================================
 # BACKGROUNDS
 # ================================================================
@@ -3839,6 +4020,8 @@ def write_metadata(script, out_path, bg_path=None):
         "retention_score": getattr(script, "v33_retention_score", None),
         "predicted_duration": getattr(script, "smart_duration", None),
         "actual_creative_provenance": build_actual_creative_provenance(script, bg_path),
+        "experiment_id": getattr(script, "v4_experiment_execution", {}).get("experiment_id"),
+        "experiment_execution": getattr(script, "v4_experiment_execution", None),
         "performance_samples": getattr(script, "v33_performance_samples", 0),
         "created_at": datetime.now().isoformat(timespec="seconds"),
     }
@@ -4216,6 +4399,11 @@ def main():
     else:
         print("V35 BACKGROUND SOURCE: external stock footage")
 
+    # V4 may alter only the hook family, and only when the actual V33 topic,
+    # hook, visual asset and spoken CTA exactly match a registered seed.
+    # The control has already passed V33 script and TTS preflight.
+    script = apply_v4_experiment_variant(script, bg)
+
     date_str = datetime.now().strftime("%Y%m%d_%H%M%S")
     out_path = os.path.join(OUTPUT_DIR, f"reel_v33_{script.mode}_{script.category}_{date_str}_{RUN_ID}.mp4")
 
@@ -4229,6 +4417,20 @@ def main():
             "REEL GENERATION FAILED: no valid MP4 was created. "
             "Check the voice-generation/rendering errors above."
         )
+
+    execution = getattr(script, "v4_experiment_execution", None)
+    if execution:
+        os.makedirs(os.path.dirname(V4_EXPERIMENT_REGISTRY_FILE), exist_ok=True)
+        updated_registry = record_generated_experiment(
+            getattr(script, "v4_experiment_registry_snapshot", {}),
+            execution["experiment_id"],
+            execution,
+            run_id=RUN_ID,
+            local_asset_name=os.path.basename(out_path),
+            generated_at=datetime.now().isoformat(timespec="seconds"),
+        )
+        save_json(V4_EXPERIMENT_REGISTRY_FILE, updated_registry)
+        print("V4 EXPERIMENT RECORDED AS GENERATED (NOT PUBLISHED):", execution["experiment_id"])
 
     if ok:
         write_visual_source_metadata(bg, out_path)
