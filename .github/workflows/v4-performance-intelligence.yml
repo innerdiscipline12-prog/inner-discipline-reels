@@ -13,10 +13,7 @@ on:
       - "daily_remix_v4.py"
       - "daily_remix_runner_v4.py"
       - "test_daily_remix_v4.py"
-      - "daily_remix_runner_v4.py"
       - "test_daily_remix_runner_v4.py"
-      - "weekly_review_v4.py"
-      - "test_weekly_review_v4.py"
       - "test_v4_creative_intelligence.py"
       - "format_renderer_v4.py"
       - "test_format_renderer_v4.py"
@@ -47,6 +44,8 @@ on:
       - "daily_remix_runner_v4.py"
       - "test_daily_remix_v4.py"
       - "test_daily_remix_runner_v4.py"
+      - "weekly_review_v4.py"
+      - "test_weekly_review_v4.py"
       - "test_v4_creative_intelligence.py"
       - "format_renderer_v4.py"
       - "test_format_renderer_v4.py"
@@ -80,7 +79,7 @@ jobs:
       - name: Compile V4 modules
         run: python -m py_compile performance_intelligence.py generate.py facebook_feedback.py v4_generation_validation.py test_v4_generation_validation.py v4_creative_intelligence.py daily_remix_v4.py daily_remix_runner_v4.py test_daily_remix_v4.py test_daily_remix_runner_v4.py test_v4_creative_intelligence.py format_renderer_v4.py test_format_renderer_v4.py test_performance_intelligence.py weekly_review_v4.py test_weekly_review_v4.py test_facebook_feedback.py v4_render_smoke.py test_v4_render_smoke.py pixabay_acquisition_v4.py test_pixabay_acquisition_v4.py
       - name: Run V4 tests
-        run: python -m unittest -v test_weekly_review_v4.py test_daily_remix_v4.py test_daily_remix_runner_v4.py test_performance_intelligence.py test_facebook_feedback.py test_v4_generation_validation.py test_daily_remix_v4.py test_daily_remix_runner_v4.py test_v4_creative_intelligence.py test_format_renderer_v4.py test_pixabay_acquisition_v4.py test_v4_render_smoke.py
+        run: python -m unittest -v test_weekly_review_v4.py test_daily_remix_v4.py test_daily_remix_runner_v4.py test_performance_intelligence.py test_facebook_feedback.py test_v4_generation_validation.py test_v4_creative_intelligence.py test_format_renderer_v4.py test_pixabay_acquisition_v4.py test_v4_render_smoke.py
       - name: Render reviewable photo and Story assets
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
