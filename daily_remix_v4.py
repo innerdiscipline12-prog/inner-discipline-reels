@@ -1,4 +1,4 @@
-""""V4 daily creative rotation with guarded weekly-review feedback.
+"""V4 daily creative rotation with guarded weekly-review feedback.
 
 This module selects briefs only. It does not render assets, call Meta,
 schedule content, or publish. Existing V33 Reel quality/originality gates
