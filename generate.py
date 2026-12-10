@@ -41,6 +41,7 @@ from retention_engine import (
 
 import performance_intelligence as performance_intelligence_v4
 import v4_creative_intelligence
+from v4_creative_provenance import build_actual_creative_provenance
 
 
 # ================================================================
@@ -3837,6 +3838,7 @@ def write_metadata(script, out_path, bg_path=None):
         "hook_family": getattr(script, "v33_hook_family", hook_family(getattr(script, "lines", [""])[0])),
         "retention_score": getattr(script, "v33_retention_score", None),
         "predicted_duration": getattr(script, "smart_duration", None),
+        "actual_creative_provenance": build_actual_creative_provenance(script, bg_path),
         "performance_samples": getattr(script, "v33_performance_samples", 0),
         "created_at": datetime.now().isoformat(timespec="seconds"),
     }
