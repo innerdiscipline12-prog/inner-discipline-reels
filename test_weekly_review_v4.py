@@ -74,5 +74,24 @@ class WeeklyReviewTests(unittest.TestCase):
             weekly.build_weekly_review({"observations": []}, as_of="2026-12-10", min_sample=0)
 
 
+    def test_sparse_repository_baseline_reports_insufficient_evidence(self):
+        import json
+        from pathlib import Path
+
+        baseline = json.loads(
+            (Path(__file__).resolve().parent / "performance_baseline_v4.json").read_text(encoding="utf-8")
+        )
+        report = weekly.build_weekly_review(
+            baseline, as_of="2026-12-10", min_sample=5
+        )
+        self.assertEqual(report["mode"], "exploration")
+        self.assertEqual(report["creative_findings"], [])
+        self.assertTrue(any(
+            item["type"] == "collect_more_data"
+            for item in report["recommendations"]
+        ))
+        self.assertEqual(report["summary"]["current_week_items"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
