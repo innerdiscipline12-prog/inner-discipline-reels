@@ -29,11 +29,53 @@ REJECT_TAGS = {
 }
 
 
-def _hit_rejection_reason(hit):
+def _tag_tokens(hit):
     import re
-    tokens = set(re.findall(r"[a-z]+", str(hit.get("tags", "")).lower()))
-    blocked = sorted(tokens & REJECT_TAGS)
+    return set(re.findall(r"[a-z]+", str(hit.get("tags", "")).lower()))
+
+
+def _hit_rejection_reason(hit):
+    blocked = sorted(_tag_tokens(hit) & REJECT_TAGS)
     return "blocked visual tags: " + ", ".join(blocked) if blocked else None
+
+
+def _story_relevance_reason(hit, role):
+    """Fail closed when Pixabay tags do not support the frame's visual meaning."""
+    tags = _tag_tokens(hit)
+    human = {"man", "men", "male", "person", "people", "portrait", "face", "human", "woman"}
+    journal_action = {"journal", "journaling", "notebook", "writing", "write", "pen", "paper", "diary"}
+    completion_action = {
+        "checklist", "check", "checking", "checked", "tick", "task", "habit",
+        "goal", "notebook", "journal", "writing", "write", "pen", "paper",
+        "training", "workout", "running", "exercise", "gym", "shoes", "tying",
+        "hand", "hands", "action", "work"
+    }
+    if role == "hook":
+        if not tags & human:
+            return "Story hook image lacks a human-centered subject"
+        if not tags & journal_action:
+            return "Story hook image lacks journaling or self-review context"
+    elif role == "action":
+        if not tags & completion_action:
+            return "Story action image does not depict a concrete completion/action cue"
+        if not tags & (human | {"hand", "hands"}):
+            return "Story action image lacks a visible actor or hand"
+    return None
+
+
+def _select_hit(hits, used_ids, role=None):
+    candidates = []
+    for hit in hits:
+        if hit.get("id") in used_ids or not hit.get("largeImageURL"):
+            continue
+        if _hit_rejection_reason(hit):
+            continue
+        if role:
+            reason = _story_relevance_reason(hit, role)
+            if reason:
+                continue
+        candidates.append(hit)
+    return candidates[0] if candidates else None
 
 
 class PixabayAcquisitionError(RuntimeError):
@@ -137,8 +179,7 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, cache_dir=None,
     assets = {}
     used_ids = set()
     photo_hits = _search(photo_query, "vertical", api_key, cache_dir, opener)
-    photo_hit = next((hit for hit in photo_hits if hit.get("id") not in used_ids
-                      and hit.get("largeImageURL") and not _hit_rejection_reason(hit)), None)
+    photo_hit = _select_hit(photo_hits, used_ids)
     if not photo_hit:
         raise PixabayAcquisitionError(
             "Pixabay returned no safe, usable photo-post image after tag screening.")
@@ -150,12 +191,12 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, cache_dir=None,
         query = str(frame.get("visual_search_query", "")).strip()
         if not query:
             raise PixabayAcquisitionError(f"Story frame {index} has no visual search query.")
+        role = str(frame.get("role", "")).strip().lower()
         hits = _search(query, "vertical", api_key, cache_dir, opener)
-        hit = next((item for item in hits if item.get("id") not in used_ids
-                    and item.get("largeImageURL") and not _hit_rejection_reason(item)), None)
+        hit = _select_hit(hits, used_ids, role=role)
         if not hit:
             raise PixabayAcquisitionError(
-                f"Pixabay returned no safe, distinct image for Story frame {index} after tag screening.")
+                f"Pixabay returned no safe, distinct, semantically relevant image for Story frame {index} ({role}).")
         used_ids.add(hit.get("id"))
         stories.append(_download(hit, output_dir / f"pixabay_story_{index:02d}.jpg", opener))
 
