@@ -26,6 +26,23 @@ class PublisherTests(unittest.TestCase):
             self.assertEqual(metadata["retention_score"], 8.2)
             self.assertEqual(metadata["predicted_duration"], 12.5)
 
+
+    def test_metadata_preserves_only_explicit_experiment_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / "sample.mp4"
+            video.touch()
+            Path(tmp, "sample_retention.json").write_text(json.dumps({
+                "experiment_id": "exp_abcd1234",
+            }), encoding="utf-8")
+            metadata = publisher.metadata_for(video)
+            self.assertEqual(metadata.get("experiment_id"), "exp_abcd1234")
+
+            Path(tmp, "sample_retention.json").write_text(json.dumps({
+                "experiment_id": "   ",
+            }), encoding="utf-8")
+            metadata = publisher.metadata_for(video)
+            self.assertNotIn("experiment_id", metadata)
+
     def test_find_latest_video_ignores_empty_and_non_mp4(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -123,6 +140,7 @@ class PublisherTests(unittest.TestCase):
             metadata = {
                 "category": "discipline", "hook_family": "mirror",
                 "retention_score": 8.0, "predicted_duration": 12.0,
+                "experiment_id": "exp_abcd1234",
             }
             with patch.object(publisher, "ROOT", root), patch.object(publisher, "REGISTRY_FILE", registry):
                 publisher.register_publication(video, {"video_id": "987", "post_id": "654"}, metadata)
@@ -132,6 +150,7 @@ class PublisherTests(unittest.TestCase):
             self.assertEqual(rows[0]["post_id"], "654")
             self.assertEqual(rows[0]["output_base"], "reel")
             self.assertEqual(rows[0]["hook_family"], "mirror")
+            self.assertEqual(rows[0]["experiment_id"], "exp_abcd1234")
             self.assertIn("published_at", rows[0])
 
 
