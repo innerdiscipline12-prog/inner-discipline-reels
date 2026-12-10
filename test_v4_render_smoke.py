@@ -51,7 +51,12 @@ class RenderManifestTests(unittest.TestCase):
     def test_story_manifest_rejects_incomplete_render(self):
         bundle = creative.build_creative_briefs({"schema_version": 1, "observations": []})
         with self.assertRaises(RuntimeError):
-            record_render_status(bundle, {"photo": {}, "story": []})
+            record_render_status(bundle, {
+                "photo": {"path": "outputs/v4_smoke/photo_post.png", "size": [1080, 1350],
+                          "font": "Anton", "text_bounds": [], "supporting_bounds": [],
+                          "logo_bounds": [450, 900, 630, 1080]},
+                "story": [],
+            })
 
 
 if __name__ == "__main__":
