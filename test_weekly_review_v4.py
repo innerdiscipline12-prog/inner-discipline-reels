@@ -38,8 +38,10 @@ class WeeklyReviewTests(unittest.TestCase):
         self.assertEqual(report["mode"], "evidence_based")
 
     def test_formats_do_not_mix_metric_definitions(self):
-        rows = [self._row(i, "2026-12-05", fmt="reel", watch=.8) for i in range(5)]
-        rows += [self._row(i, "2026-12-05", fmt="photo") for i in range(5)]
+        rows = [self._row(i, "2026-12-05", fmt="reel", topic="discipline", watch=.8) for i in range(5)]
+        rows += [self._row(i+5, "2026-12-05", fmt="reel", topic="routine", watch=.6) for i in range(5)]
+        rows += [self._row(i, "2026-12-05", fmt="photo", topic="discipline") for i in range(5)]
+        rows += [self._row(i+5, "2026-12-05", fmt="photo", topic="routine") for i in range(5)]
         report = weekly.build_weekly_review({"observations": rows}, as_of="2026-12-10")
         metrics = {f["metric"] for f in report["creative_findings"]}
         self.assertEqual(metrics, {"average_watch_pct", "engagement_rate"})
