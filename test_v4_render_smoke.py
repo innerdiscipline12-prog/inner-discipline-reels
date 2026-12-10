@@ -34,6 +34,8 @@ class RenderManifestTests(unittest.TestCase):
 
         self.assertTrue(briefs["photo"]["rendered"])
         self.assertEqual(briefs["photo"]["rendered_assets"][0]["path"],
+                         "photo_post.png")
+        self.assertEqual(briefs["photo"]["rendered_assets"][0]["workspace_path"],
                          "outputs/v4_smoke/photo_post.png")
         self.assertEqual(briefs["photo"]["rendered_assets"][0]["width"], 1080)
         self.assertTrue(briefs["story"]["rendered"])
@@ -42,7 +44,7 @@ class RenderManifestTests(unittest.TestCase):
             [asset["role"] for asset in briefs["story"]["rendered_assets"]],
             ["HOOK", "REFLECTION", "ACTION"],
         )
-        self.assertTrue(all(asset["path"].endswith(".png")
+        self.assertTrue(all(asset["path"].startswith("stories/") and asset["path"].endswith(".png")
                             for asset in briefs["story"]["rendered_assets"]))
         self.assertFalse(briefs["reel"]["rendered"])
         self.assertFalse(briefs["photo"]["published"])
