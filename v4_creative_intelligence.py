@@ -102,7 +102,7 @@ CREATIVE_OPTIONS = {
             "hook_family": "commitment",
             "hook": "ONE SMALL STANDARD. NO NEGOTIATION.",
             "visual": "minimal habit tracker; single marked task; cinematic close-up",
-            "visual_search_query": "man checking off a notebook checklist, close-up cinematic photo",
+            "visual_search_query": "hand checking checklist box",
             "payoff": "A small completed action is stronger than a large unkept promise.",
             "cta": "Commit to one action before tonight.",
         },
@@ -171,19 +171,19 @@ def build_creative_briefs(store, *, min_sample=pi.DEFAULT_MIN_SAMPLE, selected_o
                      "visual_search_query": option.get("story_visual_queries", [
                          "dark cinematic portrait man journaling at desk, low-key light",
                          "man looking into mirror contemplative portrait, cinematic realistic photo",
-                         "man checking off a notebook checklist, close-up cinematic photo"
+                         "hand checking checklist box"
                      ])[0]},
                     {"role": "reflection", "text": option["payoff"],
                      "visual_search_query": option.get("story_visual_queries", [
                          "dark cinematic portrait man journaling at desk, low-key light",
                          "man looking into mirror contemplative portrait, cinematic realistic photo",
-                         "man checking off a notebook checklist, close-up cinematic photo"
+                         "hand checking checklist box"
                      ])[1]},
                     {"role": "action", "text": option["cta"],
                      "visual_search_query": option.get("story_visual_queries", [
                          "man writing in journal at desk, close up cinematic photography",
                          "man looking into mirror contemplative portrait, cinematic realistic photo",
-                         "man checking off a notebook checklist, close-up cinematic photo"
+                         "hand checking checklist box"
                      ])[2]},
                 ],
                 "interaction": "Use a poll or question sticker only when it directly matches the story prompt.",
