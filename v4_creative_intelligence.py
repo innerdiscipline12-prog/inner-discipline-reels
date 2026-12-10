@@ -183,7 +183,7 @@ def build_creative_briefs(store, *, min_sample=pi.DEFAULT_MIN_SAMPLE, selected_o
                      "visual_search_query": option.get("story_visual_queries", [
                          "man writing in journal at desk, close up cinematic photography",
                          "man looking into mirror contemplative portrait, cinematic realistic photo",
-                         "close up hand checking off notebook habit tracker, cinematic photography"
+                         "man completing a written checklist in a notebook, close-up hand marking a task complete, dark cinematic photography"
                      ])[2]},
                 ],
                 "interaction": "Use a poll or question sticker only when it directly matches the story prompt.",
