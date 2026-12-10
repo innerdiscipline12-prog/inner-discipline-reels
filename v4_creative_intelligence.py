@@ -175,9 +175,9 @@ def build_creative_briefs(store, *, min_sample=pi.DEFAULT_MIN_SAMPLE, selected_o
                      ])[0]},
                     {"role": "reflection", "text": option["payoff"],
                      "visual_search_query": option.get("story_visual_queries", [
-                         "man writing in journal at desk, close up cinematic photography",
+                         "moody dark cinematic portrait of a man journaling alone at a desk, face visible, low-key lighting",
                          "man looking into mirror contemplative portrait, cinematic realistic photo",
-                         "close up hand checking off notebook habit tracker, cinematic photography"
+                         "man completing a written checklist in a notebook, close-up hand marking a task complete, dark cinematic photography"
                      ])[1]},
                     {"role": "action", "text": option["cta"],
                      "visual_search_query": option.get("story_visual_queries", [
