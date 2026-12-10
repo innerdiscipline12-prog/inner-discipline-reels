@@ -281,6 +281,7 @@ def build_daily_remixes(store, history=None, *, today=None,
     selected_options = {}
     selections = {}
     weekly_modes = {}
+    evolution_plans = {}
     for format_name in FORMATS:
         profile = pi.build_generation_profile(
             store, format_name=format_name, min_sample=min_sample
@@ -294,6 +295,7 @@ def build_daily_remixes(store, history=None, *, today=None,
             weekly_report, format_name=format_name, platform=platform,
             min_sample=min_sample,
         )
+        evolution_plans[format_name] = evolution
         options = ci.CREATIVE_OPTIONS[format_name]
         selected, fingerprint, base_score, weekly_score, reused_today = _choose_option(
             format_name, options, profile, feedback,
@@ -338,7 +340,7 @@ def build_daily_remixes(store, history=None, *, today=None,
     )
     for format_name in FORMATS:
         bundle["briefs"][format_name]["daily_selection"] = selections[format_name]
-        bundle["briefs"][format_name]["creative_evolution"] = evolution
+        bundle["briefs"][format_name]["creative_evolution"] = evolution_plans[format_name]
 
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -352,10 +354,7 @@ def build_daily_remixes(store, history=None, *, today=None,
                     "mode": weekly_modes[name]["mode"],
                     "eligible_findings": weekly_modes[name]["eligible_findings"],
                     "reason": weekly_modes[name]["reason"],
-                    "creative_evolution_mode": build_creative_evolution_plan(
-                        weekly_report, format_name=name, platform=platform,
-                        min_sample=min_sample,
-                    )["mode"],
+                    "creative_evolution_mode": evolution_plans[name]["mode"],
                 }
                 for name in FORMATS
             },
