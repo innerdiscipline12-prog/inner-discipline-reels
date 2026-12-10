@@ -62,6 +62,9 @@ class WeeklyReviewTests(unittest.TestCase):
         report = weekly.build_weekly_review({"observations": rows}, as_of="2026-12-10")
         self.assertEqual(report["summary"]["previous_week_items"], 5)
         self.assertEqual(report["summary"]["current_week_items"], 5)
+        trend = next(item for item in report["week_over_week"] if item["format"] == "reel")
+        self.assertEqual(trend["decision"], "eligible")
+        self.assertAlmostEqual(trend["delta"], 0.3)
         self.assertFalse(report["publishing_enabled"])
 
     def test_invalid_minimum_sample_rejected(self):
