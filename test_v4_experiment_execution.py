@@ -65,7 +65,7 @@ class V4ExperimentExecutionTests(unittest.TestCase):
             validate_seed_match(SEED, actual)
 
     def test_rejects_candidate_that_does_not_match_target_family(self):
-        with self.assertRaisesRegex(ValueError, "target variant family"):
+        with self.assertRaisesRegex(ValueError, "registered target family"):
             build_hook_family_variant(
                 experiment=self._experiment(),
                 seed_combination=SEED,
