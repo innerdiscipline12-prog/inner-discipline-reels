@@ -44,10 +44,7 @@ def _story_relevance_reason(hit, role):
     tags = _tag_tokens(hit)
     human = {"man", "men", "male", "person", "people", "portrait", "face", "human", "woman"}
     completion_action = {
-        "checklist", "check", "checking", "checked", "tick", "task", "habit",
-        "goal", "notebook", "journal", "writing", "write", "pen", "paper",
-        "training", "workout", "running", "exercise", "gym", "shoes", "tying",
-        "action", "work"
+        "checklist", "check", "checking", "checked", "tick", "checkbox", "mark", "marked", "task", "goal"
     }
     if role == "hook":
         if not tags & human:
