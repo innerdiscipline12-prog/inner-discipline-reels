@@ -44,6 +44,35 @@ class FeedbackTests(unittest.TestCase):
             self.assertEqual(kwargs["period"], "lifetime")
             self.assertIn("post_video_avg_time_watched", kwargs["metric"])
 
+    def test_fetch_retries_individual_metrics_when_batch_metric_is_rejected(self):
+        fb.os.environ["FACEBOOK_PAGE_ACCESS_TOKEN"] = "test"
+        calls = []
+
+        def fake_api_get(path, params):
+            calls.append(params["metric"])
+            if len(calls) == 1:
+                raise fb.MetaAPIError(
+                    "The value must be a valid insights metric",
+                    status=400,
+                    payload={"error": {"message": "The value must be a valid insights metric", "code": 100}},
+                )
+            metric_name = params["metric"]
+            if metric_name == "post_video_followers":
+                raise fb.MetaAPIError(
+                    "Unsupported metric",
+                    status=400,
+                    payload={"error": {"message": "Unsupported metric", "code": 100}},
+                )
+            return {"data": [{"name": metric_name, "value": 7}]}
+
+        with patch.object(fb, "api_get", side_effect=fake_api_get):
+            result = fb.fetch_reel("123")
+
+        self.assertEqual(len(calls), len(fb.REEL_METRICS) + 1)
+        self.assertEqual(len(result["data"]), len(fb.REEL_METRICS) - 1)
+        self.assertIn("post_video_followers", result["_metric_errors"])
+        self.assertEqual(result["data"][0]["name"], fb.REEL_METRICS[0])
+
     def test_api_get_preserves_meta_http_error_details(self):
         payload = (
             b'{"error":{"message":"Invalid parameter","type":"OAuthException",'
