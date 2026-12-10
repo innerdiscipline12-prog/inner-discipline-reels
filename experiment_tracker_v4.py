@@ -168,7 +168,7 @@ def record_result(registry, store, experiment_id, *, content_id, published_at,
 
 
 def lifecycle_summary(registry):
-    counts = {"planned": 0, "published": 0, "measured": 0}
+    counts = {"planned": 0, "generated": 0, "published": 0, "measured": 0}
     for item in registry.get("experiments", []):
         status = item.get("status")
         if status in counts:
