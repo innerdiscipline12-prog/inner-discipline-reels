@@ -231,6 +231,14 @@ def metadata_for(video_path: Path) -> dict[str, Any]:
         "retention_score": retention.get("retention_score"),
         "predicted_duration": retention.get("predicted_duration"),
     }
+    # Preserve the four dimensions from actual V33 render inputs. These values
+    # become the feedback tags used by weekly review; never substitute the V4 brief.
+    provenance = retention.get("actual_creative_provenance") or {}
+    for name in ("creative_angle", "visual", "cta"):
+        value = provenance.get(name)
+        if isinstance(value, str) and value.strip():
+            metadata[name] = value.strip()
+
     # Experiment linkage is opt-in and explicit: never infer it from the filename,
     # topic, date, or creative tags. Only a supplied non-empty ID is propagated.
     experiment_id = retention.get("experiment_id")
@@ -359,6 +367,11 @@ def register_publication(video_path: Path, result: dict[str, Any], metadata: dic
         "hook_family": metadata["hook_family"],
         "retention_score": metadata["retention_score"],
         "predicted_duration": metadata["predicted_duration"],
+        **{
+            name: metadata[name]
+            for name in ("creative_angle", "visual", "cta")
+            if isinstance(metadata.get(name), str) and metadata[name].strip()
+        },
         **({"experiment_id": metadata["experiment_id"]} if metadata.get("experiment_id") else {}),
         "cover_status": result.get("cover_status", "pending"),
         "cover_error": result.get("cover_error"),
