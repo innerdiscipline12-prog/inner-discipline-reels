@@ -188,6 +188,34 @@ def _combination_findings(rows, min_sample):
     )
 
 
+
+def _experiment_findings(rows, min_sample):
+    """Summarize measured experiment cohorts without mixing format/platform/metric."""
+    groups = defaultdict(list)
+    for row in rows:
+        tags = row.get("tags", {})
+        experiment_id = tags.get("experiment_id")
+        if not experiment_id or tags.get("experiment_status") != "measured":
+            continue
+        signal, value = _signal(row)
+        if value is None:
+            continue
+        key = (experiment_id, row.get("format"), row.get("platform", "unknown"), signal,
+               tags.get("experiment_dimension"), tags.get("experiment_variant"))
+        groups[key].append(value)
+    findings = []
+    for key, values in groups.items():
+        findings.append({
+            "experiment_id": key[0], "format": key[1], "platform": key[2],
+            "metric": key[3], "vary_dimension": key[4], "variant": key[5],
+            "sample_size": len(values), "mean": round(sum(values) / len(values), 5),
+            "decision": "eligible" if len(values) >= min_sample else "insufficient_sample",
+        })
+    return sorted(findings, key=lambda item: (
+        item["format"], item["platform"], item["experiment_id"], item["metric"]
+    ))
+
+
 def _week_over_week(current, previous, min_sample):
     comparisons = []
     for fmt in sorted(pi.FORMATS):
@@ -235,6 +263,7 @@ def build_weekly_review(store, *, as_of=None, min_sample=pi.DEFAULT_MIN_SAMPLE):
     previous_formats, previous_coverage, previous_provenance = _window_stats(previous, min_sample)
     findings = _dimension_findings(current, min_sample)
     combination_findings = _combination_findings(current, min_sample)
+    experiment_findings = _experiment_findings(current, min_sample)
     week_over_week = _week_over_week(current, previous, min_sample)
     eligible = [f for f in findings if f["delta"] > 0]
     risks = [f for f in findings if f["delta"] < 0]
@@ -281,6 +310,7 @@ def build_weekly_review(store, *, as_of=None, min_sample=pi.DEFAULT_MIN_SAMPLE):
         "week_over_week": week_over_week,
         "creative_findings": findings,
         "combination_findings": combination_findings,
+        "experiment_findings": experiment_findings,
         "recommendations": recommendations,
         "metric_state_counts": coverage,
         "previous_metric_state_counts": previous_coverage,
@@ -293,6 +323,7 @@ def build_weekly_review(store, *, as_of=None, min_sample=pi.DEFAULT_MIN_SAMPLE):
             "Do not declare a creative winner below the minimum comparable sample.",
             "Combination findings require minimum samples for both the pattern and its peer baseline.",
             "Use proven combinations as variation seeds, not copy-and-paste templates.",
+            "Measured experiment cohorts are reported separately and require the same minimum sample before becoming eligible.",
             "This review is advisory only; generation quality gates remain authoritative.",
             "Publishing remains disabled.",
         ],
