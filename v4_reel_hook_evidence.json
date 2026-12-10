@@ -228,5 +228,19 @@
       "available",
       15
     ]
-  ]
+  ],
+  "collection_audit": {
+    "collected": 27,
+    "skipped": 0,
+    "failed_content_items": 12,
+    "top_level_failures": {
+      "meta_api_error": 12,
+      "api_code_100": 12
+    },
+    "nested_metric_errors": {
+      "rate_limit_code_4_status_403": 99,
+      "unsupported_metric_code_100_status_400": 11
+    },
+    "handling": "Failures and unsupported metrics are retained as collection failures; no missing metric is converted to zero. Runtime hypothesis uses only verified average_watch_pct rows with plays greater than zero."
+  }
 }
