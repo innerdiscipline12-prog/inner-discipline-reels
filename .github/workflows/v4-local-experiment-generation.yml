@@ -1,6 +1,11 @@
 name: V4 Local V33 Experiment Generation
 
 on:
+  # A guarded push trigger lets this feature-branch workflow run without
+  # moving it to the protected default branch. Ordinary pushes skip the job.
+  push:
+    branches:
+      - v4-performance-intelligence
   workflow_dispatch:
     inputs:
       max_attempts:
@@ -18,6 +23,7 @@ permissions:
 
 jobs:
   local-experiment:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-v4-experiment]')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -39,7 +45,7 @@ jobs:
         env:
           INNER_DISCIPLINE_AUTO_COMMIT_STATE: "false"
           INNER_DISCIPLINE_STRICT_STATE_SEQUENCE: "false"
-          MAX_ATTEMPTS: ${{ inputs.max_attempts }}
+          MAX_ATTEMPTS: ${{ inputs.max_attempts || '3' }}
         run: |
           set -euo pipefail
           mkdir -p outputs
