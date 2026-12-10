@@ -43,6 +43,7 @@ class FeedbackTests(unittest.TestCase):
             self.assertEqual(args[0], "123/video_insights")
             self.assertEqual(kwargs["period"], "lifetime")
             self.assertIn("post_video_avg_time_watched", kwargs["metric"])
+            self.assertNotIn("post_impressions_unique", kwargs["metric"])
 
     def test_fetch_retries_individual_metrics_when_batch_metric_is_rejected(self):
         fb.os.environ["FACEBOOK_PAGE_ACCESS_TOKEN"] = "test"
@@ -72,6 +73,34 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(len(result["data"]), len(fb.REEL_METRICS) - 1)
         self.assertIn("post_video_followers", result["_metric_errors"])
         self.assertEqual(result["data"][0]["name"], fb.REEL_METRICS[0])
+
+
+    def test_watch_percentage_anomaly_is_preserved_but_not_rankable(self):
+        row = fb.build_record(
+            {"video_id": "anomaly", "predicted_duration": 13.5},
+            {"data": [{"name": "post_video_avg_time_watched", "value": 144168}]},
+        )
+        self.assertEqual(row["average_watch_time"], 144.168)
+        self.assertIsNone(row["average_watch_pct"])
+        self.assertEqual(row["average_watch_pct_validation"], "exceeds_predicted_duration")
+
+    def test_application_rate_limit_uses_bounded_retries(self):
+        import io
+        fb.os.environ["FACEBOOK_PAGE_ACCESS_TOKEN"] = "test"
+        limited = urllib.error.HTTPError(
+            "https://graph.facebook.com/v27.0/123/video_insights",
+            400, "Bad Request", {}, None,
+        )
+        limited.read = lambda: b'{"error":{"message":"Application request limit reached","code":4}}'
+        success = io.BytesIO(b'{"data":[{"name":"metric","value":1}]}')
+        success.__enter__ = lambda: success
+        success.__exit__ = lambda *args: None
+        with patch("facebook_feedback.time.sleep") as sleep, \
+             patch("facebook_feedback.urllib.request.urlopen", side_effect=[limited, limited, success]) as request:
+            result = fb.api_get("123/video_insights", {"metric": "metric"})
+        self.assertEqual(result["data"][0]["value"], 1)
+        self.assertEqual(request.call_count, 3)
+        self.assertEqual(sleep.call_count, 2)
 
     def test_api_get_preserves_meta_http_error_details(self):
         payload = (
