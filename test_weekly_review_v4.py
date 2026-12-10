@@ -79,7 +79,8 @@ class WeeklyReviewTests(unittest.TestCase):
         report = weekly.build_weekly_review({"observations": rows}, as_of="2026-12-10")
         finding = next(item for item in report["experiment_findings"] if item["experiment_id"] == "exp_test")
         self.assertEqual(finding["sample_size"], 5)
-        self.assertEqual(finding["decision"], "eligible")
+        self.assertEqual(finding["decision"], "insufficient_sample")
+        self.assertEqual(finding["baseline_sample_size"], 0)
         self.assertEqual(finding["format"], "reel")
         self.assertEqual(finding["metric"], "average_watch_pct")
 
