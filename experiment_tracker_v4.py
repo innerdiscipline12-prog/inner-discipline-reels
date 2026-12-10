@@ -162,3 +162,69 @@ def lifecycle_summary(registry):
         if status in counts:
             counts[status] += 1
     return {"total": len(registry.get("experiments", [])), "by_status": counts}
+
+
+def sync_facebook_results(registry, store, published_items, history_records):
+    """Join verified Facebook Reel insights using explicit experiment_id metadata.
+
+    No matching is attempted from creative similarity, dates, or guessed IDs.
+    A usable watch/completion signal is required before an experiment is marked
+    measured; missing metrics remain absent rather than becoming zero.
+    """
+    history_by_id = {
+        str(row.get("video_id")): row for row in (history_records or [])
+        if isinstance(row, dict) and row.get("video_id")
+    }
+    attached = measured = skipped = 0
+    for published in published_items or []:
+        if not isinstance(published, dict):
+            continue
+        experiment_id = published.get("experiment_id")
+        content_id = published.get("video_id") or published.get("content_id")
+        if not experiment_id or not content_id:
+            skipped += 1
+            continue
+        try:
+            experiment = attach_published_content(
+                registry, experiment_id, str(content_id), platform="facebook",
+                published_at=published.get("published_at"),
+                provenance="published_reels_registry_explicit_experiment_id",
+            )
+        except KeyError:
+            skipped += 1
+            continue
+        attached += 1
+        record = history_by_id.get(str(content_id))
+        if not record:
+            continue
+        # Only accept metrics from the API collector's verified history rows.
+        # The provenance is carried through and checked before ingestion.
+        source = record.get("provenance") or {}
+        if source.get("kind") != "meta_graph_api" or source.get("verified") is not True:
+            skipped += 1
+            continue
+        metrics = {
+            name: record.get(name) for name in (
+                "average_watch_time", "average_watch_pct", "completion_rate",
+                "plays", "unique_impressions", "followers", "likes",
+                "social_actions", "share_comment_rate", "follow_rate", "like_rate",
+            )
+        }
+        if not any(isinstance(metrics.get(name), (int, float))
+                   for name in ("average_watch_pct", "completion_rate")):
+            continue
+        tags = {
+            name: record.get(name) for name in (
+                "category", "hook_family", "creative_angle", "visual", "cta",
+            ) if record.get(name) is not None
+        }
+        record_result(
+            registry, store, experiment_id, content_id=str(content_id),
+            published_at=record.get("published_at") or published.get("published_at"),
+            metrics=metrics,
+            metric_provenance={"kind": "meta_graph_api", "verified": True},
+            tags=tags,
+        )
+        measured += 1
+    return {"published_ids_attached": attached, "results_recorded": measured,
+            "skipped": skipped}
