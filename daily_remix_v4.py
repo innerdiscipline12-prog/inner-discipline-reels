@@ -292,4 +292,3 @@ def build_daily_remixes(store, history=None, *, today=None,
             "This workflow creates briefs only; it does not render, schedule, or publish.",
         ],
     }
-}
