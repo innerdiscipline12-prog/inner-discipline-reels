@@ -76,13 +76,21 @@ def _relative_asset(path):
         return str(path)
 
 
+def _artifact_asset(path):
+    try:
+        return str(Path(path).resolve().relative_to(OUTPUT_DIR.resolve()))
+    except ValueError:
+        return str(path)
+
+
 def record_render_status(bundle, result):
     """Reflect successful rendered outputs back into their source creative briefs."""
     photo = result["photo"]
     photo_brief = bundle["briefs"]["photo"]
     photo_brief["rendered"] = True
     photo_brief["rendered_assets"] = [{
-        "path": _relative_asset(photo["path"]),
+        "path": _artifact_asset(photo["path"]),
+        "workspace_path": _relative_asset(photo["path"]),
         "format": "PNG",
         "width": photo["size"][0],
         "height": photo["size"][1],
@@ -98,7 +106,8 @@ def record_render_status(bundle, result):
         raise RuntimeError("A successful Story render must contain exactly three frames.")
     story_brief["rendered"] = True
     story_brief["rendered_assets"] = [{
-        "path": _relative_asset(item["path"]),
+        "path": _artifact_asset(item["path"]),
+        "workspace_path": _relative_asset(item["path"]),
         "format": "PNG",
         "role": item["role"],
         "width": item["size"][0],
@@ -164,14 +173,19 @@ def main():
     manifest = {
         "publishing_enabled": False,
         "deliverable_count": 4,
-        "deliverables": [_relative_asset(path) for path in deliverables],
+        "deliverables": [_artifact_asset(path) for path in deliverables],
+        "workspace_deliverables": [_relative_asset(path) for path in deliverables],
         "brand_assets": {"font": _relative_asset(FONT_PATH), "logo": _relative_asset(LOGO_PATH)},
         "visual_acquisition": public_acquisition_metadata(source_metadata),
         "briefs": bundle["briefs"],
         "rendered": {
-            "photo": {key: value for key, value in result["photo"].items() if key != "background"},
-            "story": [{key: value for key, value in item.items() if key != "background"}
-                      for item in result["story"]],
+            "photo": {**{key: value for key, value in result["photo"].items() if key != "background"},
+                      "path": _artifact_asset(result["photo"]["path"]),
+                      "workspace_path": _relative_asset(result["photo"]["path"])},
+            "story": [{**{key: value for key, value in item.items() if key != "background"},
+                        "path": _artifact_asset(item["path"]),
+                        "workspace_path": _relative_asset(item["path"])}
+                       for item in result["story"]],
             "publishing_enabled": False,
         },
     }
