@@ -78,7 +78,7 @@ class ExperimentTrackerTests(unittest.TestCase):
 
     def test_facebook_sync_requires_explicit_experiment_link_and_verified_metrics(self):
         registry, _ = tracker.register_variations(self._brief())
-        item = registry["experiments"][0]
+        item = next(row for row in registry["experiments"] if row["vary_dimension"] == "visual")
         store = {"observations": []}
         published = [{"video_id": "fb-post-1", "experiment_id": item["experiment_id"],
                       "published_at": "2026-12-12"}]
