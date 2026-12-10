@@ -1,0 +1,74 @@
+name: V4 Manual Facebook Insights Collection
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collect-v4-facebook-insights:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout V4 feature branch only
+        uses: actions/checkout@v4
+        with:
+          ref: v4-performance-intelligence
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install collector dependencies
+        run: python -m pip install Pillow==9.5.0
+
+      - name: Verify required secret is configured
+        env:
+          FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$FACEBOOK_PAGE_ACCESS_TOKEN" ]; then
+            echo "::error::Add FACEBOOK_PAGE_ACCESS_TOKEN in repository Actions secrets before running this workflow."
+            exit 1
+          fi
+
+      - name: Run V4 Facebook insights collector (read-only against Meta)
+        env:
+          FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
+          META_GRAPH_API_VERSION: ${{ vars.META_GRAPH_API_VERSION || 'v27.0' }}
+          PUBLISHED_REELS_FILE: published_reels.json
+          PERFORMANCE_HISTORY_FILE: outputs/v4_live_collection/performance_history_v33.json
+          PERFORMANCE_STORE_V4_FILE: outputs/v4_live_collection/performance_store_v4.json
+          V4_EXPERIMENTS_FILE: outputs/v4_live_collection/experiment_registry.json
+        run: |
+          mkdir -p outputs/v4_live_collection
+          python -m unittest -v test_facebook_feedback.py test_experiment_tracker_v4.py
+          python facebook_feedback.py | tee outputs/v4_live_collection/collector-summary.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          summary = json.loads(Path("outputs/v4_live_collection/collector-summary.json").read_text())
+          failures = summary.get("failures", [])
+          if failures:
+              print(f"::error::Meta returned {len(failures)} insight collection failure(s). See collector summary artifact.")
+              raise SystemExit(1)
+          sync = summary.get("experiment_sync", {})
+          print("Live collection summary:")
+          print(json.dumps({
+              "collected": summary.get("collected"),
+              "history_records": summary.get("history_records"),
+              "v4_observations_ingested": summary.get("v4_observations_ingested"),
+              "experiment_sync": sync,
+          }, indent=2))
+          PY
+
+      - name: Upload live collection evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v4-facebook-live-collection
+          path: outputs/v4_live_collection/
+          if-no-files-found: warn
+          retention-days: 14
