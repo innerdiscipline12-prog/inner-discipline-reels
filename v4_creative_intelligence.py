@@ -82,7 +82,7 @@ CREATIVE_OPTIONS = {
             "hook_family": "question",
             "hook": "DAILY CHECK: DID YOU DO WHAT YOU SAID?",
             "visual": "journal and checklist; close framing; one clear focal point",
-            "visual_search_query": "moody dark cinematic portrait of a man journaling alone at a desk, face visible, low-key lighting",
+            "visual_search_query": "dark cinematic portrait man journaling at desk, low-key light",
             "payoff": "Your answer is evidence. Use it to choose the next action.",
             "cta": "Choose one promise and complete it today.",
         },
@@ -102,7 +102,7 @@ CREATIVE_OPTIONS = {
             "hook_family": "commitment",
             "hook": "ONE SMALL STANDARD. NO NEGOTIATION.",
             "visual": "minimal habit tracker; single marked task; cinematic close-up",
-            "visual_search_query": "man completing a written checklist in a notebook, close-up hand marking a task complete, dark cinematic photography",
+            "visual_search_query": "man checking off a notebook checklist, close-up cinematic photo",
             "payoff": "A small completed action is stronger than a large unkept promise.",
             "cta": "Commit to one action before tonight.",
         },
@@ -169,21 +169,21 @@ def build_creative_briefs(store, *, min_sample=pi.DEFAULT_MIN_SAMPLE, selected_o
                 "frames": [
                     {"role": "hook", "text": option["hook"],
                      "visual_search_query": option.get("story_visual_queries", [
-                         "moody dark cinematic portrait of a man journaling alone at a desk, face visible, low-key lighting",
+                         "dark cinematic portrait man journaling at desk, low-key light",
                          "man looking into mirror contemplative portrait, cinematic realistic photo",
-                         "man completing a written checklist in a notebook, close-up hand marking a task complete, dark cinematic photography"
+                         "man checking off a notebook checklist, close-up cinematic photo"
                      ])[0]},
                     {"role": "reflection", "text": option["payoff"],
                      "visual_search_query": option.get("story_visual_queries", [
-                         "moody dark cinematic portrait of a man journaling alone at a desk, face visible, low-key lighting",
+                         "dark cinematic portrait man journaling at desk, low-key light",
                          "man looking into mirror contemplative portrait, cinematic realistic photo",
-                         "man completing a written checklist in a notebook, close-up hand marking a task complete, dark cinematic photography"
+                         "man checking off a notebook checklist, close-up cinematic photo"
                      ])[1]},
                     {"role": "action", "text": option["cta"],
                      "visual_search_query": option.get("story_visual_queries", [
                          "man writing in journal at desk, close up cinematic photography",
                          "man looking into mirror contemplative portrait, cinematic realistic photo",
-                         "man completing a written checklist in a notebook, close-up hand marking a task complete, dark cinematic photography"
+                         "man checking off a notebook checklist, close-up cinematic photo"
                      ])[2]},
                 ],
                 "interaction": "Use a poll or question sticker only when it directly matches the story prompt.",
