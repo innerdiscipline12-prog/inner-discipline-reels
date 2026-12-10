@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 import daily_remix_v4 as remix
+import experiment_tracker_v4 as experiments
 
 
 ROOT = Path(__file__).resolve().parent
@@ -18,6 +19,7 @@ DEFAULT_STORE = ROOT / "performance_store_v4.json"
 FALLBACK_STORE = ROOT / "performance_baseline_v4.json"
 DEFAULT_OUTPUT_DIR = ROOT / "outputs" / "v4_daily"
 DEFAULT_WEEKLY_DIR = ROOT / "outputs" / "v4_weekly"
+DEFAULT_EXPERIMENTS = ROOT / "outputs" / "v4_experiments" / "experiment_registry.json"
 
 
 def _load_store(path: Path) -> dict:
@@ -45,7 +47,7 @@ def _latest_weekly_report(report_path=None):
 
 
 def run_daily_remix(*, store_path=None, history_path=None, output_dir=None,
-                    weekly_report_path=None, today=None, platform="facebook"):
+                    weekly_report_path=None, experiment_registry_path=None, today=None, platform="facebook"):
     store_file = Path(store_path) if store_path else (
         DEFAULT_STORE if DEFAULT_STORE.exists() else FALLBACK_STORE
     )
@@ -56,6 +58,8 @@ def run_daily_remix(*, store_path=None, history_path=None, output_dir=None,
     store = _load_store(store_file)
     history = remix.load_history(history_file)
     weekly_report, resolved_weekly_path = _latest_weekly_report(weekly_report_path)
+    registry_file = Path(experiment_registry_path) if experiment_registry_path else DEFAULT_EXPERIMENTS
+    registry = experiments.load_registry(registry_file)
     result = remix.build_daily_remixes(
         store, history, today=day, weekly_report=weekly_report,
         weekly_report_path=resolved_weekly_path, platform=platform,
@@ -67,6 +71,8 @@ def run_daily_remix(*, store_path=None, history_path=None, output_dir=None,
 
     # Keep the brief artifact separate from the rotation audit trail.
     artifact = {key: value for key, value in result.items() if key != "history"}
+    registry, registered_experiments = experiments.register_variations(artifact, registry)
+    experiments.save_registry(registry_file, registry)
     output_file = output_root / f"daily_remixes_{result['date']}.json"
     temporary_file = output_file.with_suffix(".json.tmp")
     temporary_file.write_text(
@@ -81,6 +87,9 @@ def run_daily_remix(*, store_path=None, history_path=None, output_dir=None,
         "brief_path": str(output_file),
         "history_path": str(history_file),
         "weekly_report_path": resolved_weekly_path,
+        "experiment_registry_path": str(registry_file),
+        "experiments_registered": registered_experiments,
+        "experiment_lifecycle": experiments.lifecycle_summary(registry),
         "weekly_feedback": result["weekly_feedback"],
         "publishing_enabled": False,
     }
@@ -92,6 +101,7 @@ def main(argv=None):
     parser.add_argument("--history", help="Persistent daily remix history JSON path")
     parser.add_argument("--output-dir", help="Directory for dated daily brief artifacts")
     parser.add_argument("--weekly-report", help="Explicit weekly review JSON; defaults to latest saved report")
+    parser.add_argument("--experiments", help="Persistent creative experiment registry JSON path")
     parser.add_argument("--platform", default="facebook", help="Target platform for weekly evidence (default: facebook)")
     parser.add_argument("--date", help="Override date in YYYY-MM-DD format")
     args = parser.parse_args(argv)
@@ -100,6 +110,7 @@ def main(argv=None):
         history_path=args.history,
         output_dir=args.output_dir,
         weekly_report_path=args.weekly_report,
+        experiment_registry_path=args.experiments,
         today=args.date,
         platform=args.platform,
     )
@@ -108,6 +119,9 @@ def main(argv=None):
         "brief_path": result["brief_path"],
         "history_path": result["history_path"],
         "weekly_report_path": result["weekly_report_path"],
+        "experiment_registry_path": result["experiment_registry_path"],
+        "experiments_registered": result["experiments_registered"],
+        "experiment_lifecycle": result["experiment_lifecycle"],
         "weekly_feedback": result["weekly_feedback"],
         "formats": sorted(result["briefs"]),
         "publishing_enabled": result["publishing_enabled"],
