@@ -48,7 +48,7 @@ def _story_relevance_reason(hit, role):
         "checklist", "check", "checking", "checked", "tick", "task", "habit",
         "goal", "notebook", "journal", "writing", "write", "pen", "paper",
         "training", "workout", "running", "exercise", "gym", "shoes", "tying",
-        "hand", "hands", "action", "work"
+        "action", "work"
     }
     if role == "hook":
         if not tags & human:
