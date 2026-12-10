@@ -93,5 +93,57 @@ class WeeklyReviewTests(unittest.TestCase):
         self.assertEqual(report["summary"]["current_week_items"], 0)
 
 
+    def test_combination_finding_requires_qualified_cohort_and_peer_baseline(self):
+        rows = []
+        for i in range(5):
+            rows.append(pi.make_observation(
+                content_id=f"combo-win-{i}", platform="facebook", format_name="reel",
+                published_at="2026-12-05",
+                tags={"hook_family": "direct", "creative_angle": "accountability",
+                      "visual": "dark_portrait", "cta": "comment"},
+                metrics={"average_watch_pct": pi.metric(0.9)},
+                provenance={"kind": "meta_graph_api", "verified": True},
+            ))
+        for i in range(5):
+            rows.append(pi.make_observation(
+                content_id=f"combo-peer-{i}", platform="facebook", format_name="reel",
+                published_at="2026-12-06",
+                tags={"hook_family": "question", "creative_angle": "reflection",
+                      "visual": "journal", "cta": "save"},
+                metrics={"average_watch_pct": pi.metric(0.5)},
+                provenance={"kind": "meta_graph_api", "verified": True},
+            ))
+        report = weekly.build_weekly_review({"observations": rows}, as_of="2026-12-10")
+        finding = next(
+            item for item in report["combination_findings"]
+            if item["combination"]["hook_family"] == "direct"
+        )
+        self.assertEqual(finding["sample_size"], 5)
+        self.assertEqual(finding["baseline_sample_size"], 5)
+        self.assertGreater(finding["delta"], 0)
+        self.assertEqual(finding["decision"], "reinforce")
+
+    def test_combination_learning_does_not_invent_winners_below_threshold(self):
+        rows = []
+        for i in range(4):
+            rows.append(pi.make_observation(
+                content_id=f"small-win-{i}", platform="facebook", format_name="reel",
+                published_at="2026-12-05",
+                tags={"hook_family": "direct", "creative_angle": "accountability",
+                      "visual": "dark_portrait", "cta": "comment"},
+                metrics={"average_watch_pct": pi.metric(0.9)},
+            ))
+        for i in range(5):
+            rows.append(pi.make_observation(
+                content_id=f"small-peer-{i}", platform="facebook", format_name="reel",
+                published_at="2026-12-06",
+                tags={"hook_family": "question", "creative_angle": "reflection",
+                      "visual": "journal", "cta": "save"},
+                metrics={"average_watch_pct": pi.metric(0.5)},
+            ))
+        report = weekly.build_weekly_review({"observations": rows}, as_of="2026-12-10")
+        self.assertEqual(report["combination_findings"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
