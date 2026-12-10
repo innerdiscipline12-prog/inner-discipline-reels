@@ -23,6 +23,7 @@ def classify(text):
 
 
 class V4ExperimentExecutionTests(unittest.TestCase):
+    """Regression coverage for strict, one-dimension experiment execution."""
     def _experiment(self):
         return {
             "experiment_id": "exp_hook_test",
