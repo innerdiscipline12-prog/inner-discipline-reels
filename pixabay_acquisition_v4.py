@@ -43,7 +43,6 @@ def _story_relevance_reason(hit, role):
     """Fail closed when Pixabay tags do not support the frame's visual meaning."""
     tags = _tag_tokens(hit)
     human = {"man", "men", "male", "person", "people", "portrait", "face", "human", "woman"}
-    journal_action = {"journal", "journaling", "notebook", "writing", "write", "pen", "paper", "diary"}
     completion_action = {
         "checklist", "check", "checking", "checked", "tick", "task", "habit",
         "goal", "notebook", "journal", "writing", "write", "pen", "paper",
@@ -53,8 +52,6 @@ def _story_relevance_reason(hit, role):
     if role == "hook":
         if not tags & human:
             return "Story hook image lacks a human-centered subject"
-        if not tags & journal_action:
-            return "Story hook image lacks journaling or self-review context"
     elif role == "action":
         if not tags & completion_action:
             return "Story action image does not depict a concrete completion/action cue"
