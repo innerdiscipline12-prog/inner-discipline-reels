@@ -36,6 +36,7 @@ from v4_v33_experiment_integration import (
     find_matching_planned_experiment,
     record_generated_experiment,
 )
+from v4_runtime_seed_planner import plan_runtime_seed
 from external_footage import acquire_external_footage
 from cover_quality import select_cover
 from cover_intro import embed_cover_intro
@@ -587,6 +588,7 @@ PERFORMANCE_PROFILE_V33 = build_performance_profile(
 # hook-family experiment only after exact actual-V33 seed matching and all
 # existing V33 quality/TTS gates. It never publishes or calls Meta.
 PERFORMANCE_STORE_V4_FILE = os.path.join(BASE_DIR, "performance_store_v4.json")
+V4_REEL_HOOK_EVIDENCE_FILE = os.path.join(BASE_DIR, "v4_reel_hook_evidence.json")
 V4_EXPERIMENT_REGISTRY_FILE = os.path.join(
     OUTPUT_DIR, "v4_experiments", "experiment_registry.json"
 )
@@ -2245,8 +2247,6 @@ def apply_v4_experiment_variant(script, background_path):
     registry = safe_load_json(
         V4_EXPERIMENT_REGISTRY_FILE, {"schema_version": 1, "experiments": []}
     )
-    if not registry.get("experiments"):
-        return script
 
     try:
         actual = actual_v33_combination(
@@ -2260,17 +2260,35 @@ def apply_v4_experiment_variant(script, background_path):
 
     experiment = find_matching_planned_experiment(registry, actual, platform="facebook")
     if experiment is None:
-        print("V4 EXPERIMENT SKIPPED: no planned Reel experiment exactly matches all four actual V33 seed dimensions.")
+        evidence = safe_load_json(V4_REEL_HOOK_EVIDENCE_FILE, {})
+        registry, planned, plan_reason = plan_runtime_seed(
+            registry, actual, evidence, run_id=str(RUN_ID), platform="facebook",
+        )
+        if planned is not None:
+            experiment = find_matching_planned_experiment(
+                registry, actual, platform="facebook"
+            )
+            print(
+                "V4 RUNTIME SEED PLANNED FROM VERIFIED REEL EVIDENCE:",
+                planned["experiment_id"],
+                "hypothesis_family", planned["variant_value"],
+                "control_family", actual["hook_family"],
+            )
+        else:
+            print("V4 RUNTIME SEED NOT CREATED:", plan_reason)
+    if experiment is None:
+        print("V4 EXPERIMENT SKIPPED: no evidence-backed planned Reel experiment matches this actual V33 control.")
         return script
 
     current_lines = [str(line).strip() for line in script.lines]
     current_hook = current_lines[0]
-    family_order = ("mirror", "warning", "consequence", "curiosity", "contrast", "decision", "general")
+    target_family = experiment.get("variant_value")
+    if not target_family or target_family == actual["hook_family"]:
+        print("V4 EXPERIMENT SKIPPED: planned hook-family target is invalid or unchanged.")
+        return script
     tried = 0
 
-    for target_family in family_order:
-        if target_family == actual["hook_family"]:
-            continue
+    for target_family in (target_family,):
         hooks = candidate_hooks_for_family(
             VIRAL_RETENTION_BANK, target_family,
             classify_hook=hook_family,
@@ -2362,7 +2380,8 @@ def apply_v4_experiment_variant(script, background_path):
                 execution.update({
                     "status": "generated_quality_gates_passed",
                     "quality_gates_passed": True,
-                    "eligible_for_publication": True,
+                    "eligible_for_publication": False,
+                    "generation_mode": "local_only_not_published",
                     "quality_gate_evidence": {
                         "originality_passed": True,
                         "hook_family": variant_script.v33_hook_family,
