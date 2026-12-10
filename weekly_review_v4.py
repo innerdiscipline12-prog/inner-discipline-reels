@@ -190,7 +190,7 @@ def _combination_findings(rows, min_sample):
 
 
 def _experiment_findings(rows, min_sample):
-    """Summarize measured experiment cohorts without mixing format/platform/metric."""
+    """Compare measured variants with their exact seed cohort, without mixing signals."""
     groups = defaultdict(list)
     for row in rows:
         tags = row.get("tags", {})
@@ -200,16 +200,39 @@ def _experiment_findings(rows, min_sample):
         signal, value = _signal(row)
         if value is None:
             continue
+        seed = tags.get("experiment_seed_combination", {})
         key = (experiment_id, row.get("format"), row.get("platform", "unknown"), signal,
-               tags.get("experiment_dimension"), tags.get("experiment_variant"))
+               tags.get("experiment_dimension"), tags.get("experiment_variant"),
+               tuple(sorted(seed.items())))
         groups[key].append(value)
     findings = []
     for key, values in groups.items():
+        seed = dict(key[6])
+        peers = []
+        for row in rows:
+            tags = row.get("tags", {})
+            if tags.get("experiment_id"):
+                continue
+            if row.get("format") != key[1] or row.get("platform", "unknown") != key[2]:
+                continue
+            if any(tags.get(name) != value for name, value in seed.items()):
+                continue
+            signal, value = _signal(row)
+            if signal == key[3] and value is not None:
+                peers.append(value)
+        baseline_mean = round(sum(peers) / len(peers), 5) if peers else None
+        eligible = len(values) >= min_sample and len(peers) >= min_sample
+        mean = round(sum(values) / len(values), 5)
+        delta = round(mean - baseline_mean, 5) if eligible else None
         findings.append({
             "experiment_id": key[0], "format": key[1], "platform": key[2],
             "metric": key[3], "vary_dimension": key[4], "variant": key[5],
-            "sample_size": len(values), "mean": round(sum(values) / len(values), 5),
-            "decision": "eligible" if len(values) >= min_sample else "insufficient_sample",
+            "sample_size": len(values), "mean": mean,
+            "baseline_sample_size": len(peers), "baseline_mean": baseline_mean,
+            "delta_vs_seed": delta,
+            "decision": ("variation_outperforms_seed" if delta is not None and delta > 0
+                         else "variation_below_seed" if delta is not None
+                         else "insufficient_sample"),
         })
     return sorted(findings, key=lambda item: (
         item["format"], item["platform"], item["experiment_id"], item["metric"]
