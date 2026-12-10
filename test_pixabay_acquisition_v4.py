@@ -51,7 +51,13 @@ class PixabayAcquisitionTests(unittest.TestCase):
             hit = {
                 "id": image_id, "largeImageURL": f"https://cdn.pixabay.com/photo/{image_id}.jpg",
                 "pageURL": f"https://pixabay.com/photos/{image_id}/",
-                "user": "sample-contributor", "tags": "cinematic portrait",
+                "user": "sample-contributor",
+                "tags": (
+                    "man portrait journal writing" if "journaling" in query else
+                    "man portrait mirror" if "mirror" in query else
+                    "man hand checklist notebook task" if "checklist" in query else
+                    "cinematic portrait"
+                ),
                 "imageWidth": 900, "imageHeight": 1400,
             }
             return FakeResponse(json.dumps({"hits": [hit]}).encode())
@@ -75,6 +81,25 @@ class PixabayAcquisitionTests(unittest.TestCase):
         safe = {"tags": "man training discipline portrait"}
         self.assertIsNotNone(acquisition._hit_rejection_reason(unsafe))
         self.assertIsNone(acquisition._hit_rejection_reason(safe))
+
+    def test_story_hook_requires_a_human_journaling_visual(self):
+        camera = {"tags": "camera lens photography hands"}
+        journal = {"tags": "man portrait writing journal desk"}
+        self.assertIsNotNone(acquisition._story_relevance_reason(camera, "hook"))
+        self.assertIsNone(acquisition._story_relevance_reason(journal, "hook"))
+
+    def test_story_action_rejects_camera_and_accepts_completed_task_visual(self):
+        camera = {"tags": "camera lens photography hands"}
+        checklist = {"tags": "hand notebook checklist task writing"}
+        self.assertIsNotNone(acquisition._story_relevance_reason(camera, "action"))
+        self.assertIsNone(acquisition._story_relevance_reason(checklist, "action"))
+        selected = acquisition._select_hit([
+            {"id": 1, "largeImageURL": "https://cdn.pixabay.com/camera.jpg",
+             "tags": camera["tags"]},
+            {"id": 2, "largeImageURL": "https://cdn.pixabay.com/checklist.jpg",
+             "tags": checklist["tags"]},
+        ], set(), role="action")
+        self.assertEqual(selected["id"], 2)
 
     def test_missing_key_fails_closed(self):
         with patch.dict("os.environ", {}, clear=True):
