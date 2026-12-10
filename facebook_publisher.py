@@ -223,7 +223,7 @@ def metadata_for(video_path: Path) -> dict[str, Any]:
         raise FacebookPublishError(f"Invalid retention metadata JSON: {retention_path}") from exc
     title = _read_text(Path(f"{base}_title.txt"), "INNER Discipline")
     caption = _read_text(Path(f"{base}_caption.txt"), title) or title
-    return {
+    metadata = {
         "title": title[:100],
         "description": caption[:5000],
         "category": str(retention.get("category") or "general"),
@@ -231,6 +231,12 @@ def metadata_for(video_path: Path) -> dict[str, Any]:
         "retention_score": retention.get("retention_score"),
         "predicted_duration": retention.get("predicted_duration"),
     }
+    # Experiment linkage is opt-in and explicit: never infer it from the filename,
+    # topic, date, or creative tags. Only a supplied non-empty ID is propagated.
+    experiment_id = retention.get("experiment_id")
+    if isinstance(experiment_id, str) and experiment_id.strip():
+        metadata["experiment_id"] = experiment_id.strip()
+    return metadata
 
 
 def find_latest_video(output_dir: Path = OUTPUT_DIR) -> Path:
@@ -353,6 +359,7 @@ def register_publication(video_path: Path, result: dict[str, Any], metadata: dic
         "hook_family": metadata["hook_family"],
         "retention_score": metadata["retention_score"],
         "predicted_duration": metadata["predicted_duration"],
+        **({"experiment_id": metadata["experiment_id"]} if metadata.get("experiment_id") else {}),
         "cover_status": result.get("cover_status", "pending"),
         "cover_error": result.get("cover_error"),
     })
