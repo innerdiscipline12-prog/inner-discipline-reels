@@ -88,22 +88,27 @@ def _window_stats(rows, min_sample):
 
 
 def _dimension_findings(rows, min_sample):
-    baselines = defaultdict(list)
     groups = defaultdict(list)
+    dimension_totals = defaultdict(list)
     for row in rows:
         signal, value = _signal(row)
         if value is None:
             continue
         key = (row.get("format"), row.get("platform", "unknown"), signal)
-        baselines[key].append(value)
         for dimension in DIMENSIONS:
             tag = row.get("tags", {}).get(dimension)
             if tag is not None and str(tag).strip():
+                dimension_totals[(key, dimension)].append((str(tag), value))
                 groups[(key, dimension, str(tag))].append(value)
 
     findings = []
     for (key, dimension, tag), values in groups.items():
-        baseline_values = baselines[key]
+        # Compare the tagged cohort against other content on the same
+        # platform, format, metric, and dimension (leave-one-tag-out baseline).
+        baseline_values = [
+            value for other_tag, value in dimension_totals[(key, dimension)]
+            if other_tag != tag
+        ]
         if len(values) < min_sample or len(baseline_values) < min_sample:
             continue
         baseline = sum(baseline_values) / len(baseline_values)
@@ -116,6 +121,38 @@ def _dimension_findings(rows, min_sample):
             "relative_delta": round((mean - baseline) / abs(baseline), 5) if baseline else None,
         })
     return sorted(findings, key=lambda x: (x["format"], x["platform"], x["dimension"], -x["delta"], x["value"]))
+
+
+def _week_over_week(current, previous, min_sample):
+    comparisons = []
+    for fmt in sorted(pi.FORMATS):
+        platforms = sorted({r.get("platform", "unknown") for r in current + previous
+                            if r.get("format") == fmt})
+        for platform in platforms:
+            def collect(rows):
+                values = defaultdict(list)
+                for row in rows:
+                    if row.get("format") != fmt or row.get("platform", "unknown") != platform:
+                        continue
+                    name, value = _signal(row)
+                    if value is not None:
+                        values[name].append(value)
+                return values
+            now_values, old_values = collect(current), collect(previous)
+            for metric_name in sorted(set(now_values) & set(old_values)):
+                now, old = now_values[metric_name], old_values[metric_name]
+                eligible = len(now) >= min_sample and len(old) >= min_sample
+                now_mean = sum(now) / len(now)
+                old_mean = sum(old) / len(old)
+                comparisons.append({
+                    "format": fmt, "platform": platform, "metric": metric_name,
+                    "current_sample": len(now), "previous_sample": len(old),
+                    "current_mean": round(now_mean, 5), "previous_mean": round(old_mean, 5),
+                    "delta": round(now_mean - old_mean, 5),
+                    "relative_delta": round((now_mean - old_mean) / abs(old_mean), 5) if old_mean else None,
+                    "decision": "eligible" if eligible else "insufficient_sample",
+                })
+    return comparisons
 
 
 def build_weekly_review(store, *, as_of=None, min_sample=pi.DEFAULT_MIN_SAMPLE):
@@ -132,6 +169,7 @@ def build_weekly_review(store, *, as_of=None, min_sample=pi.DEFAULT_MIN_SAMPLE):
     current_formats, coverage, provenance = _window_stats(current, min_sample)
     previous_formats, previous_coverage, previous_provenance = _window_stats(previous, min_sample)
     findings = _dimension_findings(current, min_sample)
+    week_over_week = _week_over_week(current, previous, min_sample)
     eligible = [f for f in findings if f["delta"] > 0]
     risks = [f for f in findings if f["delta"] < 0]
     current_metric_rows = sum(1 for row in current if _signal(row)[1] is not None)
@@ -174,6 +212,7 @@ def build_weekly_review(store, *, as_of=None, min_sample=pi.DEFAULT_MIN_SAMPLE):
         },
         "current_week": current_formats,
         "previous_week": previous_formats,
+        "week_over_week": week_over_week,
         "creative_findings": findings,
         "recommendations": recommendations,
         "metric_state_counts": coverage,
