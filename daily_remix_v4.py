@@ -122,6 +122,78 @@ def build_weekly_feedback(weekly_report, *, format_name, platform="facebook",
     }
 
 
+def build_creative_evolution_plan(weekly_report, *, format_name, platform="facebook",
+                                  min_sample=pi.DEFAULT_MIN_SAMPLE):
+    """Turn qualified combination evidence into controlled fresh-variation tests."""
+    empty = {
+        "mode": "exploration",
+        "seed_combination": None,
+        "sample_size": 0,
+        "baseline_sample_size": 0,
+        "reason": "No qualified combination evidence; continue broad exploration.",
+        "variation_tests": [],
+    }
+    if not isinstance(weekly_report, dict) or weekly_report.get("mode") != "evidence_based":
+        return {**empty, "reason": "Weekly review has insufficient evidence; do not infer a winning combination."}
+    if not isinstance(weekly_report.get("minimum_sample"), int) or weekly_report["minimum_sample"] < min_sample:
+        return {**empty, "reason": "Weekly report minimum sample is below the required threshold."}
+
+    eligible = []
+    for finding in weekly_report.get("combination_findings", []):
+        if not isinstance(finding, dict):
+            continue
+        if finding.get("format") != format_name:
+            continue
+        if str(finding.get("platform", "unknown")).lower() != str(platform).lower():
+            continue
+        combo = finding.get("combination")
+        sample = finding.get("sample_size")
+        baseline_sample = finding.get("baseline_sample_size")
+        delta = finding.get("delta")
+        if not isinstance(combo, dict) or any(
+            not isinstance(combo.get(name), str) or not combo[name].strip()
+            for name in ("hook_family", "creative_angle", "visual", "cta")
+        ):
+            continue
+        if not isinstance(sample, int) or sample < min_sample:
+            continue
+        if not isinstance(baseline_sample, int) or baseline_sample < min_sample:
+            continue
+        if not isinstance(delta, (int, float)) or delta <= 0:
+            continue
+        eligible.append(finding)
+
+    if not eligible:
+        return {**empty, "reason": "No positive, sample-qualified combination matches this format and platform."}
+
+    winner = max(eligible, key=lambda item: (item["delta"], item["sample_size"]))
+    seed = {name: winner["combination"][name] for name in ("hook_family", "creative_angle", "visual", "cta")}
+    # One-variable-at-a-time tests preserve causal clarity. The engine does not
+    # claim to know which element caused the result; it tests each separately.
+    tests = [
+        {
+            "experiment": f"vary_{dimension}",
+            "vary_dimension": dimension,
+            "preserve_dimensions": [name for name in seed if name != dimension],
+            "instruction": f"Keep the other three proven elements; create a genuinely new {dimension} variation.",
+        }
+        for dimension in seed
+    ]
+    return {
+        "mode": "evidence_based_variation",
+        "seed_combination": seed,
+        "metric": winner.get("metric"),
+        "delta": winner["delta"],
+        "sample_size": winner["sample_size"],
+        "baseline_sample_size": winner["baseline_sample_size"],
+        "reason": "Use this above-baseline combination as an experiment seed, not a reusable finished template.",
+        "variation_tests": tests,
+        "originality_required": True,
+        "quality_gates_required": True,
+        "reuse_exact_combination": False,
+    }
+
+
 def _weekly_adjustment(tags, feedback):
     if feedback.get("mode") != "evidence_based":
         return 0.0
@@ -218,6 +290,10 @@ def build_daily_remixes(store, history=None, *, today=None,
             min_sample=min_sample,
         )
         weekly_modes[format_name] = feedback
+        evolution = build_creative_evolution_plan(
+            weekly_report, format_name=format_name, platform=platform,
+            min_sample=min_sample,
+        )
         options = ci.CREATIVE_OPTIONS[format_name]
         selected, fingerprint, base_score, weekly_score, reused_today = _choose_option(
             format_name, options, profile, feedback,
@@ -262,6 +338,7 @@ def build_daily_remixes(store, history=None, *, today=None,
     )
     for format_name in FORMATS:
         bundle["briefs"][format_name]["daily_selection"] = selections[format_name]
+        bundle["briefs"][format_name]["creative_evolution"] = evolution
 
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -275,6 +352,10 @@ def build_daily_remixes(store, history=None, *, today=None,
                     "mode": weekly_modes[name]["mode"],
                     "eligible_findings": weekly_modes[name]["eligible_findings"],
                     "reason": weekly_modes[name]["reason"],
+                    "creative_evolution_mode": build_creative_evolution_plan(
+                        weekly_report, format_name=name, platform=platform,
+                        min_sample=min_sample,
+                    )["mode"],
                 }
                 for name in FORMATS
             },
@@ -286,6 +367,8 @@ def build_daily_remixes(store, history=None, *, today=None,
             "Weekly feedback applies only to positive, sample-qualified findings for the same format and platform.",
             "Exploration mode, missing reports, and sparse evidence produce zero weekly boost.",
             "Weekly feedback is a small ranking nudge; it cannot override rotation or repeat prevention.",
+            "Creative evolution uses only positive, sample-qualified combinations and tests one changed dimension at a time.",
+            "The engine does not infer which element caused a combination result; each variation must be measured independently.",
             "Recent creative options are avoided until the available option pool is exhausted.",
             "Same-day reruns reuse the same selection and do not duplicate history.",
             "V33 originality, retention, and rendering gates remain authoritative for Reels.",
