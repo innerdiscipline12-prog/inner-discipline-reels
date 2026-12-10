@@ -69,6 +69,20 @@ class WeeklyReviewTests(unittest.TestCase):
         self.assertAlmostEqual(trend["delta"], 0.3)
         self.assertFalse(report["publishing_enabled"])
 
+    def test_measured_experiment_results_are_reported_with_sample_guard(self):
+        rows = []
+        for i in range(5):
+            row = self._row(i, "2026-12-05", watch=0.8)
+            row["tags"].update({"experiment_id": "exp_test", "experiment_status": "measured",
+                                "experiment_dimension": "visual", "experiment_variant": "dark_portrait"})
+            rows.append(row)
+        report = weekly.build_weekly_review({"observations": rows}, as_of="2026-12-10")
+        finding = next(item for item in report["experiment_findings"] if item["experiment_id"] == "exp_test")
+        self.assertEqual(finding["sample_size"], 5)
+        self.assertEqual(finding["decision"], "eligible")
+        self.assertEqual(finding["format"], "reel")
+        self.assertEqual(finding["metric"], "average_watch_pct")
+
     def test_invalid_minimum_sample_rejected(self):
         with self.assertRaises(ValueError):
             weekly.build_weekly_review({"observations": []}, as_of="2026-12-10", min_sample=0)
