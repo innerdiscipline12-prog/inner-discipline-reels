@@ -55,6 +55,37 @@ class DailyRemixRunnerV4Tests(unittest.TestCase):
                     second["briefs"][format_name]["daily_selection"]["reused_for_same_day"]
                 )
 
+    def test_runner_registers_experiments_without_claiming_publication(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            store = root / "store.json"
+            history = root / "history.json"
+            output = root / "artifacts"
+            experiments = root / "experiments.json"
+            store.write_text(json.dumps({"observations": []}), encoding="utf-8")
+            weekly = root / "weekly.json"
+            weekly.write_text(json.dumps({
+                "mode": "evidence_based", "minimum_sample": 5,
+                "creative_findings": [],
+                "combination_findings": [{
+                    "format": "photo", "platform": "facebook", "metric": "engagement_rate",
+                    "combination": {"hook_family": "direct", "creative_angle": "accountability",
+                                    "visual": "dark_portrait", "cta": "comment"},
+                    "sample_size": 6, "baseline_sample_size": 7, "delta": 0.2,
+                }],
+            }), encoding="utf-8")
+            result = runner.run_daily_remix(
+                store_path=store, history_path=history, output_dir=output,
+                weekly_report_path=weekly, experiment_registry_path=experiments,
+                today="2026-12-11",
+            )
+            registry = json.loads(experiments.read_text(encoding="utf-8"))
+            self.assertEqual(result["experiments_registered"], 4)
+            self.assertEqual(result["experiment_lifecycle"]["by_status"]["planned"], 4)
+            self.assertTrue(all(item["status"] == "planned" and item["content_ids"] == []
+                                for item in registry["experiments"]))
+            self.assertFalse(result["publishing_enabled"])
+
     def test_invalid_store_fails_closed(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
