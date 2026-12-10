@@ -71,7 +71,7 @@ def _background(size, source_path, zoom=1.0, focus=(0.5, 0.5)):
     # and bright, washed-out photographs are pulled into the cinematic palette.
     from PIL import ImageStat
     mean_luma = ImageStat.Stat(image.convert("L")).mean[0]
-    shade_alpha = 45 if mean_luma < 65 else (165 if mean_luma > 155 else 105)
+    shade_alpha = 45 if mean_luma < 65 else (195 if mean_luma > 155 else 115)
     shade = Image.new("RGBA", size, (0, 0, 0, shade_alpha))
     image = Image.alpha_composite(image.convert("RGBA"), shade)
     draw = ImageDraw.Draw(image)
