@@ -75,6 +75,41 @@ class ExperimentTrackerTests(unittest.TestCase):
         self.assertEqual(len(store["observations"]), 1)
         self.assertEqual(store["observations"][0]["metrics"]["average_watch_pct"]["value"], 0.8)
 
+
+    def test_facebook_sync_requires_explicit_experiment_link_and_verified_metrics(self):
+        registry, _ = tracker.register_variations(self._brief())
+        item = registry["experiments"][0]
+        store = {"observations": []}
+        published = [{"video_id": "fb-post-1", "experiment_id": item["experiment_id"],
+                      "published_at": "2026-12-12"}]
+        history = [{
+            "video_id": "fb-post-1", "published_at": "2026-12-12",
+            "average_watch_pct": 0.82, "completion_rate": 0.7,
+            "category": "discipline", "hook_family": "direct",
+            "creative_angle": "accountability", "visual": "cinematic_portrait",
+            "cta": "comment", "provenance": {"kind": "meta_graph_api", "verified": True},
+        }]
+        result = tracker.sync_facebook_results(registry, store, published, history)
+        self.assertEqual(result["published_ids_attached"], 1)
+        self.assertEqual(result["results_recorded"], 1)
+        observation = store["observations"][0]
+        self.assertTrue(observation["provenance"]["verified"])
+        self.assertEqual(observation["tags"]["experiment_id"], item["experiment_id"])
+        self.assertEqual(observation["tags"]["experiment_variant"], "cinematic_portrait")
+
+    def test_facebook_sync_does_not_guess_unlinked_or_unverified_posts(self):
+        registry, _ = tracker.register_variations(self._brief())
+        store = {"observations": []}
+        history = [{"video_id": "fb-post-2", "average_watch_pct": 0.9,
+                    "provenance": {"kind": "manual", "verified": False}}]
+        result = tracker.sync_facebook_results(
+            registry, store,
+            [{"video_id": "fb-post-2", "published_at": "2026-12-12"}], history,
+        )
+        self.assertEqual(result["published_ids_attached"], 0)
+        self.assertEqual(result["results_recorded"], 0)
+        self.assertEqual(store["observations"], [])
+
     def test_registry_round_trip_and_summary(self):
         registry, _ = tracker.register_variations(self._brief())
         with tempfile.TemporaryDirectory() as directory:
