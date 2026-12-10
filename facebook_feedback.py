@@ -17,6 +17,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 import performance_intelligence as performance_intelligence_v4
+import experiment_tracker_v4
 
 GRAPH_API_VERSION = os.getenv("META_GRAPH_API_VERSION", "v27.0")
 GRAPH_BASE = f"https://graph.facebook.com/{GRAPH_API_VERSION}"
@@ -24,6 +25,7 @@ TOKEN_ENV = "FACEBOOK_PAGE_ACCESS_TOKEN"
 REGISTRY_FILE = os.getenv("PUBLISHED_REELS_FILE", "published_reels.json")
 HISTORY_FILE = os.getenv("PERFORMANCE_HISTORY_FILE", "performance_history_v33.json")
 V4_STORE_FILE = os.getenv("PERFORMANCE_STORE_V4_FILE", "performance_store_v4.json")
+V4_EXPERIMENTS_FILE = os.getenv("V4_EXPERIMENTS_FILE", "outputs/v4_experiments/experiment_registry.json")
 
 REEL_METRICS = [
     "blue_reels_play_count",
@@ -214,6 +216,7 @@ def build_record(item, metrics):
         "output_base": item.get("output_base", ""),
         "published_at": item.get("published_at"),
         "collected_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "provenance": {"kind": "meta_graph_api", "verified": True},
         "category": item.get("category", "general"),
         "hook_family": item.get("hook_family", "general"),
         "creative_angle": item.get("creative_angle"),
@@ -303,6 +306,15 @@ def collect():
     v4_ingested = performance_intelligence_v4.ingest_reel_history(updated, v4_store)
     performance_intelligence_v4.save_store(V4_STORE_FILE, v4_store)
 
+    # Join API-verified records to experiments only through explicit
+    # experiment_id metadata in the published-content registry.
+    experiment_registry = experiment_tracker_v4.load_registry(V4_EXPERIMENTS_FILE)
+    experiment_sync = experiment_tracker_v4.sync_facebook_results(
+        experiment_registry, v4_store, registry, updated
+    )
+    experiment_tracker_v4.save_registry(V4_EXPERIMENTS_FILE, experiment_registry)
+    performance_intelligence_v4.save_store(V4_STORE_FILE, v4_store)
+
     summary = {
         "collected": collected,
         "skipped": skipped,
@@ -310,6 +322,8 @@ def collect():
         "history_records": len(updated),
         "v4_observations_ingested": v4_ingested,
         "v4_observations_total": len(v4_store.get("observations", [])),
+        "experiment_sync": experiment_sync,
+        "experiment_registry": V4_EXPERIMENTS_FILE,
         "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     print(json.dumps(summary, ensure_ascii=False, indent=2))
