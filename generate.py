@@ -406,12 +406,12 @@ RETENTION_ENDING_LINES = [
 ]
 
 DEFAULT_SERIES_DAY = 2
-AUTO_COMMIT_STATE = True
+AUTO_COMMIT_STATE = os.getenv("INNER_DISCIPLINE_AUTO_COMMIT_STATE", "true").strip().lower() in {"1", "true", "yes", "on"}
 
 # v21:
 # If this cannot save state back to GitHub, the next run has no memory.
 # So the script fails loudly instead of silently repeating Day 2 / same background.
-STRICT_STATE_SEQUENCE = True
+STRICT_STATE_SEQUENCE = os.getenv("INNER_DISCIPLINE_STRICT_STATE_SEQUENCE", "true").strip().lower() in {"1", "true", "yes", "on"}
 
 # V33 RETENTION ENGINE
 RETENTION_V33_ENABLED = True
@@ -2340,12 +2340,19 @@ def apply_v4_experiment_variant(script, background_path):
                     label="V4 experiment variant script", threshold=0.42,
                 )
 
+                variant_angle = originality_concept(" | ".join(variant_lines))
+                if variant_angle != actual["creative_angle"]:
+                    raise ValueError(
+                        "Variant changed the actual creative-angle dimension: "
+                        f"{actual['creative_angle']} -> {variant_angle}"
+                    )
+
                 variant_script = copy.copy(script)
                 variant_script.lines = list(variant_lines)
                 variant_script.v33_hook_family = hook_family(variant_lines[0])
                 variant_script.v33_opening_score = opening
                 variant_script.v33_retention_score = retention
-                variant_script.v33_creative_angle = originality_concept(" | ".join(variant_lines))
+                variant_script.v33_creative_angle = variant_angle
                 apply_smart_pacing_v31_2(variant_script)
 
                 # The final gate is actual Edge TTS timing for the variant.
@@ -2393,12 +2400,13 @@ def apply_v4_experiment_variant(script, background_path):
                         "actual_tts_duration_seconds": round(cursor, 3),
                         "actual_tts_limit_seconds": RETENTION_TTS_PREFLIGHT_MAX_SECONDS,
                         "background_asset": actual["visual"],
-                        "actual_creative_angle": actual["creative_angle"],
+                        "actual_creative_angle": variant_angle,
                         "actual_spoken_cta": actual["cta"],
                     },
                     "actual_control_combination": dict(actual),
                     "actual_variant_combination": {
                         **dict(actual), "hook_family": variant_script.v33_hook_family,
+                        "creative_angle": variant_angle,
                     },
                 })
                 variant_script.v4_experiment_execution = execution
