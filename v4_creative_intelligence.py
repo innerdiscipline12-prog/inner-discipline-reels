@@ -82,7 +82,7 @@ CREATIVE_OPTIONS = {
             "hook_family": "question",
             "hook": "DAILY CHECK: DID YOU DO WHAT YOU SAID?",
             "visual": "journal and checklist; close framing; one clear focal point",
-            "visual_search_query": "man writing in journal at desk, close up cinematic photography",
+            "visual_search_query": "moody dark cinematic portrait of a man journaling alone at a desk, face visible, low-key lighting",
             "payoff": "Your answer is evidence. Use it to choose the next action.",
             "cta": "Choose one promise and complete it today.",
         },
@@ -102,7 +102,7 @@ CREATIVE_OPTIONS = {
             "hook_family": "commitment",
             "hook": "ONE SMALL STANDARD. NO NEGOTIATION.",
             "visual": "minimal habit tracker; single marked task; cinematic close-up",
-            "visual_search_query": "close up hand checking off notebook habit tracker, cinematic photography",
+            "visual_search_query": "man completing a written checklist in a notebook, close-up hand marking a task complete, dark cinematic photography",
             "payoff": "A small completed action is stronger than a large unkept promise.",
             "cta": "Commit to one action before tonight.",
         },
@@ -169,9 +169,9 @@ def build_creative_briefs(store, *, min_sample=pi.DEFAULT_MIN_SAMPLE, selected_o
                 "frames": [
                     {"role": "hook", "text": option["hook"],
                      "visual_search_query": option.get("story_visual_queries", [
-                         "man writing in journal at desk, close up cinematic photography",
+                         "moody dark cinematic portrait of a man journaling alone at a desk, face visible, low-key lighting",
                          "man looking into mirror contemplative portrait, cinematic realistic photo",
-                         "close up hand checking off notebook habit tracker, cinematic photography"
+                         "man completing a written checklist in a notebook, close-up hand marking a task complete, dark cinematic photography"
                      ])[0]},
                     {"role": "reflection", "text": option["payoff"],
                      "visual_search_query": option.get("story_visual_queries", [
