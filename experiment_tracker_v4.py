@@ -96,11 +96,22 @@ def attach_published_content(registry, experiment_id, content_id, *, platform=No
     """Attach a real platform ID; never transition to published without one."""
     if not isinstance(content_id, str) or not content_id.strip():
         raise ValueError("A non-empty published content_id is required")
-    for experiment in registry.get("experiments", []):
+    content_id = content_id.strip()
+    experiments = registry.get("experiments", [])
+    # A real platform post can belong to only one experiment. Refuse cross-test
+    # reuse rather than allowing one Reel's metrics to contaminate multiple tests.
+    for existing in experiments:
+        if existing.get("experiment_id") == experiment_id:
+            continue
+        if content_id in existing.get("content_ids", []):
+            raise ValueError(
+                f"Published content_id {content_id} is already assigned to "
+                f"experiment {existing.get('experiment_id')}"
+            )
+    for experiment in experiments:
         if experiment.get("experiment_id") != experiment_id:
             continue
         ids = experiment.setdefault("content_ids", [])
-        content_id = content_id.strip()
         if content_id not in ids:
             ids.append(content_id)
         if platform:
