@@ -35,6 +35,10 @@ on:
       - "test_experiment_tracker_v4.py"
       - "facebook_publisher.py"
       - "test_facebook_publisher.py"
+      - "v4_creative_provenance.py"
+      - "test_v4_creative_provenance.py"
+      - "v4_experiment_execution.py"
+      - "test_v4_experiment_execution.py"
       - ".github/workflows/v4-performance-intelligence.yml"
   pull_request:
     branches:
@@ -56,6 +60,10 @@ on:
       - "format_renderer_v4.py"
       - "test_format_renderer_v4.py"
       - "v4_render_smoke.py"
+      - "v4_creative_provenance.py"
+      - "test_v4_creative_provenance.py"
+      - "v4_experiment_execution.py"
+      - "test_v4_experiment_execution.py"
       - "pixabay_acquisition_v4.py"
       - "test_pixabay_acquisition_v4.py"
       - ".github/workflows/v4-performance-intelligence.yml"
