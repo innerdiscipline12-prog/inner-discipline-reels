@@ -190,5 +190,48 @@ class DailyRemixV4Tests(unittest.TestCase):
         self.assertFalse(result["publishing_enabled"])
 
 
+    def test_qualified_combination_creates_one_variable_at_a_time_variation_plan(self):
+        combination = {
+            "hook_family": "direct_statement",
+            "creative_angle": "honest_self_review",
+            "visual": "single black-and-red brutalist portrait graphic; strong negative space",
+            "cta": "Name one thing you will take responsibility for today.",
+        }
+        report = self._weekly_report([])
+        report["combination_findings"] = [{
+            "format": "photo", "platform": "facebook", "metric": "engagement_rate",
+            "combination": combination, "sample_size": 6,
+            "baseline_sample_size": 7, "delta": 0.12, "decision": "reinforce",
+        }]
+        result = remix.build_daily_remixes(
+            {"observations": []}, today="2026-12-11", weekly_report=report,
+        )
+        plan = result["briefs"]["photo"]["creative_evolution"]
+        self.assertEqual(plan["mode"], "evidence_based_variation")
+        self.assertEqual(plan["seed_combination"], combination)
+        self.assertEqual(len(plan["variation_tests"]), 4)
+        self.assertTrue(all(len(test["preserve_dimensions"]) == 3 for test in plan["variation_tests"]))
+        self.assertFalse(plan["reuse_exact_combination"])
+        self.assertTrue(plan["originality_required"])
+        self.assertTrue(plan["quality_gates_required"])
+        self.assertEqual(result["briefs"]["reel"]["creative_evolution"]["mode"], "exploration")
+
+    def test_sparse_or_wrong_platform_combination_does_not_create_variation_plan(self):
+        report = self._weekly_report([])
+        report["combination_findings"] = [{
+            "format": "photo", "platform": "instagram", "metric": "engagement_rate",
+            "combination": {"hook_family": "direct", "creative_angle": "accountability",
+                            "visual": "dark", "cta": "comment"},
+            "sample_size": 10, "baseline_sample_size": 10, "delta": 0.5,
+        }]
+        result = remix.build_daily_remixes(
+            {"observations": []}, today="2026-12-11", weekly_report=report,
+            platform="facebook",
+        )
+        plan = result["briefs"]["photo"]["creative_evolution"]
+        self.assertEqual(plan["mode"], "exploration")
+        self.assertIsNone(plan["seed_combination"])
+
+
 if __name__ == "__main__":
     unittest.main()
