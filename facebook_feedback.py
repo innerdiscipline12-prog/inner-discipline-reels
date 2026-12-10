@@ -247,15 +247,49 @@ def build_record(item, metrics):
 
 
 def fetch_reel(video_id):
-    response = api_get(
-        f"{video_id}/video_insights",
-        {
-            "metric": ",".join(REEL_METRICS),
-            "period": "lifetime",
-            "access_token": os.environ[TOKEN_ENV],
-        },
-    )
-    return response
+    """Fetch Reel insights, isolating invalid metrics instead of losing the whole batch."""
+    path = f"{video_id}/video_insights"
+    common = {
+        "period": "lifetime",
+        "access_token": os.environ[TOKEN_ENV],
+    }
+    try:
+        return api_get(path, {"metric": ",".join(REEL_METRICS), **common})
+    except MetaAPIError as batch_error:
+        # Meta rejects a multi-metric request as a whole if one metric is not
+        # accepted for that object/API version. Retry each metric separately
+        # so valid measurements are retained and the unsupported metric is
+        # explicitly recorded instead of silently discarded.
+        message = str(batch_error).lower()
+        if batch_error.code != 100 or "valid insights metric" not in message:
+            raise
+
+        combined = {"data": []}
+        metric_errors = {}
+        for metric_name in REEL_METRICS:
+            try:
+                result = api_get(path, {"metric": metric_name, **common})
+                data = result.get("data", []) if isinstance(result, dict) else []
+                if isinstance(data, list):
+                    combined["data"].extend(data)
+            except MetaAPIError as metric_error:
+                metric_errors[metric_name] = metric_error.as_dict()
+
+        if not combined["data"]:
+            raise MetaAPIError(
+                "The combined Reel insights request was rejected and no individual metrics could be collected.",
+                status=batch_error.status,
+                payload={
+                    "error": {
+                        "message": "No supported Reel insight metrics were returned.",
+                        "code": batch_error.code,
+                    },
+                    "metric_errors": metric_errors,
+                },
+            ) from batch_error
+
+        combined["_metric_errors"] = metric_errors
+        return combined
 
 
 def collect():
@@ -276,6 +310,7 @@ def collect():
     collected = 0
     skipped = 0
     failures = []
+    metric_warnings = []
 
     for item in registry:
         video_id = item.get("video_id")
@@ -285,6 +320,11 @@ def collect():
 
         try:
             metrics = fetch_reel(str(video_id))
+            if metrics.get("_metric_errors"):
+                metric_warnings.append({
+                    "video_id": str(video_id),
+                    "metric_errors": metrics["_metric_errors"],
+                })
             by_video[str(video_id)] = build_record(item, metrics)
             collected += 1
         except Exception as exc:
@@ -319,6 +359,7 @@ def collect():
         "collected": collected,
         "skipped": skipped,
         "failures": failures,
+        "metric_warnings": metric_warnings,
         "history_records": len(updated),
         "v4_observations_ingested": v4_ingested,
         "v4_observations_total": len(v4_store.get("observations", [])),
