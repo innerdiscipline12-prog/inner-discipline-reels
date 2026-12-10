@@ -583,8 +583,9 @@ PERFORMANCE_PROFILE_V33 = build_performance_profile(
     safe_load_json(PERFORMANCE_HISTORY_FILE, [])
 )
 
-# V4 is a read-only generation guidance layer. It does not alter rendering,
-# state persistence, originality gates, or publishing behavior.
+# V4 provides ranking guidance and may execute a registered, one-dimension
+# hook-family experiment only after exact actual-V33 seed matching and all
+# existing V33 quality/TTS gates. It never publishes or calls Meta.
 PERFORMANCE_STORE_V4_FILE = os.path.join(BASE_DIR, "performance_store_v4.json")
 V4_EXPERIMENT_REGISTRY_FILE = os.path.join(
     OUTPUT_DIR, "v4_experiments", "experiment_registry.json"
