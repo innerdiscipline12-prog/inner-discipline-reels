@@ -83,6 +83,36 @@ class WeeklyReviewTests(unittest.TestCase):
         self.assertEqual(finding["format"], "reel")
         self.assertEqual(finding["metric"], "average_watch_pct")
 
+
+    def test_experiment_variation_is_compared_with_exact_seed_cohort(self):
+        seed = {"hook_family": "direct", "creative_angle": "accountability",
+                "visual": "dark_portrait", "cta": "comment"}
+        rows = []
+        for i in range(5):
+            tags = dict(seed)
+            tags.update({"experiment_id": "exp_visual", "experiment_status": "measured",
+                         "experiment_dimension": "visual", "experiment_variant": "cinematic_portrait",
+                         "experiment_seed_combination": seed, "visual": "cinematic_portrait"})
+            rows.append(pi.make_observation(
+                content_id=f"variant-{i}", platform="facebook", format_name="reel",
+                published_at="2026-12-05", tags=tags,
+                metrics={"average_watch_pct": pi.metric(.85)},
+                provenance={"kind": "meta_graph_api", "verified": True},
+            ))
+        for i in range(5):
+            rows.append(pi.make_observation(
+                content_id=f"seed-{i}", platform="facebook", format_name="reel",
+                published_at="2026-12-05", tags=seed,
+                metrics={"average_watch_pct": pi.metric(.65)},
+                provenance={"kind": "meta_graph_api", "verified": True},
+            ))
+        report = weekly.build_weekly_review({"observations": rows}, as_of="2026-12-10")
+        finding = next(item for item in report["experiment_findings"]
+                       if item["experiment_id"] == "exp_visual")
+        self.assertEqual(finding["baseline_sample_size"], 5)
+        self.assertAlmostEqual(finding["delta_vs_seed"], .2)
+        self.assertEqual(finding["decision"], "variation_outperforms_seed")
+
     def test_invalid_minimum_sample_rejected(self):
         with self.assertRaises(ValueError):
             weekly.build_weekly_review({"observations": []}, as_of="2026-12-10", min_sample=0)
