@@ -69,6 +69,48 @@ def public_acquisition_metadata(acquisition):
     }
 
 
+def _relative_asset(path):
+    try:
+        return str(Path(path).resolve().relative_to(ROOT.resolve()))
+    except ValueError:
+        return str(path)
+
+
+def record_render_status(bundle, result):
+    """Reflect successful rendered outputs back into their source creative briefs."""
+    photo = result["photo"]
+    photo_brief = bundle["briefs"]["photo"]
+    photo_brief["rendered"] = True
+    photo_brief["rendered_assets"] = [{
+        "path": _relative_asset(photo["path"]),
+        "format": "PNG",
+        "width": photo["size"][0],
+        "height": photo["size"][1],
+        "font": photo["font"],
+        "text_bounds": photo["text_bounds"],
+        "supporting_bounds": photo.get("supporting_bounds", []),
+        "logo_bounds": photo["logo_bounds"],
+    }]
+
+    story_brief = bundle["briefs"]["story"]
+    story_outputs = result["story"]
+    if len(story_outputs) != 3:
+        raise RuntimeError("A successful Story render must contain exactly three frames.")
+    story_brief["rendered"] = True
+    story_brief["rendered_assets"] = [{
+        "path": _relative_asset(item["path"]),
+        "format": "PNG",
+        "role": item["role"],
+        "width": item["size"][0],
+        "height": item["size"][1],
+        "font": item["font"],
+        "text_bounds": item["text_bounds"],
+        "logo_bounds": item["logo_bounds"],
+    } for item in story_outputs]
+    story_brief["rendered_asset_count"] = len(story_outputs)
+    return bundle
+
+
 def main():
     for asset in (FONT_PATH, LOGO_PATH):
         if not asset.is_file():
@@ -109,6 +151,8 @@ def main():
             bundle, OUTPUT_DIR, font_path=FONT_PATH, logo_path=LOGO_PATH,
             photo_background=photo_background, story_backgrounds=story_backgrounds)
 
+    record_render_status(bundle, result)
+
     deliverables = [Path(result["photo"]["path"])] + [
         Path(item["path"]) for item in result["story"]]
     image_files = sorted(OUTPUT_DIR.rglob("*.png"))
@@ -120,11 +164,16 @@ def main():
     manifest = {
         "publishing_enabled": False,
         "deliverable_count": 4,
-        "deliverables": [str(path) for path in deliverables],
-        "brand_assets": {"font": str(FONT_PATH), "logo": str(LOGO_PATH)},
+        "deliverables": [_relative_asset(path) for path in deliverables],
+        "brand_assets": {"font": _relative_asset(FONT_PATH), "logo": _relative_asset(LOGO_PATH)},
         "visual_acquisition": public_acquisition_metadata(source_metadata),
         "briefs": bundle["briefs"],
-        "rendered": result,
+        "rendered": {
+            "photo": {key: value for key, value in result["photo"].items() if key != "background"},
+            "story": [{key: value for key, value in item.items() if key != "background"}
+                      for item in result["story"]],
+            "publishing_enabled": False,
+        },
     }
     manifest_path = OUTPUT_DIR / "render_manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
@@ -132,8 +181,8 @@ def main():
         "publishing_enabled": False,
         "deliverable_count": 4,
         "visual_source": source_metadata.get("source"),
-        "photo": result["photo"]["path"],
-        "story_frames": [item["path"] for item in result["story"]],
+        "photo": _relative_asset(result["photo"]["path"]),
+        "story_frames": [_relative_asset(item["path"]) for item in result["story"]],
         "manifest": str(manifest_path),
     }, indent=2))
 
