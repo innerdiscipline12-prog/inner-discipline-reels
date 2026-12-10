@@ -123,6 +123,71 @@ def _dimension_findings(rows, min_sample):
     return sorted(findings, key=lambda x: (x["format"], x["platform"], x["dimension"], -x["delta"], x["value"]))
 
 
+COMBINATION_DIMENSIONS = ("hook_family", "creative_angle", "visual", "cta")
+
+
+def _combination_findings(rows, min_sample):
+    """Find repeatable multi-variable patterns against other combinations.
+
+    A pattern is eligible only when both its cohort and the leave-one-combination-
+    out peer group meet the threshold within the same format/platform/metric.
+    """
+    cohorts = defaultdict(list)
+    peers = defaultdict(list)
+    for row in rows:
+        signal, value = _signal(row)
+        if value is None:
+            continue
+        tags = row.get("tags", {})
+        combo = {}
+        for dimension in COMBINATION_DIMENSIONS:
+            tag = tags.get(dimension)
+            if tag is None and dimension == "hook_family":
+                tag = tags.get("hook")
+            if tag is None or not str(tag).strip():
+                combo = {}
+                break
+            combo[dimension] = str(tag).strip()
+        if not combo:
+            continue
+        key = (row.get("format"), row.get("platform", "unknown"), signal)
+        fingerprint = tuple(combo[name] for name in COMBINATION_DIMENSIONS)
+        cohorts[(key, fingerprint)].append(value)
+        peers[key].append((fingerprint, value))
+
+    findings = []
+    for (key, fingerprint), values in cohorts.items():
+        baseline_values = [
+            value for other_fingerprint, value in peers[key]
+            if other_fingerprint != fingerprint
+        ]
+        if len(values) < min_sample or len(baseline_values) < min_sample:
+            continue
+        mean = sum(values) / len(values)
+        baseline = sum(baseline_values) / len(baseline_values)
+        combo = dict(zip(COMBINATION_DIMENSIONS, fingerprint))
+        findings.append({
+            "format": key[0],
+            "platform": key[1],
+            "metric": key[2],
+            "combination": combo,
+            "sample_size": len(values),
+            "baseline_sample_size": len(baseline_values),
+            "mean": round(mean, 5),
+            "baseline_mean": round(baseline, 5),
+            "delta": round(mean - baseline, 5),
+            "relative_delta": round((mean - baseline) / abs(baseline), 5) if baseline else None,
+            "decision": "reinforce" if mean > baseline else "test_alternative",
+        })
+    return sorted(
+        findings,
+        key=lambda item: (
+            item["format"], item["platform"], -item["delta"],
+            tuple(item["combination"].values()),
+        ),
+    )
+
+
 def _week_over_week(current, previous, min_sample):
     comparisons = []
     for fmt in sorted(pi.FORMATS):
@@ -169,6 +234,7 @@ def build_weekly_review(store, *, as_of=None, min_sample=pi.DEFAULT_MIN_SAMPLE):
     current_formats, coverage, provenance = _window_stats(current, min_sample)
     previous_formats, previous_coverage, previous_provenance = _window_stats(previous, min_sample)
     findings = _dimension_findings(current, min_sample)
+    combination_findings = _combination_findings(current, min_sample)
     week_over_week = _week_over_week(current, previous, min_sample)
     eligible = [f for f in findings if f["delta"] > 0]
     risks = [f for f in findings if f["delta"] < 0]
@@ -214,6 +280,7 @@ def build_weekly_review(store, *, as_of=None, min_sample=pi.DEFAULT_MIN_SAMPLE):
         "previous_week": previous_formats,
         "week_over_week": week_over_week,
         "creative_findings": findings,
+        "combination_findings": combination_findings,
         "recommendations": recommendations,
         "metric_state_counts": coverage,
         "previous_metric_state_counts": previous_coverage,
@@ -224,6 +291,8 @@ def build_weekly_review(store, *, as_of=None, min_sample=pi.DEFAULT_MIN_SAMPLE):
             "Unavailable, unsupported, and uncollected metrics are never treated as zero.",
             "A reported/manual observation is not represented as API-verified.",
             "Do not declare a creative winner below the minimum comparable sample.",
+            "Combination findings require minimum samples for both the pattern and its peer baseline.",
+            "Use proven combinations as variation seeds, not copy-and-paste templates.",
             "This review is advisory only; generation quality gates remain authoritative.",
             "Publishing remains disabled.",
         ],
