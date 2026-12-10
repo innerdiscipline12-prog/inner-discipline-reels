@@ -2389,7 +2389,9 @@ def apply_v4_experiment_variant(script, background_path):
                     "hook_family", actual["hook_family"], "->", target_family,
                 )
                 return variant_script
-            except (ValueError, RuntimeError, OSError) as exc:
+            except Exception as exc:
+                # Experiment failure must never block a control Reel that has
+                # already passed the ordinary V33 gates.
                 print("V4 EXPERIMENT VARIANT REJECTED:", target_family, exc)
                 continue
         if tried >= 3:
