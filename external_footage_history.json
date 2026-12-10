@@ -14,7 +14,8 @@
     "pixabay:148054",
     "pixabay:184510",
     "pixabay:122389",
-    "pixabay:36702"
+    "pixabay:36702",
+    "pixabay:135156"
   ],
   "recent_hashes": [
     "bf8dbab38272b99bb9d6518b1630c7db13273a54e2ea0f189154e60172147807",
@@ -31,7 +32,8 @@
     "b5cccc26b3ab3e55465f4d6e3b26519fd5340c492ff7f678d06f3275619cd14c",
     "ee68fecc2b19133b134ef8493bd924bb7a00fd3c1601fb02ef26fffc3cad1edf",
     "4a60525745ba5725e6e494549deaca7ac8d1eeb9907a07a35f23dc10f36c7cfa",
-    "a925af2e952aa753a78903bad6ba6acc794881a5fe84f0ecc4b73784d615b698"
+    "a925af2e952aa753a78903bad6ba6acc794881a5fe84f0ecc4b73784d615b698",
+    "6bde501ed4d22e1b1f93d4e6945609bcf973b1d1b35aeb9776edeffbd3ebc564"
   ],
   "items": [
     {
@@ -258,6 +260,21 @@
       "bytes": 22804010,
       "sha256": "a925af2e952aa753a78903bad6ba6acc794881a5fe84f0ecc4b73784d615b698",
       "used_at": 1796733810
+    },
+    {
+      "provider": "pixabay",
+      "id": "135156",
+      "query": "intense gym workout quiet",
+      "source_url": "https://pixabay.com/videos/id-135156/",
+      "creator": "blackmarketmusic",
+      "creator_url": "",
+      "license": "Pixabay Content License - verify current terms for each use",
+      "width": 3840,
+      "height": 2160,
+      "duration": 15,
+      "bytes": 50762603,
+      "sha256": "6bde501ed4d22e1b1f93d4e6945609bcf973b1d1b35aeb9776edeffbd3ebc564",
+      "used_at": 1796921087
     }
   ]
 }
