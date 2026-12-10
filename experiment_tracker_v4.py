@@ -137,6 +137,7 @@ def record_result(registry, store, experiment_id, *, content_id, published_at,
         "experiment_id": experiment_id,
         "experiment_dimension": experiment["vary_dimension"],
         "experiment_status": "measured",
+        "experiment_seed_combination": dict(experiment.get("seed_combination", {})),
     })
     for key, value in experiment.get("seed_combination", {}).items():
         merged_tags.setdefault(key, value)
