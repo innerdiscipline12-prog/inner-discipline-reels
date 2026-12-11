@@ -1,4 +1,5 @@
 name: V4 Performance Intelligence Tests
+# Hardening branch checks include explicit V33/V4 isolation and publisher policy tests.
 
 on:
   push:
