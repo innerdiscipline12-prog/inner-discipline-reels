@@ -111,10 +111,17 @@ CREATIVE_OPTIONS = {
             "avoid_visual_tags": [
                 "notebook", "paper", "pen", "writing", "journal", "pray", "prayer", "worship",
                 "joker", "clown", "halloween", "horror", "devil", "demon", "vampire", "gothic", "scary",
-                "teal", "turquoise", "yellow", "pattern", "fabric", "fashion", "runway", "style",
-                "culture", "bold", "colorful", "colourful", "boxing", "boxer", "kickboxer",
-                "kickboxing", "fight", "fighter", "ufc", "mma", "towel", "towels", "gloves",
             ],
+            "story_avoid_visual_tags": {
+                "hook": [
+                    "teal", "turquoise", "yellow", "pattern", "fabric", "fashion", "runway",
+                    "style", "culture", "bold", "colorful", "colourful",
+                ],
+                "action": [
+                    "boxing", "boxer", "kickboxer", "kickboxing", "fight", "fighter",
+                    "ufc", "mma", "towel", "towels", "gloves",
+                ],
+            },
             "payoff": "A small completed action is stronger than a large unkept promise.",
             "cta": "Commit to one action before tonight.",
         },
@@ -184,22 +191,27 @@ def build_creative_briefs(store, *, min_sample=pi.DEFAULT_MIN_SAMPLE, selected_o
                 "Black man writing in journal at desk, close-up dark cinematic photography",
             ])
             avoid_visual_tags = option.get("avoid_visual_tags", [])
+            role_avoid_tags = option.get("story_avoid_visual_tags", {})
+            def _frame_avoid_tags(role):
+                return list(dict.fromkeys([
+                    *avoid_visual_tags, *role_avoid_tags.get(role, [])
+                ]))
             structure = {
                 "frames": [
                     {"role": "hook", "text": option["hook"],
                      "visual_direction": option["visual"],
                      "visual_search_query": story_queries[0],
-                     "avoid_visual_tags": avoid_visual_tags,
+                     "avoid_visual_tags": _frame_avoid_tags("hook"),
                      "require_visual_tags_any": ["african", "africa", "black"]},
                     {"role": "reflection", "text": option["payoff"],
                      "visual_direction": option["visual"],
                      "visual_search_query": story_queries[1],
-                     "avoid_visual_tags": avoid_visual_tags,
+                     "avoid_visual_tags": _frame_avoid_tags("reflection"),
                      "require_visual_tags_any": ["african", "africa", "black"]},
                     {"role": "action", "text": option["cta"],
                      "visual_direction": option["visual"],
                      "visual_search_query": story_queries[2],
-                     "avoid_visual_tags": avoid_visual_tags,
+                     "avoid_visual_tags": _frame_avoid_tags("action"),
                      "require_visual_tags_any": ["african", "africa", "black"]},
                 ],
                 "interaction": "Use a poll or question sticker only when it directly matches the story prompt.",

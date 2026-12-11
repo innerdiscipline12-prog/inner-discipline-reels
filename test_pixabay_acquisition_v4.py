@@ -86,6 +86,13 @@ class PixabayAcquisitionTests(unittest.TestCase):
         frames = self.bundle["briefs"]["story"]["structure"]["frames"]
         self.assertEqual(frames[2]["visual_direction"], self.bundle["briefs"]["story"]["visual_direction"])
         self.assertIn("notebook", frames[2]["avoid_visual_tags"])
+        self.assertIn("boxing", frames[2]["avoid_visual_tags"])
+        self.assertNotIn("fashion", frames[1]["avoid_visual_tags"])
+        self.assertNotIn("boxing", frames[1]["avoid_visual_tags"])
+        self.assertEqual(
+            frames[1]["visual_search_query"],
+            "African male hooded portrait, dark low-key cinematic lighting",
+        )
         self.assertIn("african", frames[2]["require_visual_tags_any"])
         self.assertIn("dark cinematic", frames[2]["visual_search_query"])
         self.assertLessEqual(len(frames[2]["visual_search_query"]), 100)

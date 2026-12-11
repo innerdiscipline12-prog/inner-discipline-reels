@@ -75,7 +75,15 @@ class CreativeIntelligenceTests(unittest.TestCase):
             self.assertEqual(frame["visual_direction"], story["visual_direction"])
             self.assertIn("notebook", frame["avoid_visual_tags"])
             self.assertIn("african", frame["require_visual_tags_any"])
-        action = story["structure"]["frames"][2]
+        hook, reflection, action = story["structure"]["frames"]
+        self.assertIn("teal", hook["avoid_visual_tags"])
+        self.assertNotIn("teal", reflection["avoid_visual_tags"])
+        self.assertIn("boxing", action["avoid_visual_tags"])
+        self.assertNotIn("boxing", reflection["avoid_visual_tags"])
+        self.assertEqual(
+            reflection["visual_search_query"],
+            "African male hooded portrait, dark low-key cinematic lighting",
+        )
         self.assertIn("dark cinematic", action["visual_search_query"])
         self.assertIn("pushups", action["visual_search_query"])
         self.assertIn("African man", action["visual_search_query"])
