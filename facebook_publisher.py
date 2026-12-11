@@ -12,6 +12,7 @@ import uuid
 from io import BytesIO
 
 from PIL import Image
+from v4_integration_policy import publication_block_reason
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -223,7 +224,7 @@ def metadata_for(video_path: Path) -> dict[str, Any]:
         raise FacebookPublishError(f"Invalid retention metadata JSON: {retention_path}") from exc
     title = _read_text(Path(f"{base}_title.txt"), "INNER Discipline")
     caption = _read_text(Path(f"{base}_caption.txt"), title) or title
-    return {
+    metadata = {
         "title": title[:100],
         "description": caption[:5000],
         "category": str(retention.get("category") or "general"),
@@ -231,6 +232,28 @@ def metadata_for(video_path: Path) -> dict[str, Any]:
         "retention_score": retention.get("retention_score"),
         "predicted_duration": retention.get("predicted_duration"),
     }
+    # Preserve the four dimensions from actual V33 render inputs. These values
+    # become the feedback tags used by weekly review; never substitute the V4 brief.
+    provenance = retention.get("actual_creative_provenance") or {}
+    for name in ("creative_angle", "visual", "cta"):
+        value = provenance.get(name)
+        if isinstance(value, str) and value.strip():
+            metadata[name] = value.strip()
+
+    # Experiment linkage and eligibility come only from explicit retention evidence.
+    raw_execution = retention.get("experiment_execution")
+    is_experiment = isinstance(raw_execution, dict)
+    execution = raw_execution if is_experiment else {}
+    experiment_id = retention.get("experiment_id") or execution.get("experiment_id")
+    metadata["is_experiment"] = is_experiment or bool(experiment_id)
+    if isinstance(experiment_id, str) and experiment_id.strip():
+        metadata["experiment_id"] = experiment_id.strip()
+    eligible = execution.get(
+        "eligible_for_publication", retention.get("eligible_for_publication")
+    )
+    if eligible is not None:
+        metadata["eligible_for_publication"] = eligible
+    return metadata
 
 
 def find_latest_video(output_dir: Path = OUTPUT_DIR) -> Path:
@@ -294,6 +317,9 @@ def publish_reel(
     metadata: dict[str, Any],
     cover_path: Path,
 ) -> dict[str, Any]:
+    block_reason = publication_block_reason(metadata)
+    if block_reason:
+        raise FacebookPublishError(block_reason)
     if video_path.suffix.lower() != ".mp4" or not video_path.is_file() or video_path.stat().st_size <= 0:
         raise FacebookPublishError("The selected video must be a non-empty MP4 file.")
     if not cover_path.is_file() or cover_path.stat().st_size <= 0:
@@ -353,6 +379,12 @@ def register_publication(video_path: Path, result: dict[str, Any], metadata: dic
         "hook_family": metadata["hook_family"],
         "retention_score": metadata["retention_score"],
         "predicted_duration": metadata["predicted_duration"],
+        **{
+            name: metadata[name]
+            for name in ("creative_angle", "visual", "cta")
+            if isinstance(metadata.get(name), str) and metadata[name].strip()
+        },
+        **({"experiment_id": metadata["experiment_id"]} if metadata.get("experiment_id") else {}),
         "cover_status": result.get("cover_status", "pending"),
         "cover_error": result.get("cover_error"),
     })
@@ -383,6 +415,9 @@ def main() -> int:
     if not video_path.is_absolute():
         video_path = (ROOT / video_path).resolve()
     metadata = metadata_for(video_path)
+    block_reason = publication_block_reason(metadata)
+    if block_reason:
+        raise FacebookPublishError(block_reason)
     base = video_path.with_suffix("")
     cover_path = Path(f"{base}_cover.png")
     if not cover_path.is_file() or cover_path.stat().st_size <= 0:

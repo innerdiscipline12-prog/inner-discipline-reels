@@ -2,18 +2,25 @@ name: V4 Manual Facebook Insights Collection
 
 on:
   workflow_dispatch:
+    inputs:
+      confirm_live_collection:
+        description: 'Explicitly authorize a live read-only Meta collection for this run'
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   collect-v4-facebook-insights:
+    if: github.ref == 'refs/heads/v4-integration-hardening' && inputs.confirm_live_collection == true && vars.V4_LIVE_COLLECTION_ENABLED == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout V4 feature branch only
         uses: actions/checkout@v4
         with:
-          ref: v4-performance-intelligence
+          ref: v4-integration-hardening
           persist-credentials: false
 
       - name: Set up Python
@@ -36,6 +43,7 @@ jobs:
       - name: Run V4 Facebook insights collector (read-only against Meta)
         env:
           FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
+          INNER_DISCIPLINE_V4_FEEDBACK_ENABLED: 'true'
           META_GRAPH_API_VERSION: ${{ vars.META_GRAPH_API_VERSION || 'v27.0' }}
           PUBLISHED_REELS_FILE: published_reels.json
           PERFORMANCE_HISTORY_FILE: outputs/v4_live_collection/performance_history_v33.json
