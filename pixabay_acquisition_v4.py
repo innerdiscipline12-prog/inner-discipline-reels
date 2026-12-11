@@ -48,17 +48,13 @@ def _story_relevance_reason(hit, role, avoid_tags=None):
     if avoided:
         return "visual brief forbids source tags: " + ", ".join(avoided)
     human = {"man", "men", "male", "gentleman", "guy"}
-    completion_action = {
-        "checklist", "check", "checking", "checked", "tick", "checkbox",
-        "mark", "marked", "task", "goal", "work", "working", "training",
-        "exercise", "workout", "building", "walking", "running", "lifting",
-    }
     if role in {"photo", "hook", "reflection"}:
         if not tags & human:
             return f"{role} image lacks a human-centered subject"
     elif role == "action":
-        if not tags & completion_action:
-            return "Story action image does not depict a concrete completion/action cue"
+        # Pixabay's tags are inconsistent about abstract action words. Require
+        # a visible actor/hand, enforce the explicit forbidden-tag constraints,
+        # and let the frame's short search query steer the action composition.
         if not tags & (human | {"hand", "hands"}):
             return "Story action image lacks a visible actor or hand"
     return None
