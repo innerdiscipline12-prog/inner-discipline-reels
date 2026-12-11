@@ -85,9 +85,9 @@ class CreativeIntelligenceTests(unittest.TestCase):
             "African male hooded portrait, dark low-key cinematic lighting",
         )
         self.assertIn("dark cinematic", action["visual_search_query"])
-        self.assertIn("training", action["visual_search_query"])
-        self.assertIn("African male", action["visual_search_query"])
-        self.assertIn("athlete training gym", action["visual_search_query"])
+        self.assertIn("lifting weights", action["visual_search_query"])
+        self.assertIn("African man", action["visual_search_query"])
+        self.assertNotIn("boxing", action["avoid_visual_tags"])
         self.assertLessEqual(len(action["visual_search_query"]), 100)
 
     def test_format_profiles_do_not_cross_contaminate(self):

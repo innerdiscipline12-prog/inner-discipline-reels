@@ -65,7 +65,16 @@ def _story_relevance_reason(hit, role, avoid_tags=None, required_tags_any=None):
         if not tags & human:
             return "Story action image lacks a human male protagonist"
         if not tags & action_cues:
-            return "Story action image lacks a concrete action-related source tag"
+            return "Story action image lacks an action-related source tag"
+        concrete_action_cues = {
+            "shoe", "shoes", "running", "run", "laces", "tying", "tie",
+            "work", "working", "task", "goal", "lifting", "lift", "weights",
+            "weightlifting", "barbell", "dumbbell", "dumbbells", "squat",
+            "squats", "deadlift", "pushup", "pushups", "push-up", "pullup",
+            "pullups", "pull-up",
+        }
+        if not tags & concrete_action_cues:
+            return "Story action image lacks a specific visible-action source tag"
     return None
 
 

@@ -60,6 +60,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
                 "tags": (
                     "man hand journal writing notebook" if "journal" in query or "journaling" in query else
                     "man portrait mirror" if "mirror" in query else
+                    "african man male lifting weights weightlifting gym fitness training black" if "lifting" in query or "weights" in query else
                     "african man male gym fitness training" if "athlete training gym" in query else
                     "african man male gym fitness training" if "training" in query or "workout" in query else
                     "man working portrait" if "working in dark cinematic" in query else
@@ -154,24 +155,29 @@ class PixabayAcquisitionTests(unittest.TestCase):
         ], set(), role="action")
         self.assertEqual(selected["id"], 2)
 
-    def test_story_action_rejects_boxing_promotion_and_prefers_dark_gym_training(self):
+    def test_story_action_rejects_boxing_and_static_poses_and_requires_visible_training(self):
         frames = self.bundle["briefs"]["story"]["structure"]["frames"]
         boxing = {"tags": "boxer kickboxer fist ufc fight male black boxing towel gloves"}
-        training_action = {"tags": "african man male gym fitness training dark"}
+        static_pose = {"tags": "african man male black gym fitness exercise training"}
+        lifting_action = {"tags": "african man male black lifting weights weightlifting gym fitness training"}
         avoid = frames[2]["avoid_visual_tags"]
         required = frames[2]["require_visual_tags_any"]
         self.assertIsNotNone(acquisition._story_relevance_reason(
             boxing, "action", avoid_tags=avoid, required_tags_any=required))
+        self.assertIsNotNone(acquisition._story_relevance_reason(
+            static_pose, "action", avoid_tags=avoid, required_tags_any=required))
         self.assertIsNone(acquisition._story_relevance_reason(
-            training_action, "action", avoid_tags=avoid, required_tags_any=required))
+            lifting_action, "action", avoid_tags=avoid, required_tags_any=required))
         selected = acquisition._select_hit([
             {"id": 31, "largeImageURL": "https://cdn.pixabay.com/boxing.jpg",
              "tags": boxing["tags"]},
-            {"id": 32, "largeImageURL": "https://cdn.pixabay.com/gym-training.jpg",
-             "tags": training_action["tags"]},
+            {"id": 32, "largeImageURL": "https://cdn.pixabay.com/static-pose.jpg",
+             "tags": static_pose["tags"]},
+            {"id": 33, "largeImageURL": "https://cdn.pixabay.com/lifting-weights.jpg",
+             "tags": lifting_action["tags"]},
         ], set(), role="action", avoid_tags=avoid, required_tags_any=required)
-        self.assertEqual(selected["id"], 32)
-        self.assertIn("training", frames[2]["visual_search_query"])
+        self.assertEqual(selected["id"], 33)
+        self.assertIn("lifting weights", frames[2]["visual_search_query"])
         self.assertIn("dark cinematic", frames[2]["visual_search_query"])
 
     def test_story_action_rejects_isolated_hand_without_male_protagonist(self):
