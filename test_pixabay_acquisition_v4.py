@@ -60,7 +60,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
                 "tags": (
                     "man hand journal writing notebook" if "journal" in query or "journaling" in query else
                     "man portrait mirror" if "mirror" in query else
-                    "man working portrait" if "physical task" in query else
+                    "man working portrait" if "working in dark cinematic" in query else
                     "hand checklist task check" if "checklist" in query else
                     "man portrait cinematic"
                 ),
@@ -84,7 +84,8 @@ class PixabayAcquisitionTests(unittest.TestCase):
         frames = self.bundle["briefs"]["story"]["structure"]["frames"]
         self.assertEqual(frames[2]["visual_direction"], self.bundle["briefs"]["story"]["visual_direction"])
         self.assertIn("notebook", frames[2]["avoid_visual_tags"])
-        self.assertIn("no paper notebook pen", frames[2]["visual_search_query"])
+        self.assertIn("dark cinematic", frames[2]["visual_search_query"])
+        self.assertLessEqual(len(frames[2]["visual_search_query"]), 100)
 
     def test_skips_bright_flat_candidate_and_uses_next_qualified_image(self):
         bright = io.BytesIO()
