@@ -60,6 +60,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
                 "tags": (
                     "man hand journal writing notebook" if "journal" in query or "journaling" in query else
                     "man portrait mirror" if "mirror" in query else
+                    "African American man male shoe fitness gym" if "tying shoes" in query else
                     "man working portrait" if "working in dark cinematic" in query else
                     "hand checklist task check" if "checklist" in query else
                     "man portrait cinematic"
