@@ -28,7 +28,10 @@ def publication_block_reason(metadata: dict) -> str | None:
     """Reject experiment media unless its own verified metadata opts in."""
     experiment_id = metadata.get("experiment_id")
     eligible = metadata.get("eligible_for_publication")
-    if experiment_id and eligible is not True:
+    is_experiment = bool(metadata.get("is_experiment") or experiment_id)
+    if is_experiment and not experiment_id:
+        return "Experiment media has no experiment_id; refusing publication."
+    if is_experiment and eligible is not True:
         return (
             f"Experiment {experiment_id} is not eligible for publication; "
             "eligible_for_publication must be explicitly true."
