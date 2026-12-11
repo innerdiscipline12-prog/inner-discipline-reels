@@ -61,7 +61,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
                     "man portrait journal writing" if "journaling" in query else
                     "man portrait mirror" if "mirror" in query else
                     "hand checklist task check" if "checklist" in query else
-                    "cinematic portrait"
+                    "man portrait cinematic"
                 ),
                 "imageWidth": 900, "imageHeight": 1400,
             }
