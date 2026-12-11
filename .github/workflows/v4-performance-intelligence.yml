@@ -124,11 +124,15 @@ jobs:
         run: python -m py_compile v4_integration_policy.py test_v4_integration_policy.py performance_intelligence.py generate.py facebook_feedback.py v4_generation_validation.py test_v4_generation_validation.py v4_creative_intelligence.py daily_remix_v4.py daily_remix_runner_v4.py test_daily_remix_v4.py test_daily_remix_runner_v4.py test_v4_creative_intelligence.py format_renderer_v4.py test_format_renderer_v4.py test_performance_intelligence.py weekly_review_v4.py test_weekly_review_v4.py experiment_tracker_v4.py test_experiment_tracker_v4.py facebook_publisher.py test_facebook_publisher.py test_facebook_feedback.py v4_render_smoke.py test_v4_render_smoke.py v4_visual_quality.py test_v4_visual_quality.py v4_creative_provenance.py test_v4_creative_provenance.py v4_experiment_execution.py test_v4_experiment_execution.py v4_v33_experiment_integration.py test_v4_v33_experiment_integration.py v4_runtime_seed_planner.py test_v4_runtime_seed_planner.py v4_media_acceptance.py test_v4_media_acceptance.py v4_experiment_artifact_reconciliation.py test_v4_experiment_artifact_reconciliation.py pixabay_acquisition_v4.py test_pixabay_acquisition_v4.py
       - name: Run V4 tests
         run: python -m unittest -v test_v4_integration_policy.py test_facebook_publisher.py test_experiment_tracker_v4.py test_weekly_review_v4.py test_daily_remix_v4.py test_daily_remix_runner_v4.py test_performance_intelligence.py test_facebook_feedback.py test_v4_generation_validation.py test_v4_creative_intelligence.py test_format_renderer_v4.py test_pixabay_acquisition_v4.py test_v4_render_smoke.py test_v4_creative_provenance.py test_v4_experiment_execution.py test_v4_v33_experiment_integration.py test_v4_runtime_seed_planner.py test_v4_media_acceptance.py test_v4_visual_quality.py test_v4_experiment_artifact_reconciliation.py
+      # PR code is untrusted: do not expose the Pixabay credential to pull_request runs.
+      # Visual acquisition remains available on trusted candidate-branch pushes.
       - name: Acquire, render, and validate reviewable photo and Story assets
+        if: github.event_name == 'push'
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: python v4_render_smoke.py
       - name: Upload V4 visual review assets
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
           name: inner-discipline-v4-visual-review
