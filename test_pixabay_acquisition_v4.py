@@ -151,6 +151,12 @@ class PixabayAcquisitionTests(unittest.TestCase):
         ], set(), role="action", avoid_tags=avoid)
         self.assertEqual(selected["id"], 32)
 
+    def test_story_action_rejects_isolated_hand_without_male_protagonist(self):
+        hand_only = {"tags": "hand touch art symbolism"}
+        male_actor = {"tags": "African man male portrait working"}
+        self.assertIsNotNone(acquisition._story_relevance_reason(hand_only, "action"))
+        self.assertIsNone(acquisition._story_relevance_reason(male_actor, "action"))
+
     def test_missing_key_fails_closed(self):
         with patch.dict("os.environ", {}, clear=True):
             with self.assertRaises(acquisition.PixabayAcquisitionError):
