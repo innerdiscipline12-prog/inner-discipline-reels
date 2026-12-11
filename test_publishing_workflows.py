@@ -12,6 +12,17 @@ class PublishingWorkflowContractTests(unittest.TestCase):
         self.assertIn("default: false", workflow)
         self.assertIn("' [publish]' || ''", workflow)
 
+    def test_production_push_generation_requires_explicit_marker(self):
+        workflow = (ROOT / ".github/workflows/run.yml").read_text(encoding="utf-8")
+        self.assertIn("contains(github.event.head_commit.message, '[run-generator]')", workflow)
+        self.assertIn("github.event_name == 'schedule'", workflow)
+        self.assertIn("github.event_name == 'workflow_dispatch'", workflow)
+
+    def test_v4_visual_acquisition_never_exposes_pixabay_secret_to_pull_requests(self):
+        workflow = (ROOT / ".github/workflows/v4-performance-intelligence.yml").read_text(encoding="utf-8")
+        self.assertIn("if: github.event_name == 'push'", workflow)
+        self.assertIn("PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}", workflow)
+
     def test_automatic_publisher_accepts_schedule_or_explicit_manual_opt_in(self):
         workflow = (ROOT / ".github/workflows/facebook-publish.yml").read_text(encoding="utf-8")
         self.assertIn("github.event.workflow_run.event == 'schedule'", workflow)
