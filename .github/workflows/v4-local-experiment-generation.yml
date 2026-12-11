@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - v4-performance-intelligence
+      - v4-integration-hardening
   workflow_dispatch:
     inputs:
       max_attempts:
@@ -23,7 +24,7 @@ permissions:
 
 jobs:
   local-experiment:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-v4-experiment]')
+    if: github.ref == 'refs/heads/v4-integration-hardening' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-v4-experiment]'))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -47,6 +48,7 @@ jobs:
         id: verify
         env:
           INNER_DISCIPLINE_AUTO_COMMIT_STATE: "false"
+          INNER_DISCIPLINE_V4_GENERATION_ENABLED: "true"
           INNER_DISCIPLINE_STRICT_STATE_SEQUENCE: "false"
           MAX_ATTEMPTS: ${{ inputs.max_attempts || '3' }}
         run: |
