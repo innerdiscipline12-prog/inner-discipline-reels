@@ -51,6 +51,55 @@ class PublisherTests(unittest.TestCase):
             metadata = publisher.metadata_for(video)
             self.assertNotIn("experiment_id", metadata)
 
+    def test_metadata_reads_nested_experiment_eligibility(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / "experiment.mp4"
+            video.touch()
+            Path(tmp, "experiment_retention.json").write_text(json.dumps({
+                "experiment_execution": {
+                    "experiment_id": "exp-local",
+                    "eligible_for_publication": False,
+                }
+            }), encoding="utf-8")
+            metadata = publisher.metadata_for(video)
+            self.assertEqual(metadata["experiment_id"], "exp-local")
+            self.assertIs(metadata["eligible_for_publication"], False)
+
+    def test_publish_reel_rejects_ineligible_experiment_before_network(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / "experiment.mp4"
+            video.write_bytes(b"video")
+            cover = Path(tmp) / "experiment_cover.png"
+            cover.write_bytes(b"cover")
+            metadata = {
+                "title": "TEST", "description": "test",
+                "experiment_id": "exp-local",
+                "eligible_for_publication": False,
+            }
+            with patch.object(publisher, "_request_json") as request_json:
+                with self.assertRaisesRegex(
+                    publisher.FacebookPublishError, "not eligible for publication"
+                ):
+                    publisher.publish_reel(video, "page", "token", metadata, cover)
+            request_json.assert_not_called()
+
+    def test_publish_reel_rejects_experiment_with_missing_eligibility(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / "experiment.mp4"
+            video.write_bytes(b"video")
+            cover = Path(tmp) / "experiment_cover.png"
+            cover.write_bytes(b"cover")
+            with patch.object(publisher, "_request_json") as request_json:
+                with self.assertRaisesRegex(
+                    publisher.FacebookPublishError, "explicitly true"
+                ):
+                    publisher.publish_reel(
+                        video, "page", "token",
+                        {"title": "TEST", "description": "test", "experiment_id": "exp-local"},
+                        cover,
+                    )
+            request_json.assert_not_called()
+
     def test_find_latest_video_ignores_empty_and_non_mp4(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
