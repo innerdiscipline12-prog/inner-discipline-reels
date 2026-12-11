@@ -8,6 +8,7 @@ on:
 
 jobs:
   collect:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -40,6 +41,7 @@ jobs:
         if: steps.token.outputs.configured == 'true'
         env:
           FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
+          INNER_DISCIPLINE_V4_FEEDBACK_ENABLED: 'false'
           META_GRAPH_API_VERSION: ${{ vars.META_GRAPH_API_VERSION || 'v27.0' }}
         run: python facebook_feedback.py
 
