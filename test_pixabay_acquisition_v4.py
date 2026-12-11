@@ -124,7 +124,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
 
     def test_story_action_rejects_camera_and_accepts_completed_task_visual(self):
         camera = {"tags": "camera lens photography equipment"}
-        checklist = {"tags": "hand notebook checklist task writing"}
+        checklist = {"tags": "man male checklist task writing"}
         self.assertIsNotNone(acquisition._story_relevance_reason(camera, "action"))
         self.assertIsNone(acquisition._story_relevance_reason(checklist, "action"))
         selected = acquisition._select_hit([
