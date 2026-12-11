@@ -60,6 +60,7 @@ on:
   pull_request:
     branches:
       - main
+      - v4-integration-candidate
     paths:
       - "performance_intelligence.py"
       - "generate.py"
