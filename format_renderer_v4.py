@@ -67,16 +67,13 @@ def _background(size, source_path, zoom=1.0, focus=(0.5, 0.5)):
             top = min(max(0, center_y - crop_h // 2), source.height - crop_h)
             source = source.crop((left, top, left + crop_w, top + crop_h))
         image = source.resize(size, Image.Resampling.LANCZOS)
-    # Adapt the dark overlay to the source so dark portraits retain detail
-    # and bright, washed-out photographs are pulled into the cinematic palette.
-    from PIL import ImageStat
-    mean_luma = ImageStat.Stat(image.convert("L")).mean[0]
-    shade_alpha = 45 if mean_luma < 65 else (195 if mean_luma > 155 else 115)
-    shade = Image.new("RGBA", size, (0, 0, 0, shade_alpha))
+    # Apply one restrained treatment to every format so the source exposure
+    # cannot create radically different atmospheres between Story frames.
+    shade = Image.new("RGBA", size, (0, 0, 0, 118))
     image = Image.alpha_composite(image.convert("RGBA"), shade)
     draw = ImageDraw.Draw(image)
-    draw.rectangle((0, 0, 13, size[1]), fill=RED)
-    draw.rectangle((14, 0, size[0], 8), fill=(125, 12, 25, 150))
+    draw.rectangle((0, 0, 6, size[1]), fill=RED)
+    draw.rectangle((6, 0, size[0], 4), fill=(125, 12, 25, 110))
     return image.convert("RGB")
 
 
