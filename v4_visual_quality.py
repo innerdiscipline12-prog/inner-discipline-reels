@@ -21,6 +21,7 @@ MAX_GREEN_SHARE = 0.28
 
 def _image_metrics(path: Path) -> dict:
     with Image.open(path) as opened:
+        width, height = opened.size
         image = opened.convert("RGB")
         # Downsample for deterministic, inexpensive color statistics.
         image.thumbnail((240, 320), Image.Resampling.LANCZOS)
@@ -31,8 +32,8 @@ def _image_metrics(path: Path) -> dict:
             if green >= 65 and green > red * 1.18 and green > blue * 1.18
         )
         return {
-            "width": Image.open(path).width,
-            "height": Image.open(path).height,
+            "width": width,
+            "height": height,
             "mean_luma": round(float(luma.mean[0]), 2),
             "luma_stddev": round(float(luma.stddev[0]), 2),
             "green_pixel_share": round(green / max(1, len(pixels)), 4),
