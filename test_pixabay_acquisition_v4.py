@@ -118,11 +118,18 @@ class PixabayAcquisitionTests(unittest.TestCase):
         self.assertIsNotNone(acquisition._hit_rejection_reason(unsafe))
         self.assertIsNone(acquisition._hit_rejection_reason(safe))
 
-    def test_story_hook_requires_a_human_journaling_visual(self):
-        camera = {"tags": "camera lens photography equipment"}
-        journal = {"tags": "man portrait writing journal desk"}
-        self.assertIsNotNone(acquisition._story_relevance_reason(camera, "hook"))
-        self.assertIsNone(acquisition._story_relevance_reason(journal, "hook"))
+    def test_story_hook_rejects_bright_fashion_direction_and_keeps_dark_seated_subject(self):
+        frames = self.bundle["briefs"]["story"]["structure"]["frames"]
+        fashion = {"tags": "fashion style culture africa model bold fabric pattern man"}
+        dark_seated = {"tags": "african man male seated dark portrait black clothing"}
+        self.assertIsNotNone(acquisition._story_relevance_reason(
+            fashion, "hook", avoid_tags=frames[0]["avoid_visual_tags"],
+            required_tags_any=frames[0]["require_visual_tags_any"]))
+        self.assertIsNone(acquisition._story_relevance_reason(
+            dark_seated, "hook", avoid_tags=frames[0]["avoid_visual_tags"],
+            required_tags_any=frames[0]["require_visual_tags_any"]))
+        self.assertIn("seated", frames[0]["visual_search_query"])
+        self.assertIn("dark cinematic", frames[0]["visual_search_query"])
 
     def test_story_action_rejects_camera_and_accepts_completed_task_visual(self):
         camera = {"tags": "camera lens photography equipment"}
@@ -137,21 +144,26 @@ class PixabayAcquisitionTests(unittest.TestCase):
         ], set(), role="action")
         self.assertEqual(selected["id"], 2)
 
-    def test_story_action_rejects_sources_that_conflict_with_dark_cinematic_brief(self):
-        notebook = {"tags": "man hand writing notebook pen paper"}
-        cinematic_action = {"tags": "man male working portrait"}
-        avoid = ["notebook", "paper", "pen", "writing", "journal"]
+    def test_story_action_rejects_boxing_promotion_and_prefers_dark_shoe_tying(self):
+        frames = self.bundle["briefs"]["story"]["structure"]["frames"]
+        boxing = {"tags": "boxer kickboxer fist ufc fight male black boxing towel gloves"}
+        shoe_action = {"tags": "african man male tying shoes training gym dark"}
+        avoid = frames[2]["avoid_visual_tags"]
+        required = frames[2]["require_visual_tags_any"]
         self.assertIsNotNone(acquisition._story_relevance_reason(
-            notebook, "action", avoid_tags=avoid))
+            boxing, "action", avoid_tags=avoid, required_tags_any=required))
         self.assertIsNone(acquisition._story_relevance_reason(
-            cinematic_action, "action", avoid_tags=avoid))
+            shoe_action, "action", avoid_tags=avoid, required_tags_any=required))
         selected = acquisition._select_hit([
-            {"id": 31, "largeImageURL": "https://cdn.pixabay.com/notebook.jpg",
-             "tags": notebook["tags"]},
-            {"id": 32, "largeImageURL": "https://cdn.pixabay.com/cinematic.jpg",
-             "tags": cinematic_action["tags"]},
-        ], set(), role="action", avoid_tags=avoid)
+            {"id": 31, "largeImageURL": "https://cdn.pixabay.com/boxing.jpg",
+             "tags": boxing["tags"]},
+            {"id": 32, "largeImageURL": "https://cdn.pixabay.com/shoe-action.jpg",
+             "tags": shoe_action["tags"]},
+        ], set(), role="action", avoid_tags=avoid, required_tags_any=required)
         self.assertEqual(selected["id"], 32)
+        self.assertIn("tying", frames[2]["visual_search_query"])
+        self.assertIn("shoes", frames[2]["visual_search_query"])
+        self.assertIn("dark cinematic", frames[2]["visual_search_query"])
 
     def test_story_action_rejects_isolated_hand_without_male_protagonist(self):
         hand_only = {"tags": "hand touch art symbolism"}
