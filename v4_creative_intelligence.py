@@ -106,7 +106,7 @@ CREATIVE_OPTIONS = {
             "story_visual_queries": [
                 "African man seated in dark concrete room, black clothing, dark cinematic portrait",
                 "African male hooded portrait, dark low-key cinematic lighting",
-                "African man doing pushups in dark gym, black clothing, low-key cinematic light",
+                "African man doing pushups in dark cinematic gym, black clothing, low-key lighting",
             ],
             "avoid_visual_tags": [
                 "notebook", "paper", "pen", "writing", "journal", "pray", "prayer", "worship",
