@@ -59,7 +59,7 @@ def _story_relevance_reason(hit, role, avoid_tags=None, required_tags_any=None):
         # cue, not an isolated hand or unrelated symbolic subject.
         action_cues = {
             "shoe", "shoes", "sport", "sports", "fitness", "gym", "training",
-            "exercise", "workout", "running", "run", "laces", "tying", "tie",
+            "exercise", "workout", "pushup", "pushups", "push-up", "running", "run", "laces", "tying", "tie",
             "work", "working", "task", "goal",
         }
         if not tags & human:
