@@ -147,12 +147,16 @@ def verify_media(retention_path: Path, model_size: str = "tiny.en",
     expected_tts = (metadata.get("experiment_execution") or {}).get(
         "quality_gate_evidence", {}
     ).get("actual_tts_duration_seconds")
-    tts_delta = None
-    if expected_tts is not None:
-        tts_delta = round(abs(float(expected_tts) - media["audio_duration_seconds"]), 3)
-    tts_duration_passed = (
-        tts_delta is None or tts_delta <= TTS_AUDIO_TOLERANCE_SECONDS
-    )
+    if expected_tts is None:
+        raise RuntimeError(
+            "Retention evidence lacks actual_tts_duration_seconds; "
+            "duration consistency cannot be verified."
+        )
+    expected_tts = float(expected_tts)
+    if not math.isfinite(expected_tts) or expected_tts <= 0:
+        raise RuntimeError("actual_tts_duration_seconds must be a finite positive number.")
+    tts_delta = round(abs(expected_tts - media["audio_duration_seconds"]), 3)
+    tts_duration_passed = tts_delta <= TTS_AUDIO_TOLERANCE_SECONDS
 
     predicted = metadata.get("predicted_duration")
     predicted_delta = (
