@@ -78,7 +78,7 @@ class CreativeIntelligenceTests(unittest.TestCase):
         action = story["structure"]["frames"][2]
         self.assertIn("dark cinematic", action["visual_search_query"])
         self.assertIn("tying shoes", action["visual_search_query"])
-        self.assertIn("African American", action["visual_search_query"])
+        self.assertIn("African man", action["visual_search_query"])
         self.assertLessEqual(len(action["visual_search_query"]), 100)
 
     def test_format_profiles_do_not_cross_contaminate(self):
