@@ -41,7 +41,10 @@ jobs:
           sudo apt-get install -y ffmpeg
       - name: Install generator dependencies
         run: python -m pip install -r requirements.txt
+      - name: Install offline speech verification
+        run: python -m pip install faster-whisper==1.1.1
       - name: Generate and verify a local V33 variant
+        id: verify
         env:
           INNER_DISCIPLINE_AUTO_COMMIT_STATE: "false"
           INNER_DISCIPLINE_STRICT_STATE_SEQUENCE: "false"
@@ -130,6 +133,13 @@ jobs:
           fi
 
           echo "Verified retention artifact: $verified"
+          echo "retention=$verified" >> "$GITHUB_OUTPUT"
+      - name: Verify rendered audio transcript and media durations
+        env:
+          HF_HOME: ${{ runner.temp }}/whisper-cache
+        run: |
+          set -euo pipefail
+          python v4_media_acceptance.py --retention "${{ steps.verify.outputs.retention }}" --model tiny.en
       - name: Upload local V33 experiment evidence
         uses: actions/upload-artifact@v4
         with:
