@@ -41,12 +41,15 @@ def _hit_rejection_reason(hit):
     return "blocked visual tags: " + ", ".join(blocked) if blocked else None
 
 
-def _story_relevance_reason(hit, role, avoid_tags=None):
+def _story_relevance_reason(hit, role, avoid_tags=None, required_tags_any=None):
     """Fail closed when Pixabay tags contradict the frame's visual brief."""
     tags = _tag_tokens(hit)
     avoided = sorted(tags & {str(tag).lower() for tag in (avoid_tags or [])})
     if avoided:
         return "visual brief forbids source tags: " + ", ".join(avoided)
+    required = {str(tag).lower() for tag in (required_tags_any or [])}
+    if required and not tags & required:
+        return "source tags do not establish the required subject identity"
     human = {"man", "men", "male", "gentleman", "guy"}
     if role in {"photo", "hook", "reflection"}:
         if not tags & human:
@@ -66,7 +69,7 @@ def _story_relevance_reason(hit, role, avoid_tags=None):
     return None
 
 
-def _select_hit(hits, used_ids, role=None, avoid_tags=None):
+def _select_hit(hits, used_ids, role=None, avoid_tags=None, required_tags_any=None):
     candidates = []
     for hit in hits:
         if hit.get("id") in used_ids or not hit.get("largeImageURL"):
@@ -74,18 +77,18 @@ def _select_hit(hits, used_ids, role=None, avoid_tags=None):
         if _hit_rejection_reason(hit):
             continue
         if role:
-            reason = _story_relevance_reason(hit, role, avoid_tags=avoid_tags)
+            reason = _story_relevance_reason(hit, role, avoid_tags=avoid_tags, required_tags_any=required_tags_any)
             if reason:
                 continue
         candidates.append(hit)
     return candidates[0] if candidates else None
 
 
-def _acquire_qualified_photo(hits, used_ids, role, destination, opener, avoid_tags=None):
+def _acquire_qualified_photo(hits, used_ids, role, destination, opener, avoid_tags=None, required_tags_any=None):
     """Try ranked candidates until one passes both metadata and pixel screening."""
     rejected = []
     for hit in hits:
-        if _select_hit([hit], used_ids, role=role, avoid_tags=avoid_tags) is None:
+        if _select_hit([hit], used_ids, role=role, avoid_tags=avoid_tags, required_tags_any=required_tags_any) is None:
             continue
         try:
             asset = _download(hit, destination, opener)
@@ -222,6 +225,7 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, cache_dir=None,
         stories.append(_acquire_qualified_photo(
             hits, used_ids, role, output_dir / f"pixabay_story_{index:02d}.jpg", opener,
             avoid_tags=frame.get("avoid_visual_tags", []),
+            required_tags_any=frame.get("require_visual_tags_any", []),
         ))
 
     if len(stories) != 3 or len(used_ids) != 4:
