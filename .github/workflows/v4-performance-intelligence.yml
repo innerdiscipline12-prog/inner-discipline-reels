@@ -6,6 +6,7 @@ on:
     branches:
       - v4-performance-intelligence
       - v4-integration-hardening
+      - v4-integration-candidate
     paths:
       - "performance_intelligence.py"
       - "generate.py"
@@ -96,7 +97,7 @@ permissions:
 
 jobs:
   intelligence-tests:
-    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/v4-integration-hardening'
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/v4-integration-hardening' || github.ref == 'refs/heads/v4-integration-candidate'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
