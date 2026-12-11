@@ -41,27 +41,35 @@ def _hit_rejection_reason(hit):
     return "blocked visual tags: " + ", ".join(blocked) if blocked else None
 
 
-def _story_relevance_reason(hit, role):
-    """Fail closed when Pixabay tags do not support the frame's visual meaning."""
+def _story_relevance_reason(hit, role, avoid_tags=None, required_tags_any=None):
+    """Fail closed when Pixabay tags contradict the frame's visual brief."""
     tags = _tag_tokens(hit)
+    avoided = sorted(tags & {str(tag).lower() for tag in (avoid_tags or [])})
+    if avoided:
+        return "visual brief forbids source tags: " + ", ".join(avoided)
+    required = {str(tag).lower() for tag in (required_tags_any or [])}
+    if required and not tags & required:
+        return "source tags do not establish the required subject identity"
     human = {"man", "men", "male", "gentleman", "guy"}
-    completion_action = {
-        "checklist", "check", "checking", "checked", "tick", "checkbox",
-        "mark", "marked", "task", "goal", "writing", "write", "journal",
-        "notebook", "pen",
-    }
     if role in {"photo", "hook", "reflection"}:
         if not tags & human:
             return f"{role} image lacks a human-centered subject"
     elif role == "action":
-        if not tags & completion_action:
-            return "Story action image does not depict a concrete completion/action cue"
-        if not tags & (human | {"hand", "hands"}):
-            return "Story action image lacks a visible actor or hand"
+        # Story frames must feature the male protagonist and a concrete action
+        # cue, not an isolated hand or unrelated symbolic subject.
+        action_cues = {
+            "shoe", "shoes", "sport", "sports", "fitness", "gym", "training",
+            "exercise", "workout", "running", "run", "laces", "tying", "tie",
+            "work", "working", "task", "goal",
+        }
+        if not tags & human:
+            return "Story action image lacks a human male protagonist"
+        if not tags & action_cues:
+            return "Story action image lacks a concrete action-related source tag"
     return None
 
 
-def _select_hit(hits, used_ids, role=None):
+def _select_hit(hits, used_ids, role=None, avoid_tags=None, required_tags_any=None):
     candidates = []
     for hit in hits:
         if hit.get("id") in used_ids or not hit.get("largeImageURL"):
@@ -69,18 +77,18 @@ def _select_hit(hits, used_ids, role=None):
         if _hit_rejection_reason(hit):
             continue
         if role:
-            reason = _story_relevance_reason(hit, role)
+            reason = _story_relevance_reason(hit, role, avoid_tags=avoid_tags, required_tags_any=required_tags_any)
             if reason:
                 continue
         candidates.append(hit)
     return candidates[0] if candidates else None
 
 
-def _acquire_qualified_photo(hits, used_ids, role, destination, opener):
+def _acquire_qualified_photo(hits, used_ids, role, destination, opener, avoid_tags=None, required_tags_any=None):
     """Try ranked candidates until one passes both metadata and pixel screening."""
     rejected = []
     for hit in hits:
-        if _select_hit([hit], used_ids, role=role) is None:
+        if _select_hit([hit], used_ids, role=role, avoid_tags=avoid_tags, required_tags_any=required_tags_any) is None:
             continue
         try:
             asset = _download(hit, destination, opener)
@@ -215,7 +223,9 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, cache_dir=None,
         role = str(frame.get("role", "")).strip().lower()
         hits = _search(query, "vertical", api_key, cache_dir, opener)
         stories.append(_acquire_qualified_photo(
-            hits, used_ids, role, output_dir / f"pixabay_story_{index:02d}.jpg", opener
+            hits, used_ids, role, output_dir / f"pixabay_story_{index:02d}.jpg", opener,
+            avoid_tags=frame.get("avoid_visual_tags", []),
+            required_tags_any=frame.get("require_visual_tags_any", []),
         ))
 
     if len(stories) != 3 or len(used_ids) != 4:

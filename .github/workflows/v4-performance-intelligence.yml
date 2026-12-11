@@ -7,6 +7,7 @@ on:
       - v4-performance-intelligence
       - v4-integration-hardening
       - v4-integration-candidate
+      - v4-story-visual-propagation-fix
     paths:
       - "performance_intelligence.py"
       - "generate.py"
@@ -59,6 +60,7 @@ on:
   pull_request:
     branches:
       - main
+      - v4-integration-candidate
     paths:
       - "performance_intelligence.py"
       - "generate.py"
@@ -97,7 +99,7 @@ permissions:
 
 jobs:
   intelligence-tests:
-    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/v4-integration-hardening' || github.ref == 'refs/heads/v4-integration-candidate'
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/v4-integration-hardening' || github.ref == 'refs/heads/v4-integration-candidate' || github.ref == 'refs/heads/v4-story-visual-propagation-fix'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
