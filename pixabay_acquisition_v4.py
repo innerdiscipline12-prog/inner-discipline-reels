@@ -46,9 +46,9 @@ def _story_relevance_reason(hit, role):
     completion_action = {
         "checklist", "check", "checking", "checked", "tick", "checkbox", "mark", "marked", "task", "goal"
     }
-    if role == "hook":
+    if role in {"photo", "hook", "reflection"}:
         if not tags & human:
-            return "Story hook image lacks a human-centered subject"
+            return f"{role} image lacks a human-centered subject"
     elif role == "action":
         if not tags & completion_action:
             return "Story action image does not depict a concrete completion/action cue"
@@ -173,7 +173,7 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, cache_dir=None,
     assets = {}
     used_ids = set()
     photo_hits = _search(photo_query, "vertical", api_key, cache_dir, opener)
-    photo_hit = _select_hit(photo_hits, used_ids)
+    photo_hit = _select_hit(photo_hits, used_ids, role="photo")
     if not photo_hit:
         raise PixabayAcquisitionError(
             "Pixabay returned no safe, usable photo-post image after tag screening.")
