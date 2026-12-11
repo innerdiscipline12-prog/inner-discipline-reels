@@ -104,9 +104,9 @@ CREATIVE_OPTIONS = {
             "visual": "dark cinematic portrait of a man completing a deliberate daily action; no bright paper or notebook surfaces",
             "visual_search_query": "Black man in dark cinematic workspace completing a deliberate task, low-key lighting, deep shadows, black and charcoal palette",
             "story_visual_queries": [
-                "African man serious close-up portrait, dark cinematic lighting",
-                "African man hooded portrait, dark low-key cinematic lighting",
-                "African man tying shoes, dark cinematic gym, low-key light",
+                "African male close-up portrait, dark cinematic lighting",
+                "African male hooded portrait, dark low-key cinematic lighting",
+                "African male athlete training gym, dark cinematic lighting",
             ],
             "avoid_visual_tags": ["notebook", "paper", "pen", "writing", "journal", "pray", "prayer", "worship", "joker", "clown", "halloween", "horror", "devil", "demon", "vampire", "gothic", "scary"],
             "payoff": "A small completed action is stronger than a large unkept promise.",
