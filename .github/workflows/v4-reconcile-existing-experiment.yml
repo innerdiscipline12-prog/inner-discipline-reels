@@ -49,7 +49,7 @@ jobs:
           set -euo pipefail
           python reconcile_v4_experiment_artifact.py \
             --directory existing-artifact \
-            --registry v4_experiments/experiment_registry.json \
+            --registry existing-artifact/v4_experiments/experiment_registry.json \
             --verify-media
 
       - name: Preserve reconciled experiment evidence
