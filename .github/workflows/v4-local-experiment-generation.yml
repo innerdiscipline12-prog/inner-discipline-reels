@@ -64,7 +64,7 @@ jobs:
             echo "LOCAL V33 CONTROL ATTEMPT $attempt OF $MAX_ATTEMPTS"
             python generate.py
 
-            retention="$(find outputs -maxdepth 1 -type f -name 'reel_v33_*_retention.json' -printf '%T@ %p\\n' | sort -nr | head -n1 | cut -d' ' -f2-)"
+            retention="$(find outputs -maxdepth 1 -type f -name 'reel_v33_*_retention.json' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)"
             if [ -z "$retention" ]; then
               echo "No V33 retention metadata was produced."
               continue
