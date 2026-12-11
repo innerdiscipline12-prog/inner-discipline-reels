@@ -69,7 +69,7 @@ def _background(size, source_path, zoom=1.0, focus=(0.5, 0.5)):
         image = source.resize(size, Image.Resampling.LANCZOS)
     # Apply one restrained treatment to every format so the source exposure
     # cannot create radically different atmospheres between Story frames.
-    shade = Image.new("RGBA", size, (0, 0, 0, 118))
+    shade = Image.new("RGBA", size, (0, 0, 0, 165))
     image = Image.alpha_composite(image.convert("RGBA"), shade)
     draw = ImageDraw.Draw(image)
     draw.rectangle((0, 0, 6, size[1]), fill=RED)
@@ -144,6 +144,37 @@ def _place_logo(image, logo_path, font_path, y_ratio, max_width=190):
     return (min(logo_x, text_x), top, max(logo_x + logo.width, text_x + text_w),
             top + total_h)
 
+
+
+def _place_story_profile(image, font_path, logo_path):
+    """Draw the established account identity in the Story safe header."""
+    draw = ImageDraw.Draw(image)
+    avatar_size = 76
+    avatar_x, avatar_y = 86, 112
+    draw.ellipse((avatar_x, avatar_y, avatar_x + avatar_size, avatar_y + avatar_size),
+                 fill=(18, 18, 20), outline=WHITE, width=3)
+    with Image.open(logo_path) as source:
+        mark = source.convert("RGBA")
+    mark.thumbnail((avatar_size - 18, avatar_size - 18), Image.Resampling.LANCZOS)
+    image.paste(mark, (avatar_x + (avatar_size - mark.width) // 2,
+                       avatar_y + (avatar_size - mark.height) // 2), mark)
+    name_font = ImageFont.truetype(str(font_path), 34)
+    username = "@innerdisciplinefocus"
+    name_x, name_y = 184, 132
+    draw.text((name_x, name_y), username, font=name_font, fill=WHITE,
+              stroke_width=1, stroke_fill=(0, 0, 0))
+    name_box = draw.textbbox((name_x, name_y), username, font=name_font,
+                             stroke_width=1)
+    tick_x = name_box[2] + 14
+    tick_y = name_y + 18
+    tick_r = 17
+    draw.ellipse((tick_x, tick_y, tick_x + tick_r * 2, tick_y + tick_r * 2),
+                 fill=(30, 144, 255))
+    draw.line((tick_x + 9, tick_y + 18, tick_x + 15, tick_y + 24),
+              fill=(255, 255, 255), width=4)
+    draw.line((tick_x + 15, tick_y + 24, tick_x + 26, tick_y + 10),
+              fill=(255, 255, 255), width=4)
+    return (avatar_x, avatar_y, tick_x + tick_r * 2, tick_y + tick_r * 2)
 
 def _assert_bounds(boxes, size, top, bottom, horizontal=SAFE_X):
     width, height = size
