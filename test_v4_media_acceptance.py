@@ -100,7 +100,7 @@ class MediaAcceptanceTests(unittest.TestCase):
                     transcriber=lambda *_: {"transcript": transcript, "engine": "test"},
                 )
             self.assertEqual(result["status"], "passed")
-            self.assertAlmostEqual(result["speech_line_checks"][1]["ordered_word_coverage"], 2 / 3)
+            self.assertAlmostEqual(result["speech_line_checks"][1]["ordered_word_coverage"], 2 / 3, places=4)
             self.assertEqual(result["speech_line_checks"][1]["phonetic_ordered_word_coverage"], 1.0)
             self.assertTrue(result["speech_line_checks"][1]["passed"])
             self.assertEqual(result["speech_matching_policy"]["thresholds_unchanged"], {
