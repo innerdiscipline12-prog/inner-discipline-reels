@@ -101,7 +101,7 @@ CREATIVE_OPTIONS = {
             "creative_angle": "small_commitment",
             "hook_family": "commitment",
             "hook": "ONE SMALL STANDARD. NO NEGOTIATION.",
-            "visual": "dark concrete interior; neutral black clothing; controlled low-key lighting; no fashion patterns, bright walls, towels, or sports-promotion framing",
+            "visual": "dark cinematic concrete interior; neutral black clothing; controlled low-key lighting; no fashion patterns, bright walls, towels, or sports-promotion framing",
             "visual_search_query": "Black man in dark cinematic workspace completing a deliberate task, low-key lighting, deep shadows, black and charcoal palette",
             "story_visual_queries": [
                 "African man seated in dark concrete room, black clothing, dark cinematic portrait",

@@ -61,6 +61,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
                     "man hand journal writing notebook" if "journal" in query or "journaling" in query else
                     "man portrait mirror" if "mirror" in query else
                     "african man male gym fitness training" if "athlete training gym" in query else
+                    "african man male tying shoes training gym dark" if "tying" in query or "shoes" in query else
                     "man working portrait" if "working in dark cinematic" in query else
                     "hand checklist task check" if "checklist" in query else
                     "african man portrait cinematic"
