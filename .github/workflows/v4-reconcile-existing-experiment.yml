@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - v4-performance-intelligence
+      - v4-integration-hardening
   workflow_dispatch:
 
 permissions:
@@ -12,14 +13,14 @@ permissions:
 
 jobs:
   reconcile-existing-experiment:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[reconcile-existing-v4]')
+    if: github.ref == 'refs/heads/v4-integration-hardening' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[reconcile-existing-v4]'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Check out feature branch
         uses: actions/checkout@v4
         with:
-          ref: v4-performance-intelligence
+          ref: v4-integration-hardening
 
       - name: Set up Python
         uses: actions/setup-python@v5
