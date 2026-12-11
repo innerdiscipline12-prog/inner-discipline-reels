@@ -117,13 +117,13 @@ class PixabayAcquisitionTests(unittest.TestCase):
         self.assertIsNone(acquisition._hit_rejection_reason(safe))
 
     def test_story_hook_requires_a_human_journaling_visual(self):
-        camera = {"tags": "camera lens photography hands"}
+        camera = {"tags": "camera lens photography equipment"}
         journal = {"tags": "man portrait writing journal desk"}
         self.assertIsNotNone(acquisition._story_relevance_reason(camera, "hook"))
         self.assertIsNone(acquisition._story_relevance_reason(journal, "hook"))
 
     def test_story_action_rejects_camera_and_accepts_completed_task_visual(self):
-        camera = {"tags": "camera lens photography hands"}
+        camera = {"tags": "camera lens photography equipment"}
         checklist = {"tags": "hand notebook checklist task writing"}
         self.assertIsNotNone(acquisition._story_relevance_reason(camera, "action"))
         self.assertIsNone(acquisition._story_relevance_reason(checklist, "action"))
