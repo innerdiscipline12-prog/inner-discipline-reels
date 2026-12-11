@@ -63,7 +63,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
                     "African American man male shoe fitness gym" if "tying shoes" in query else
                     "man working portrait" if "working in dark cinematic" in query else
                     "hand checklist task check" if "checklist" in query else
-                    "man portrait cinematic"
+                    "african man portrait cinematic"
                 ),
                 "imageWidth": 900, "imageHeight": 1400,
             }
@@ -85,6 +85,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
         frames = self.bundle["briefs"]["story"]["structure"]["frames"]
         self.assertEqual(frames[2]["visual_direction"], self.bundle["briefs"]["story"]["visual_direction"])
         self.assertIn("notebook", frames[2]["avoid_visual_tags"])
+        self.assertIn("african", frames[2]["require_visual_tags_any"])
         self.assertIn("dark cinematic", frames[2]["visual_search_query"])
         self.assertLessEqual(len(frames[2]["visual_search_query"]), 100)
 
@@ -157,6 +158,15 @@ class PixabayAcquisitionTests(unittest.TestCase):
         male_actor = {"tags": "African man male portrait working"}
         self.assertIsNotNone(acquisition._story_relevance_reason(hand_only, "action"))
         self.assertIsNone(acquisition._story_relevance_reason(male_actor, "action"))
+
+    def test_story_subject_identity_fails_closed_without_african_or_black_source_tag(self):
+        generic = {"tags": "man male portrait"}
+        african = {"tags": "african man male portrait"}
+        required = ["african", "africa", "black"]
+        self.assertIsNotNone(acquisition._story_relevance_reason(
+            generic, "hook", required_tags_any=required))
+        self.assertIsNone(acquisition._story_relevance_reason(
+            african, "hook", required_tags_any=required))
 
     def test_missing_key_fails_closed(self):
         with patch.dict("os.environ", {}, clear=True):
