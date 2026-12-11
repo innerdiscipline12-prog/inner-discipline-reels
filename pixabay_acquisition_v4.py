@@ -52,10 +52,17 @@ def _story_relevance_reason(hit, role, avoid_tags=None):
         if not tags & human:
             return f"{role} image lacks a human-centered subject"
     elif role == "action":
-        # Story frames must feature the male protagonist, not an isolated hand
-        # or unrelated symbolic subject. The frame query supplies the action.
+        # Story frames must feature the male protagonist and a concrete action
+        # cue, not an isolated hand or unrelated symbolic subject.
+        action_cues = {
+            "shoe", "shoes", "sport", "sports", "fitness", "gym", "training",
+            "exercise", "workout", "running", "run", "laces", "tying", "tie",
+            "work", "working", "task", "goal",
+        }
         if not tags & human:
             return "Story action image lacks a human male protagonist"
+        if not tags & action_cues:
+            return "Story action image lacks a concrete action-related source tag"
     return None
 
 
