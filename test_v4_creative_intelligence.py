@@ -67,6 +67,16 @@ class CreativeIntelligenceTests(unittest.TestCase):
         result = ci.build_creative_briefs({"observations": []})
         self.assertTrue(all(item["mode"] == "exploration" for item in result["briefs"].values()))
 
+    def test_story_exploration_propagates_dark_cinematic_direction_to_each_frame(self):
+        story = ci.build_creative_briefs({"observations": []})["briefs"]["story"]
+        self.assertIn("dark cinematic", story["visual_direction"])
+        self.assertEqual(len(story["structure"]["frames"]), 3)
+        for frame in story["structure"]["frames"]:
+            self.assertEqual(frame["visual_direction"], story["visual_direction"])
+            self.assertIn("notebook", frame["avoid_visual_tags"])
+        action = story["structure"]["frames"][2]
+        self.assertIn("no paper notebook pen", action["visual_search_query"])
+
     def test_format_profiles_do_not_cross_contaminate(self):
         store = self.make_store()
         reel = pi.build_generation_profile(store, format_name="reel")
