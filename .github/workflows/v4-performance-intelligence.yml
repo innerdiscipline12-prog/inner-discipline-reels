@@ -45,6 +45,8 @@ on:
       - "test_v4_runtime_seed_planner.py"
       - "v4_media_acceptance.py"
       - "test_v4_media_acceptance.py"
+      - "v4_experiment_artifact_reconciliation.py"
+      - "test_v4_experiment_artifact_reconciliation.py"
       - "v4_reel_hook_evidence.json"
       - ".github/workflows/v4-performance-intelligence.yml"
   pull_request:
@@ -103,9 +105,9 @@ jobs:
           key: pixabay-v4-${{ runner.os }}-${{ github.run_id }}
           restore-keys: pixabay-v4-${{ runner.os }}-
       - name: Compile V4 modules
-        run: python -m py_compile performance_intelligence.py generate.py facebook_feedback.py v4_generation_validation.py test_v4_generation_validation.py v4_creative_intelligence.py daily_remix_v4.py daily_remix_runner_v4.py test_daily_remix_v4.py test_daily_remix_runner_v4.py test_v4_creative_intelligence.py format_renderer_v4.py test_format_renderer_v4.py test_performance_intelligence.py weekly_review_v4.py test_weekly_review_v4.py experiment_tracker_v4.py test_experiment_tracker_v4.py facebook_publisher.py test_facebook_publisher.py test_facebook_feedback.py v4_render_smoke.py test_v4_render_smoke.py v4_creative_provenance.py test_v4_creative_provenance.py v4_experiment_execution.py test_v4_experiment_execution.py v4_v33_experiment_integration.py test_v4_v33_experiment_integration.py v4_runtime_seed_planner.py test_v4_runtime_seed_planner.py v4_media_acceptance.py test_v4_media_acceptance.py pixabay_acquisition_v4.py test_pixabay_acquisition_v4.py
+        run: python -m py_compile performance_intelligence.py generate.py facebook_feedback.py v4_generation_validation.py test_v4_generation_validation.py v4_creative_intelligence.py daily_remix_v4.py daily_remix_runner_v4.py test_daily_remix_v4.py test_daily_remix_runner_v4.py test_v4_creative_intelligence.py format_renderer_v4.py test_format_renderer_v4.py test_performance_intelligence.py weekly_review_v4.py test_weekly_review_v4.py experiment_tracker_v4.py test_experiment_tracker_v4.py facebook_publisher.py test_facebook_publisher.py test_facebook_feedback.py v4_render_smoke.py test_v4_render_smoke.py v4_creative_provenance.py test_v4_creative_provenance.py v4_experiment_execution.py test_v4_experiment_execution.py v4_v33_experiment_integration.py test_v4_v33_experiment_integration.py v4_runtime_seed_planner.py test_v4_runtime_seed_planner.py v4_media_acceptance.py test_v4_media_acceptance.py v4_experiment_artifact_reconciliation.py test_v4_experiment_artifact_reconciliation.py pixabay_acquisition_v4.py test_pixabay_acquisition_v4.py
       - name: Run V4 tests
-        run: python -m unittest -v test_facebook_publisher.py test_experiment_tracker_v4.py test_weekly_review_v4.py test_daily_remix_v4.py test_daily_remix_runner_v4.py test_performance_intelligence.py test_facebook_feedback.py test_v4_generation_validation.py test_v4_creative_intelligence.py test_format_renderer_v4.py test_pixabay_acquisition_v4.py test_v4_render_smoke.py test_v4_creative_provenance.py test_v4_experiment_execution.py test_v4_v33_experiment_integration.py test_v4_runtime_seed_planner.py test_v4_media_acceptance.py
+        run: python -m unittest -v test_facebook_publisher.py test_experiment_tracker_v4.py test_weekly_review_v4.py test_daily_remix_v4.py test_daily_remix_runner_v4.py test_performance_intelligence.py test_facebook_feedback.py test_v4_generation_validation.py test_v4_creative_intelligence.py test_format_renderer_v4.py test_pixabay_acquisition_v4.py test_v4_render_smoke.py test_v4_creative_provenance.py test_v4_experiment_execution.py test_v4_v33_experiment_integration.py test_v4_runtime_seed_planner.py test_v4_media_acceptance.py test_v4_experiment_artifact_reconciliation.py
       - name: Render reviewable photo and Story assets
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
