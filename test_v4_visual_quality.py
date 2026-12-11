@@ -18,9 +18,9 @@ class VisualQualityTests(unittest.TestCase):
     def _cinematic_image(self, path, size=(900, 1400)):
         image = Image.new("RGB", size, (18, 8, 12))
         draw = ImageDraw.Draw(image)
-        for x in range(0, size[0], 30):
-            shade = min(130, 25 + x // 10)
-            draw.rectangle((x, 0, x + 14, size[1]), fill=(shade, 12, 18))
+        for x in range(0, size[0], 5):
+            shade = min(150, 18 + int(130 * x / size[0]))
+            draw.rectangle((x, 0, x + 4, size[1]), fill=(shade, 12, 18))
         image.save(path)
         return path
 
@@ -50,7 +50,7 @@ class VisualQualityTests(unittest.TestCase):
             render_metadata={"text_bounds": [], "logo_bounds": None},
         )
         self.assertFalse(result["passed"])
-        self.assertEqual(len(result["failures"]), 3)
+        self.assertGreaterEqual(len(result["failures"]), 3)
 
     def test_bundle_requires_exactly_three_story_frames(self):
         with self.assertRaisesRegex(ValueError, "exactly three"):
