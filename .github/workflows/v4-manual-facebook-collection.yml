@@ -14,13 +14,13 @@ permissions:
 
 jobs:
   collect-v4-facebook-insights:
-    if: github.ref == 'refs/heads/v4-integration-hardening' && inputs.confirm_live_collection == true && vars.V4_LIVE_COLLECTION_ENABLED == 'true'
+    if: github.ref == 'refs/heads/v4-integration-candidate' && inputs.confirm_live_collection == true && vars.V4_LIVE_COLLECTION_ENABLED == 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout V4 feature branch only
+      - name: Checkout integration candidate only
         uses: actions/checkout@v4
         with:
-          ref: v4-integration-hardening
+          ref: v4-integration-candidate
           persist-credentials: false
 
       - name: Set up Python
