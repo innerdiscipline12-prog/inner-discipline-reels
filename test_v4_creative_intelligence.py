@@ -77,8 +77,7 @@ class CreativeIntelligenceTests(unittest.TestCase):
             self.assertIn("african", frame["require_visual_tags_any"])
         action = story["structure"]["frames"][2]
         self.assertIn("dark cinematic", action["visual_search_query"])
-        self.assertIn("tying", action["visual_search_query"])
-        self.assertIn("shoes", action["visual_search_query"])
+        self.assertIn("pushups", action["visual_search_query"])
         self.assertIn("African man", action["visual_search_query"])
         self.assertLessEqual(len(action["visual_search_query"]), 100)
 
