@@ -41,7 +41,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
         draw = ImageDraw.Draw(image)
         for x in range(0, 900, 20):
             shade = min(150, 18 + int(130 * x / 900))
-            draw.rectangle((x, 0, x + 19, 1400), fill=(shade, 12, 18))
+            draw.rectangle((x, 0, x + 19, 1400), fill=(shade, int(shade * 0.72), int(shade * 0.58)))
         image.save(stream, format="JPEG")
         return stream.getvalue()
 
