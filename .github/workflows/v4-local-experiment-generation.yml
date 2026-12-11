@@ -1,19 +1,23 @@
 name: V4 Local V33 Experiment Generation
 
 on:
-  # A guarded push trigger lets this feature-branch workflow run without
-  # moving it to the protected default branch. Ordinary pushes skip the job.
+  # Candidate-only guarded trigger. Generation requires BOTH an explicit
+  # dispatch confirmation (or a marked push) and a repository-level opt-in.
   push:
     branches:
-      - v4-performance-intelligence
-      - v4-integration-hardening
-  workflow_dispatch:
+      - v4-integration-candidate
+    workflow_dispatch:
     inputs:
+      confirm_generation:
+        description: "Explicitly authorize a fresh local V33 experiment generation"
+        required: true
+        type: boolean
+        default: false
       max_attempts:
         description: "Maximum fresh V33 controls to try before stopping"
         required: true
         type: choice
-        default: "3"
+        default: "1"
         options:
           - "1"
           - "2"
@@ -24,14 +28,14 @@ permissions:
 
 jobs:
   local-experiment:
-    if: github.ref == 'refs/heads/v4-integration-hardening' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[run-v4-experiment]'))
+    if: github.ref == 'refs/heads/v4-integration-candidate' && vars.V4_LOCAL_GENERATION_ENABLED == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.confirm_generation == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-v4-experiment]')))
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Check out selected feature branch
+      - name: Check out integration candidate only
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: v4-integration-candidate
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -43,14 +47,14 @@ jobs:
       - name: Install generator dependencies
         run: python -m pip install -r requirements.txt
       - name: Install offline speech verification
-        run: python -m pip install faster-whisper==1.1.1
+        run: python -m pip install faster-whisper==1.1.1 requests
       - name: Generate and verify a local V33 variant
         id: verify
         env:
           INNER_DISCIPLINE_AUTO_COMMIT_STATE: "false"
           INNER_DISCIPLINE_V4_GENERATION_ENABLED: "true"
           INNER_DISCIPLINE_STRICT_STATE_SEQUENCE: "false"
-          MAX_ATTEMPTS: ${{ inputs.max_attempts || '3' }}
+          MAX_ATTEMPTS: ${{ inputs.max_attempts || '1' }}
         run: |
           set -euo pipefail
           mkdir -p outputs
@@ -60,7 +64,7 @@ jobs:
             echo "LOCAL V33 CONTROL ATTEMPT $attempt OF $MAX_ATTEMPTS"
             python generate.py
 
-            retention="$(find outputs -maxdepth 1 -type f -name 'reel_v33_*_retention.json' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)"
+            retention="$(find outputs -maxdepth 1 -type f -name 'reel_v33_*_retention.json' -printf '%T@ %p\\n' | sort -nr | head -n1 | cut -d' ' -f2-)"
             if [ -z "$retention" ]; then
               echo "No V33 retention metadata was produced."
               continue
