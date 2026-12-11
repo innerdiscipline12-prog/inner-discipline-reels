@@ -1,0 +1,24 @@
+name: V4 Media Acceptance Unit Tests
+
+on:
+  push:
+    branches:
+      - v4-media-acceptance-homophone-fix
+
+permissions:
+  contents: read
+
+jobs:
+  media-acceptance-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out isolated acceptance-fix branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile media acceptance verifier and tests
+        run: python -m py_compile v4_media_acceptance.py test_v4_media_acceptance.py
+      - name: Run media acceptance unit tests only
+        run: python -m unittest -v test_v4_media_acceptance.py
