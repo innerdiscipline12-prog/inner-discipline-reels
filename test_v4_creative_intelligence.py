@@ -87,7 +87,7 @@ class CreativeIntelligenceTests(unittest.TestCase):
         self.assertIn("dark gym", action["visual_search_query"])
         self.assertIn("lifting weights", action["visual_search_query"])
         self.assertIn("African man", action["visual_search_query"])
-        self.assertNotIn("boxing", action["avoid_visual_tags"])
+        self.assertIn("boxing", action["avoid_visual_tags"])
         self.assertLessEqual(len(action["visual_search_query"]), 100)
 
     def test_format_profiles_do_not_cross_contaminate(self):
