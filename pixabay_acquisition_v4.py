@@ -41,9 +41,12 @@ def _hit_rejection_reason(hit):
     return "blocked visual tags: " + ", ".join(blocked) if blocked else None
 
 
-def _story_relevance_reason(hit, role):
-    """Fail closed when Pixabay tags do not support the frame's visual meaning."""
+def _story_relevance_reason(hit, role, avoid_tags=None):
+    """Fail closed when Pixabay tags contradict the frame's visual brief."""
     tags = _tag_tokens(hit)
+    avoided = sorted(tags & {str(tag).lower() for tag in (avoid_tags or [])})
+    if avoided:
+        return "visual brief forbids source tags: " + ", ".join(avoided)
     human = {"man", "men", "male", "gentleman", "guy"}
     completion_action = {
         "checklist", "check", "checking", "checked", "tick", "checkbox",
@@ -61,7 +64,7 @@ def _story_relevance_reason(hit, role):
     return None
 
 
-def _select_hit(hits, used_ids, role=None):
+def _select_hit(hits, used_ids, role=None, avoid_tags=None):
     candidates = []
     for hit in hits:
         if hit.get("id") in used_ids or not hit.get("largeImageURL"):
@@ -69,18 +72,18 @@ def _select_hit(hits, used_ids, role=None):
         if _hit_rejection_reason(hit):
             continue
         if role:
-            reason = _story_relevance_reason(hit, role)
+            reason = _story_relevance_reason(hit, role, avoid_tags=avoid_tags)
             if reason:
                 continue
         candidates.append(hit)
     return candidates[0] if candidates else None
 
 
-def _acquire_qualified_photo(hits, used_ids, role, destination, opener):
+def _acquire_qualified_photo(hits, used_ids, role, destination, opener, avoid_tags=None):
     """Try ranked candidates until one passes both metadata and pixel screening."""
     rejected = []
     for hit in hits:
-        if _select_hit([hit], used_ids, role=role) is None:
+        if _select_hit([hit], used_ids, role=role, avoid_tags=avoid_tags) is None:
             continue
         try:
             asset = _download(hit, destination, opener)
@@ -215,7 +218,8 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, cache_dir=None,
         role = str(frame.get("role", "")).strip().lower()
         hits = _search(query, "vertical", api_key, cache_dir, opener)
         stories.append(_acquire_qualified_photo(
-            hits, used_ids, role, output_dir / f"pixabay_story_{index:02d}.jpg", opener
+            hits, used_ids, role, output_dir / f"pixabay_story_{index:02d}.jpg", opener,
+            avoid_tags=frame.get("avoid_visual_tags", []),
         ))
 
     if len(stories) != 3 or len(used_ids) != 4:
