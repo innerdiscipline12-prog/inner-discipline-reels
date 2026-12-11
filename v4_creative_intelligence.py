@@ -106,7 +106,7 @@ CREATIVE_OPTIONS = {
             "story_visual_queries": [
                 "African man seated in dark concrete room, black clothing, dark cinematic portrait",
                 "African male hooded portrait, dark low-key cinematic lighting",
-                "African man training alone in dark cinematic gym, focused workout, low-key lighting",
+                "Black man training alone in dark cinematic gym, focused workout, low-key lighting",
             ],
             "avoid_visual_tags": [
                 "notebook", "paper", "pen", "writing", "journal", "pray", "prayer", "worship",
@@ -212,10 +212,7 @@ def build_creative_briefs(store, *, min_sample=pi.DEFAULT_MIN_SAMPLE, selected_o
                      "visual_direction": option["visual"],
                      "visual_search_query": story_queries[2],
                      "avoid_visual_tags": _frame_avoid_tags("action"),
-                     # Stock-image metadata often omits race tags; the query
-                     # targets the intended identity and the source must still
-                     # prove a male subject before human visual review.
-                     "require_visual_tags_any": ["african", "africa", "black", "male", "man", "men"]},
+                     "require_visual_tags_any": ["african", "africa", "black"]},
                 ],
                 "interaction": "Use a poll or question sticker only when it directly matches the story prompt.",
                 "payoff": option["payoff"],
