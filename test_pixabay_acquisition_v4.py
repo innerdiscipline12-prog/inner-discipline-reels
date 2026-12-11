@@ -60,6 +60,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
                 "tags": (
                     "man hand journal writing notebook" if "journal" in query or "journaling" in query else
                     "man portrait mirror" if "mirror" in query else
+                    "man working portrait" if "physical task" in query else
                     "hand checklist task check" if "checklist" in query else
                     "man portrait cinematic"
                 ),
@@ -80,6 +81,10 @@ class PixabayAcquisitionTests(unittest.TestCase):
         self.assertTrue(Path(result["photo"]["path"]).is_file())
         self.assertEqual(len(list((self.root / "downloads").glob("*.jpg"))), 4)
         self.assertTrue(all(item["source"] == "Pixabay" for item in result["stories"]))
+        frames = self.bundle["briefs"]["story"]["structure"]["frames"]
+        self.assertEqual(frames[2]["visual_direction"], self.bundle["briefs"]["story"]["visual_direction"])
+        self.assertIn("notebook", frames[2]["avoid_visual_tags"])
+        self.assertIn("no paper notebook pen", frames[2]["visual_search_query"])
 
     def test_skips_bright_flat_candidate_and_uses_next_qualified_image(self):
         bright = io.BytesIO()
@@ -128,6 +133,22 @@ class PixabayAcquisitionTests(unittest.TestCase):
              "tags": checklist["tags"]},
         ], set(), role="action")
         self.assertEqual(selected["id"], 2)
+
+    def test_story_action_rejects_sources_that_conflict_with_dark_cinematic_brief(self):
+        notebook = {"tags": "man hand writing notebook pen paper"}
+        cinematic_action = {"tags": "man male working portrait"}
+        avoid = ["notebook", "paper", "pen", "writing", "journal"]
+        self.assertIsNotNone(acquisition._story_relevance_reason(
+            notebook, "action", avoid_tags=avoid))
+        self.assertIsNone(acquisition._story_relevance_reason(
+            cinematic_action, "action", avoid_tags=avoid))
+        selected = acquisition._select_hit([
+            {"id": 31, "largeImageURL": "https://cdn.pixabay.com/notebook.jpg",
+             "tags": notebook["tags"]},
+            {"id": 32, "largeImageURL": "https://cdn.pixabay.com/cinematic.jpg",
+             "tags": cinematic_action["tags"]},
+        ], set(), role="action", avoid_tags=avoid)
+        self.assertEqual(selected["id"], 32)
 
     def test_missing_key_fails_closed(self):
         with patch.dict("os.environ", {}, clear=True):
