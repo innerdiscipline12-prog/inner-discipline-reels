@@ -241,9 +241,11 @@ def metadata_for(video_path: Path) -> dict[str, Any]:
             metadata[name] = value.strip()
 
     # Experiment linkage and eligibility come only from explicit retention evidence.
-    execution = retention.get("experiment_execution")
-    execution = execution if isinstance(execution, dict) else {}
+    raw_execution = retention.get("experiment_execution")
+    is_experiment = isinstance(raw_execution, dict)
+    execution = raw_execution if is_experiment else {}
     experiment_id = retention.get("experiment_id") or execution.get("experiment_id")
+    metadata["is_experiment"] = is_experiment or bool(experiment_id)
     if isinstance(experiment_id, str) and experiment_id.strip():
         metadata["experiment_id"] = experiment_id.strip()
     eligible = execution.get(
