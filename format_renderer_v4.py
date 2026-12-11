@@ -245,6 +245,7 @@ def render_story(brief, output_dir, *, font_path, logo_path, background_paths):
         previous.append(text)
         image = _background(STORY_SIZE, background_path, zoom=1.08)
         draw = ImageDraw.Draw(image)
+        profile_box = _place_story_profile(image, font_path, logo_path)
         role = str(frame["role"]).upper()
         font = _fit_font(draw, text.upper(), font_path, 94, 58,
                          STORY_SIZE[0] - 2 * SAFE_X, 460, max_lines=4)
@@ -256,8 +257,9 @@ def render_story(brief, output_dir, *, font_path, logo_path, background_paths):
         image.save(path, format="PNG", optimize=True)
         outputs.append({"path": str(path), "size": list(STORY_SIZE), "role": role,
                         "text_bounds": boxes,
-                        "logo_bounds": logo_box, "font": "Anton",
-                        "background": str(background_path)})
+                        "logo_bounds": logo_box, "profile_bounds": profile_box,
+                        "username": "@innerdisciplinefocus", "verified_badge": True,
+                        "font": "Anton", "background": str(background_path)})
     return outputs
 
 
