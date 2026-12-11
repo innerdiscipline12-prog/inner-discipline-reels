@@ -8,6 +8,8 @@ on:
     paths:
       - "performance_intelligence.py"
       - "generate.py"
+      - "v4_integration_policy.py"
+      - "test_v4_integration_policy.py"
       - "v4_generation_validation.py"
       - "test_v4_generation_validation.py"
       - "v4_creative_intelligence.py"
