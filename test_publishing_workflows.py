@@ -14,7 +14,7 @@ class PublishingWorkflowContractTests(unittest.TestCase):
 
     def test_production_push_generation_requires_explicit_marker(self):
         workflow = (ROOT / ".github/workflows/run.yml").read_text(encoding="utf-8")
-        self.assertIn("contains(github.event.head_commit.message, '[run-generator]')", workflow)
+        self.assertEqual(workflow.count("contains(github.event.head_commit.message, '[run-generator]')"), 4)
         self.assertIn("github.event_name == 'schedule'", workflow)
         self.assertIn("github.event_name == 'workflow_dispatch'", workflow)
 
