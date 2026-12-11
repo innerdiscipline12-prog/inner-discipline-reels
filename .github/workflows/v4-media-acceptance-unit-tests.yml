@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - v4-media-acceptance-homophone-fix
+  pull_request:
+    branches:
+      - v4-integration-candidate
 
 permissions:
   contents: read
