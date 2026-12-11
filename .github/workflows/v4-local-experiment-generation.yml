@@ -6,7 +6,7 @@ on:
   push:
     branches:
       - v4-integration-candidate
-    workflow_dispatch:
+  workflow_dispatch:
     inputs:
       confirm_generation:
         description: "Explicitly authorize a fresh local V33 experiment generation"
