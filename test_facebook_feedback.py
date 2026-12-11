@@ -123,6 +123,28 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(raised.exception.subcode, 12345)
         self.assertIn("Invalid parameter", str(raised.exception))
 
+    def test_collect_does_not_write_v4_state_when_opt_in_is_disabled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            registry_path = os.path.join(tmp, "published.json")
+            history_path = os.path.join(tmp, "history.json")
+            fb.save_json(registry_path, [{"video_id": "reel-1"}])
+            fb.save_json(history_path, [])
+            with (
+                patch.object(fb, "REGISTRY_FILE", registry_path),
+                patch.object(fb, "HISTORY_FILE", history_path),
+                patch.dict(fb.os.environ, {
+                    fb.TOKEN_ENV: "test",
+                    "INNER_DISCIPLINE_V4_FEEDBACK_ENABLED": "false",
+                }, clear=False),
+                patch.object(fb, "fetch_reel", return_value={"data": []}),
+                patch.object(fb.performance_intelligence_v4, "load_store") as load_store,
+                patch.object(fb.experiment_tracker_v4, "load_registry") as load_registry,
+            ):
+                fb.collect()
+            load_store.assert_not_called()
+            load_registry.assert_not_called()
+            self.assertFalse(fb.v4_feedback_enabled())
+
     def test_collect_preserves_history_when_reel_insight_fails(self):
         registry = [
             {"video_id": "bad", "published_at": "2026-11-20T00:00:00Z"},
@@ -148,7 +170,10 @@ class FeedbackTests(unittest.TestCase):
                     )
                 return metrics
 
-            with patch.object(fb, "REGISTRY_FILE", registry_path),                  patch.object(fb, "HISTORY_FILE", history_path),                  patch.object(fb, "V4_STORE_FILE", v4_store_path),                  patch.dict(fb.os.environ, {fb.TOKEN_ENV: "test"}, clear=False),                  patch.object(fb, "fetch_reel", side_effect=fake_fetch):
+            with patch.object(fb, "REGISTRY_FILE", registry_path),                  patch.object(fb, "HISTORY_FILE", history_path),                  patch.object(fb, "V4_STORE_FILE", v4_store_path),                  patch.dict(fb.os.environ, {
+                     fb.TOKEN_ENV: "test",
+                     "INNER_DISCIPLINE_V4_FEEDBACK_ENABLED": "true",
+                 }, clear=False),                  patch.object(fb, "fetch_reel", side_effect=fake_fetch):
                 fb.collect()
 
             saved = fb.load_json(history_path, [])
