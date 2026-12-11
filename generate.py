@@ -54,6 +54,7 @@ from retention_engine import (
 import performance_intelligence as performance_intelligence_v4
 import v4_creative_intelligence
 from v4_creative_provenance import build_actual_creative_provenance
+from v4_experiment_artifact_reconciliation import reconcile_creative_brief
 
 
 # ================================================================
@@ -4467,13 +4468,22 @@ def main():
         # V33 retains control of the spoken script and rendering. V4 supplies
         # the creative direction and stores the exact brief for audit/review.
         brief_path = os.path.splitext(out_path)[0] + "_creative_brief.json"
-        save_json(brief_path, {
-            "format": "reel",
-            "v4_brief": V4_REEL_BRIEF,
-            "actual_v33_script": list(getattr(script, "lines", []) or []),
-            "rendered_by": "existing_v33_reel_pipeline",
-            "publishing_enabled": False,
-        })
+        retention_path = os.path.splitext(out_path)[0] + "_retention.json"
+        with open(retention_path, "r", encoding="utf-8") as retention_file:
+            rendered_retention = json.load(retention_file)
+        reconciled_brief = reconcile_creative_brief(
+            {
+                "format": "reel",
+                "v4_brief": V4_REEL_BRIEF,
+                "rendered_by": "existing_v33_reel_pipeline",
+                "publishing_enabled": False,
+            },
+            rendered_retention,
+            out_path,
+            list(getattr(script, "lines", []) or []),
+            rendered_at=datetime.now().isoformat(timespec="seconds"),
+        )
+        save_json(brief_path, reconciled_brief)
         print("V4 CREATIVE BRIEF:", brief_path)
         print("\nOUTPUTS")
         print(f"Video:   {out_path}")
