@@ -56,6 +56,8 @@ on:
       - "v4_experiment_artifact_reconciliation.py"
       - "test_v4_experiment_artifact_reconciliation.py"
       - "v4_reel_hook_evidence.json"
+      - ".github/workflows/v4-local-experiment-generation.yml"
+      - ".github/workflows/v4-manual-facebook-collection.yml"
       - ".github/workflows/v4-performance-intelligence.yml"
   pull_request:
     branches:
@@ -91,6 +93,8 @@ on:
       - "v4_reel_hook_evidence.json"
       - "pixabay_acquisition_v4.py"
       - "test_pixabay_acquisition_v4.py"
+      - ".github/workflows/v4-local-experiment-generation.yml"
+      - ".github/workflows/v4-manual-facebook-collection.yml"
       - ".github/workflows/v4-performance-intelligence.yml"
   workflow_dispatch:
 
