@@ -104,9 +104,9 @@ CREATIVE_OPTIONS = {
             "visual": "dark cinematic portrait of a man completing a deliberate daily action; no bright paper or notebook surfaces",
             "visual_search_query": "Black man in dark cinematic workspace completing a deliberate task, low-key lighting, deep shadows, black and charcoal palette",
             "story_visual_queries": [
-                "Black man portrait in dark cinematic workspace, low-key lighting, deep shadows, black charcoal palette",
-                "Black man looking into mirror in dark cinematic room, contemplative low-key portrait, deep shadows",
-                "Black man completing a deliberate physical task in dark cinematic setting, low-key lighting, deep shadows, no paper notebook pen",
+                "Black man portrait, dark cinematic workspace, low-key lighting, deep shadows",
+                "Black man looking into mirror, dark cinematic portrait, low-key lighting",
+                "Black man working in dark cinematic setting, low-key light, deep shadows",
             ],
             "avoid_visual_tags": ["notebook", "paper", "pen", "writing", "journal"],
             "payoff": "A small completed action is stronger than a large unkept promise.",
