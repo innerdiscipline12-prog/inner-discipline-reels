@@ -50,8 +50,8 @@ def _story_relevance_reason(hit, role, avoid_tags=None):
     human = {"man", "men", "male", "gentleman", "guy"}
     completion_action = {
         "checklist", "check", "checking", "checked", "tick", "checkbox",
-        "mark", "marked", "task", "goal", "writing", "write", "journal",
-        "notebook", "pen",
+        "mark", "marked", "task", "goal", "work", "working", "training",
+        "exercise", "workout", "building", "walking", "running", "lifting",
     }
     if role in {"photo", "hook", "reflection"}:
         if not tags & human:
