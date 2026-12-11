@@ -108,6 +108,7 @@ CREATIVE_OPTIONS = {
                 "Black man looking into mirror in dark cinematic room, contemplative low-key portrait, deep shadows",
                 "Black man completing a deliberate physical task in dark cinematic setting, low-key lighting, deep shadows, no paper notebook pen",
             ],
+            "avoid_visual_tags": ["notebook", "paper", "pen", "writing", "journal"],
             "payoff": "A small completed action is stronger than a large unkept promise.",
             "cta": "Commit to one action before tonight.",
         },
@@ -171,20 +172,26 @@ def build_creative_briefs(store, *, min_sample=pi.DEFAULT_MIN_SAMPLE, selected_o
                 "cta": option["cta"],
             }
         else:
+            story_queries = option.get("story_visual_queries", [
+                "Black man journaling at desk, dark cinematic portrait, low-key light",
+                "Black man looking into mirror, contemplative dark cinematic portrait",
+                "Black man writing in journal at desk, close-up dark cinematic photography",
+            ])
+            avoid_visual_tags = option.get("avoid_visual_tags", [])
             structure = {
                 "frames": [
                     {"role": "hook", "text": option["hook"],
                      "visual_direction": option["visual"],
-                     "visual_search_query": option["story_visual_queries"][0],
-                     "avoid_visual_tags": ["notebook", "paper", "pen", "writing", "journal"]},
+                     "visual_search_query": story_queries[0],
+                     "avoid_visual_tags": avoid_visual_tags},
                     {"role": "reflection", "text": option["payoff"],
                      "visual_direction": option["visual"],
-                     "visual_search_query": option["story_visual_queries"][1],
-                     "avoid_visual_tags": ["notebook", "paper", "pen", "writing", "journal"]},
+                     "visual_search_query": story_queries[1],
+                     "avoid_visual_tags": avoid_visual_tags},
                     {"role": "action", "text": option["cta"],
                      "visual_direction": option["visual"],
-                     "visual_search_query": option["story_visual_queries"][2],
-                     "avoid_visual_tags": ["notebook", "paper", "pen", "writing", "journal"]},
+                     "visual_search_query": story_queries[2],
+                     "avoid_visual_tags": avoid_visual_tags},
                 ],
                 "interaction": "Use a poll or question sticker only when it directly matches the story prompt.",
                 "payoff": option["payoff"],
