@@ -34,6 +34,12 @@ class V4IntegrationPolicyTests(unittest.TestCase):
             "experiment_id": "exp-1", "eligible_for_publication": True,
         }))
 
+    def test_malformed_experiment_without_id_is_rejected(self):
+        self.assertIn(
+            "no experiment_id",
+            publication_block_reason({"is_experiment": True, "eligible_for_publication": False}),
+        )
+
     def test_eligibility_without_experiment_id_is_rejected(self):
         self.assertIn(
             "without an experiment_id",
