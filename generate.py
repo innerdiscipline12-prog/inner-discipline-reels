@@ -55,6 +55,7 @@ import performance_intelligence as performance_intelligence_v4
 import v4_creative_intelligence
 from v4_creative_provenance import build_actual_creative_provenance
 from v4_experiment_artifact_reconciliation import reconcile_creative_brief
+from v4_integration_policy import v4_generation_enabled
 
 
 # ================================================================
@@ -593,15 +594,28 @@ V4_REEL_HOOK_EVIDENCE_FILE = os.path.join(BASE_DIR, "v4_reel_hook_evidence.json"
 V4_EXPERIMENT_REGISTRY_FILE = os.path.join(
     OUTPUT_DIR, "v4_experiments", "experiment_registry.json"
 )
-PERFORMANCE_PROFILE_V4 = performance_intelligence_v4.build_generation_profile(
-    safe_load_json(PERFORMANCE_STORE_V4_FILE, {"schema_version": 1, "observations": []}),
-    format_name="reel",
+V4_GENERATION_ENABLED = v4_generation_enabled()
+if V4_GENERATION_ENABLED:
+    _v4_generation_store = safe_load_json(
+        PERFORMANCE_STORE_V4_FILE, {"schema_version": 1, "observations": []}
+    )
+    PERFORMANCE_PROFILE_V4 = performance_intelligence_v4.build_generation_profile(
+        _v4_generation_store, format_name="reel",
+    )
+    V4_CREATIVE_BUNDLE = v4_creative_intelligence.build_creative_briefs(
+        _v4_generation_store
+    )
+    V4_REEL_BRIEF = V4_CREATIVE_BUNDLE["briefs"]["reel"]
+else:
+    # Production V33 remains on its established scoring and creative inputs.
+    PERFORMANCE_PROFILE_V4 = {"mode": "disabled", "boosts": {}}
+    V4_CREATIVE_BUNDLE = {"briefs": {"reel": {}}}
+    V4_REEL_BRIEF = {}
+print(
+    "V4 GENERATION GUIDANCE:",
+    PERFORMANCE_PROFILE_V4.get("mode", "exploration"),
+    "(enabled)" if V4_GENERATION_ENABLED else "(disabled; V33-only mode)",
 )
-print("V4 GENERATION GUIDANCE:", PERFORMANCE_PROFILE_V4.get("mode", "exploration"))
-V4_CREATIVE_BUNDLE = v4_creative_intelligence.build_creative_briefs(
-    safe_load_json(PERFORMANCE_STORE_V4_FILE, {"schema_version": 1, "observations": []})
-)
-V4_REEL_BRIEF = V4_CREATIVE_BUNDLE["briefs"]["reel"]
 
 
 def auto_commit_state_files():
@@ -2013,15 +2027,18 @@ def build_retention_reel_script():
                         candidate_category,
                         PERFORMANCE_PROFILE_V33,
                     )
-                    + performance_intelligence_v4.candidate_adjustment(
-                        {
-                            "topic": candidate_category,
-                            "hook_family": hook_family(str(candidate).split("|")[0]),
-                            "creative_angle": V4_REEL_BRIEF.get("emotional_angle"),
-                            "visual": V4_REEL_BRIEF.get("visual_direction"),
-                            "cta": V4_REEL_BRIEF.get("structure", {}).get("cta"),
-                        },
-                        PERFORMANCE_PROFILE_V4,
+                    + (
+                        performance_intelligence_v4.candidate_adjustment(
+                            {
+                                "topic": candidate_category,
+                                "hook_family": hook_family(str(candidate).split("|")[0]),
+                                "creative_angle": V4_REEL_BRIEF.get("emotional_angle"),
+                                "visual": V4_REEL_BRIEF.get("visual_direction"),
+                                "cta": V4_REEL_BRIEF.get("structure", {}).get("cta"),
+                            },
+                            PERFORMANCE_PROFILE_V4,
+                        )
+                        if V4_GENERATION_ENABLED else 0.0
                     )
                 ),
             )
@@ -2058,15 +2075,18 @@ def build_retention_reel_script():
 
     v33_score = retention_candidate_score(lines, category, PERFORMANCE_PROFILE_V33)
     v33_hook_family = hook_family(lines[0] if lines else "")
-    v4_generation_adjustment = performance_intelligence_v4.candidate_adjustment(
-        {
-            "topic": category,
-            "hook_family": v33_hook_family,
-            "creative_angle": V4_REEL_BRIEF.get("emotional_angle"),
-            "visual": V4_REEL_BRIEF.get("visual_direction"),
-            "cta": V4_REEL_BRIEF.get("structure", {}).get("cta"),
-        },
-        PERFORMANCE_PROFILE_V4,
+    v4_generation_adjustment = (
+        performance_intelligence_v4.candidate_adjustment(
+            {
+                "topic": category,
+                "hook_family": v33_hook_family,
+                "creative_angle": V4_REEL_BRIEF.get("emotional_angle"),
+                "visual": V4_REEL_BRIEF.get("visual_direction"),
+                "cta": V4_REEL_BRIEF.get("structure", {}).get("cta"),
+            },
+            PERFORMANCE_PROFILE_V4,
+        )
+        if V4_GENERATION_ENABLED else 0.0
     )
     print("V4 GENERATION ADJUSTMENT:", round(v4_generation_adjustment, 3))
     v33_opening_score = opening_score(lines)
@@ -2245,6 +2265,10 @@ def apply_v4_experiment_variant(script, background_path):
     voice-pacing, and actual TTS gates on the proposed variant. A failed
     experiment falls back to the already-qualified control script.
     """
+    if not V4_GENERATION_ENABLED:
+        print("V4 EXPERIMENTS DISABLED: preserving ordinary V33 generation.")
+        return script
+
     registry = safe_load_json(
         V4_EXPERIMENT_REGISTRY_FILE, {"schema_version": 1, "experiments": []}
     )
@@ -4433,7 +4457,10 @@ def main():
     # V4 may alter only the hook family, and only when the actual V33 topic,
     # hook, visual asset and spoken CTA exactly match a registered seed.
     # The control has already passed V33 script and TTS preflight.
-    script = apply_v4_experiment_variant(script, bg)
+    if V4_GENERATION_ENABLED:
+        script = apply_v4_experiment_variant(script, bg)
+    else:
+        print("V4 EXPERIMENT EXECUTION DISABLED: V33 control retained.")
 
     date_str = datetime.now().strftime("%Y%m%d_%H%M%S")
     out_path = os.path.join(OUTPUT_DIR, f"reel_v33_{script.mode}_{script.category}_{date_str}_{RUN_ID}.mp4")
