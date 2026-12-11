@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 import pixabay_acquisition_v4 as acquisition
 import v4_creative_intelligence as creative
@@ -37,7 +37,12 @@ class PixabayAcquisitionTests(unittest.TestCase):
     @staticmethod
     def _image_bytes():
         stream = io.BytesIO()
-        Image.new("RGB", (900, 1400), (25, 20, 22)).save(stream, format="JPEG")
+        image = Image.new("RGB", (900, 1400), (18, 8, 12))
+        draw = ImageDraw.Draw(image)
+        for x in range(0, 900, 5):
+            shade = min(150, 18 + int(130 * x / 900))
+            draw.rectangle((x, 0, x + 4, 1400), fill=(shade, 12, 18))
+        image.save(stream, format="JPEG")
         return stream.getvalue()
 
     def _opener(self, request, timeout=0):
@@ -75,6 +80,29 @@ class PixabayAcquisitionTests(unittest.TestCase):
         self.assertTrue(Path(result["photo"]["path"]).is_file())
         self.assertEqual(len(list((self.root / "downloads").glob("*.jpg"))), 4)
         self.assertTrue(all(item["source"] == "Pixabay" for item in result["stories"]))
+
+    def test_skips_bright_flat_candidate_and_uses_next_qualified_image(self):
+        bright = io.BytesIO()
+        Image.new("RGB", (900, 1400), (235, 225, 215)).save(bright, format="JPEG")
+        bright_bytes = bright.getvalue()
+        dark_bytes = self.image_bytes
+
+        def opener(request, timeout=0):
+            return FakeResponse(bright_bytes if "bright.jpg" in request.full_url else dark_bytes)
+
+        hits = [
+            {"id": 11, "largeImageURL": "https://cdn.pixabay.com/bright.jpg",
+             "tags": "man portrait cinematic"},
+            {"id": 12, "largeImageURL": "https://cdn.pixabay.com/dark.jpg",
+             "tags": "man portrait cinematic"},
+        ]
+        used = set()
+        selected = acquisition._acquire_qualified_photo(
+            hits, used, "photo", self.root / "selected.jpg", opener
+        )
+        self.assertEqual(selected["pixabay_id"], 12)
+        self.assertEqual(used, {12})
+        self.assertTrue(selected["visual_quality"])
 
     def test_rejects_smoking_and_other_conflicting_visual_tags(self):
         unsafe = {"tags": "portrait male smoking cigarette nicotine"}
