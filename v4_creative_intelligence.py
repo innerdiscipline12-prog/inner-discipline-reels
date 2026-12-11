@@ -102,7 +102,7 @@ CREATIVE_OPTIONS = {
             "hook_family": "commitment",
             "hook": "ONE SMALL STANDARD. NO NEGOTIATION.",
             "visual": "minimal habit tracker; single marked task; cinematic close-up",
-            "visual_search_query": "dark cinematic close-up of a Black man's hand marking a paper checklist at a desk, low-key lighting, deep shadows, realistic photography",
+            "visual_search_query": "Black man hand marking checklist on dark desk, cinematic low-key photography",
             "payoff": "A small completed action is stronger than a large unkept promise.",
             "cta": "Commit to one action before tonight.",
         },
@@ -171,19 +171,19 @@ def build_creative_briefs(store, *, min_sample=pi.DEFAULT_MIN_SAMPLE, selected_o
                      "visual_search_query": option.get("story_visual_queries", [
                          "Black man journaling at desk, dark cinematic portrait, low-key light",
                          "Black man looking into mirror, contemplative dark cinematic portrait",
-                         "dark cinematic close-up of a Black man's hand marking a paper checklist at a desk, low-key lighting, deep shadows, realistic photography"
+                         "Black man hand marking checklist on dark desk, cinematic low-key photography"
                      ])[0]},
                     {"role": "reflection", "text": option["payoff"],
                      "visual_search_query": option.get("story_visual_queries", [
                          "Black man journaling at desk, dark cinematic portrait, low-key light",
                          "Black man looking into mirror, contemplative dark cinematic portrait",
-                         "dark cinematic close-up of a Black man's hand marking a paper checklist at a desk, low-key lighting, deep shadows, realistic photography"
+                         "Black man hand marking checklist on dark desk, cinematic low-key photography"
                      ])[1]},
                     {"role": "action", "text": option["cta"],
                      "visual_search_query": option.get("story_visual_queries", [
                          "Black man writing in journal at desk, close-up dark cinematic photography",
                          "Black man looking into mirror, contemplative dark cinematic portrait",
-                         "dark cinematic close-up of a Black man's hand marking a paper checklist at a desk, low-key lighting, deep shadows, realistic photography"
+                         "Black man hand marking checklist on dark desk, cinematic low-key photography"
                      ])[2]},
                 ],
                 "interaction": "Use a poll or question sticker only when it directly matches the story prompt.",
