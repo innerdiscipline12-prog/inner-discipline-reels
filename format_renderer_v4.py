@@ -247,8 +247,10 @@ def render_story(brief, output_dir, *, font_path, logo_path, background_paths):
         draw = ImageDraw.Draw(image)
         profile_box = _place_story_profile(image, font_path, logo_path)
         role = str(frame["role"]).upper()
+        # Reserve a small glyph/stroke allowance so measured text bounds,
+        # not only nominal font width, remain inside the horizontal safe area.
         font = _fit_font(draw, text.upper(), font_path, 94, 58,
-                         STORY_SIZE[0] - 2 * SAFE_X, 460, max_lines=4)
+                         STORY_SIZE[0] - 2 * (SAFE_X + 8), 460, max_lines=4)
         boxes = _draw_centered(draw, text.upper(), font, STORY_SIZE[1] * 0.48,
                                STORY_SIZE[0] - 2 * SAFE_X, line_gap=20, stroke=3)
         _assert_bounds(boxes, STORY_SIZE, STORY_SAFE_TOP, STORY_SAFE_BOTTOM)
