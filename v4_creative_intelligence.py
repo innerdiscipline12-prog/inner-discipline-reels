@@ -50,7 +50,7 @@ CREATIVE_OPTIONS = {
             "hook_family": "direct_statement",
             "hook": "STOP EXPLAINING. START OWNING.",
             "visual": "single black-and-red brutalist portrait graphic; strong negative space",
-            "visual_search_query": "man standing alone in dramatic urban architecture, cinematic portrait",
+            "visual_search_query": "Black man standing alone in dramatic urban architecture, cinematic low-key portrait",
             "payoff": "Progress starts when responsibility replaces explanation.",
             "cta": "Name one thing you will take responsibility for today.",
         },
@@ -60,7 +60,7 @@ CREATIVE_OPTIONS = {
             "hook_family": "reframe",
             "hook": "BUILD WHAT TIME CANNOT TAKE.",
             "visual": "minimal cinematic silhouette; architectural lines; restrained typography",
-            "visual_search_query": "solitary man against monumental concrete architecture, cinematic photo",
+            "visual_search_query": "Black man against monumental concrete architecture, dark cinematic photo",
             "payoff": "Slow progress is still progress when the work is consistent.",
             "cta": "Stay with the work that matters.",
         },
@@ -70,7 +70,7 @@ CREATIVE_OPTIONS = {
             "hook_family": "standard",
             "hook": "NOT EVERY DEMAND DESERVES ACCESS.",
             "visual": "solitary figure at a threshold; high contrast; uncluttered composition",
-            "visual_search_query": "man standing in doorway with dramatic natural light, realistic photography",
+            "visual_search_query": "Black man standing in doorway with dramatic low-key light, realistic photography",
             "payoff": "A clear boundary protects the priorities you chose.",
             "cta": "Protect one boundary without overexplaining.",
         },
@@ -82,7 +82,7 @@ CREATIVE_OPTIONS = {
             "hook_family": "question",
             "hook": "DAILY CHECK: DID YOU DO WHAT YOU SAID?",
             "visual": "journal and checklist; close framing; one clear focal point",
-            "visual_search_query": "dark cinematic portrait man journaling at desk, low-key light",
+            "visual_search_query": "Black man journaling at desk, dark cinematic portrait, low-key light",
             "payoff": "Your answer is evidence. Use it to choose the next action.",
             "cta": "Choose one promise and complete it today.",
         },
@@ -92,7 +92,7 @@ CREATIVE_OPTIONS = {
             "hook_family": "challenge",
             "hook": "READ THIS TWICE: YOU DO NOT HAVE TO REACT.",
             "visual": "quiet mirror scene; restrained lighting; calm negative space",
-            "visual_search_query": "man looking into mirror contemplative portrait, cinematic realistic photo",
+            "visual_search_query": "Black man looking into mirror, contemplative dark cinematic portrait",
             "payoff": "A pause gives your standards time to lead.",
             "cta": "Pause before your next difficult reply.",
         },
@@ -102,7 +102,7 @@ CREATIVE_OPTIONS = {
             "hook_family": "commitment",
             "hook": "ONE SMALL STANDARD. NO NEGOTIATION.",
             "visual": "minimal habit tracker; single marked task; cinematic close-up",
-            "visual_search_query": "hand checking checklist box",
+            "visual_search_query": "close-up of a man's hand checking a checklist box on a dark desk",
             "payoff": "A small completed action is stronger than a large unkept promise.",
             "cta": "Commit to one action before tonight.",
         },
@@ -169,21 +169,21 @@ def build_creative_briefs(store, *, min_sample=pi.DEFAULT_MIN_SAMPLE, selected_o
                 "frames": [
                     {"role": "hook", "text": option["hook"],
                      "visual_search_query": option.get("story_visual_queries", [
-                         "dark cinematic portrait man journaling at desk, low-key light",
-                         "man looking into mirror contemplative portrait, cinematic realistic photo",
-                         "hand checking checklist box"
+                         "Black man journaling at desk, dark cinematic portrait, low-key light",
+                         "Black man looking into mirror, contemplative dark cinematic portrait",
+                         "close-up of a man's hand checking a checklist box on a dark desk"
                      ])[0]},
                     {"role": "reflection", "text": option["payoff"],
                      "visual_search_query": option.get("story_visual_queries", [
-                         "dark cinematic portrait man journaling at desk, low-key light",
-                         "man looking into mirror contemplative portrait, cinematic realistic photo",
-                         "hand checking checklist box"
+                         "Black man journaling at desk, dark cinematic portrait, low-key light",
+                         "Black man looking into mirror, contemplative dark cinematic portrait",
+                         "close-up of a man's hand checking a checklist box on a dark desk"
                      ])[1]},
                     {"role": "action", "text": option["cta"],
                      "visual_search_query": option.get("story_visual_queries", [
-                         "man writing in journal at desk, close up cinematic photography",
-                         "man looking into mirror contemplative portrait, cinematic realistic photo",
-                         "hand checking checklist box"
+                         "Black man writing in journal at desk, close-up dark cinematic photography",
+                         "Black man looking into mirror, contemplative dark cinematic portrait",
+                         "close-up of a man's hand checking a checklist box on a dark desk"
                      ])[2]},
                 ],
                 "interaction": "Use a poll or question sticker only when it directly matches the story prompt.",
