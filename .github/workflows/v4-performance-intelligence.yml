@@ -63,39 +63,6 @@ on:
     branches:
       - main
       - v4-integration-candidate
-    paths:
-      - "performance_intelligence.py"
-      - "generate.py"
-      - "performance_baseline_v4.json"
-      - "performance_store_v4.json"
-      - "test_performance_intelligence.py"
-      - "v4_creative_intelligence.py"
-      - "daily_remix_v4.py"
-      - "daily_remix_runner_v4.py"
-      - "test_daily_remix_v4.py"
-      - "test_daily_remix_runner_v4.py"
-      - "weekly_review_v4.py"
-      - "test_weekly_review_v4.py"
-      - "test_v4_creative_intelligence.py"
-      - "format_renderer_v4.py"
-      - "test_format_renderer_v4.py"
-      - "v4_render_smoke.py"
-      - "v4_visual_quality.py"
-      - "test_v4_visual_quality.py"
-      - "v4_creative_provenance.py"
-      - "test_v4_creative_provenance.py"
-      - "v4_experiment_execution.py"
-      - "test_v4_experiment_execution.py"
-      - "v4_v33_experiment_integration.py"
-      - "test_v4_v33_experiment_integration.py"
-      - "v4_runtime_seed_planner.py"
-      - "test_v4_runtime_seed_planner.py"
-      - "v4_reel_hook_evidence.json"
-      - "pixabay_acquisition_v4.py"
-      - "test_pixabay_acquisition_v4.py"
-      - ".github/workflows/v4-local-experiment-generation.yml"
-      - ".github/workflows/v4-manual-facebook-collection.yml"
-      - ".github/workflows/v4-performance-intelligence.yml"
   workflow_dispatch:
 
 permissions:
