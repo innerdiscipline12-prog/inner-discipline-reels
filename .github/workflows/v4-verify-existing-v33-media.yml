@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - v4-performance-intelligence
+      - v4-integration-hardening
 
 permissions:
   actions: read
@@ -11,14 +12,14 @@ permissions:
 
 jobs:
   verify-existing-media:
-    if: contains(github.event.head_commit.message, '[verify-existing-v33]')
+    if: github.ref == 'refs/heads/v4-integration-hardening' && contains(github.event.head_commit.message, '[verify-existing-v33]')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Check out feature branch
         uses: actions/checkout@v4
         with:
-          ref: v4-performance-intelligence
+          ref: v4-integration-hardening
 
       - name: Set up Python
         uses: actions/setup-python@v5
