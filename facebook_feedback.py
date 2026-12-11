@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 
 import performance_intelligence as performance_intelligence_v4
 import experiment_tracker_v4
+from v4_integration_policy import v4_feedback_enabled
 
 GRAPH_API_VERSION = os.getenv("META_GRAPH_API_VERSION", "v27.0")
 GRAPH_BASE = f"https://graph.facebook.com/{GRAPH_API_VERSION}"
@@ -363,20 +364,25 @@ def collect():
     )
     save_json(HISTORY_FILE, updated)
 
-    # Feed the V4 store from the same Meta-API-backed records. Unknown metrics
-    # remain explicitly unavailable; this collector never fabricates them.
-    v4_store = performance_intelligence_v4.load_store(V4_STORE_FILE)
-    v4_ingested = performance_intelligence_v4.ingest_reel_history(updated, v4_store)
-    performance_intelligence_v4.save_store(V4_STORE_FILE, v4_store)
+    # V4 learning is a separate opt-in side effect. The established V33
+    # history collector remains functional, but production runs do not touch
+    # V4 stores or experiment state unless explicitly enabled.
+    v4_ingested = 0
+    v4_observations_total = 0
+    experiment_sync = {"status": "disabled"}
+    if v4_feedback_enabled():
+        v4_store = performance_intelligence_v4.load_store(V4_STORE_FILE)
+        v4_ingested = performance_intelligence_v4.ingest_reel_history(updated, v4_store)
+        performance_intelligence_v4.save_store(V4_STORE_FILE, v4_store)
 
-    # Join API-verified records to experiments only through explicit
-    # experiment_id metadata in the published-content registry.
-    experiment_registry = experiment_tracker_v4.load_registry(V4_EXPERIMENTS_FILE)
-    experiment_sync = experiment_tracker_v4.sync_facebook_results(
-        experiment_registry, v4_store, registry, updated
-    )
-    experiment_tracker_v4.save_registry(V4_EXPERIMENTS_FILE, experiment_registry)
-    performance_intelligence_v4.save_store(V4_STORE_FILE, v4_store)
+        # Join API-verified records only through explicit publication metadata.
+        experiment_registry = experiment_tracker_v4.load_registry(V4_EXPERIMENTS_FILE)
+        experiment_sync = experiment_tracker_v4.sync_facebook_results(
+            experiment_registry, v4_store, registry, updated
+        )
+        experiment_tracker_v4.save_registry(V4_EXPERIMENTS_FILE, experiment_registry)
+        performance_intelligence_v4.save_store(V4_STORE_FILE, v4_store)
+        v4_observations_total = len(v4_store.get("observations", []))
 
     summary = {
         "collected": collected,
@@ -385,7 +391,8 @@ def collect():
         "metric_warnings": metric_warnings,
         "history_records": len(updated),
         "v4_observations_ingested": v4_ingested,
-        "v4_observations_total": len(v4_store.get("observations", [])),
+        "v4_observations_total": v4_observations_total,
+        "v4_feedback_enabled": v4_feedback_enabled(),
         "experiment_sync": experiment_sync,
         "experiment_registry": V4_EXPERIMENTS_FILE,
         "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
