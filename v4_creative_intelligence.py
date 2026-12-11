@@ -103,6 +103,11 @@ CREATIVE_OPTIONS = {
             "hook": "ONE SMALL STANDARD. NO NEGOTIATION.",
             "visual": "dark cinematic portrait of a man completing a deliberate daily action; no bright paper or notebook surfaces",
             "visual_search_query": "Black man in dark cinematic workspace completing a deliberate task, low-key lighting, deep shadows, black and charcoal palette",
+            "story_visual_queries": [
+                "Black man portrait in dark cinematic workspace, low-key lighting, deep shadows, black charcoal palette",
+                "Black man looking into mirror in dark cinematic room, contemplative low-key portrait, deep shadows",
+                "Black man completing a deliberate physical task in dark cinematic setting, low-key lighting, deep shadows, no paper notebook pen",
+            ],
             "payoff": "A small completed action is stronger than a large unkept promise.",
             "cta": "Commit to one action before tonight.",
         },
@@ -116,9 +121,10 @@ def _choose_option(format_name, profile):
     for option in options:
         tags = {key: option[key] for key in pi.GENERATION_DIMENSIONS if key in option}
         ranked.append((pi.candidate_adjustment(tags, profile), option))
-    # Keep the default authored option when there is no qualifying evidence.
+    # The Story exploration default is the current dark-cinematic action concept.
+    # Keep the first authored option as the default for other formats.
     if profile.get("mode") != "evidence_based":
-        return options[0]
+        return options[-1] if format_name == "story" else options[0]
     ranked.sort(key=lambda item: (-item[0], item[1]["topic"]))
     return ranked[0][1]
 
@@ -168,23 +174,17 @@ def build_creative_briefs(store, *, min_sample=pi.DEFAULT_MIN_SAMPLE, selected_o
             structure = {
                 "frames": [
                     {"role": "hook", "text": option["hook"],
-                     "visual_search_query": option.get("story_visual_queries", [
-                         "Black man journaling at desk, dark cinematic portrait, low-key light",
-                         "Black man looking into mirror, contemplative dark cinematic portrait",
-                         "Black man writing in journal at desk, close-up dark cinematic photography"
-                     ])[0]},
+                     "visual_direction": option["visual"],
+                     "visual_search_query": option["story_visual_queries"][0],
+                     "avoid_visual_tags": ["notebook", "paper", "pen", "writing", "journal"]},
                     {"role": "reflection", "text": option["payoff"],
-                     "visual_search_query": option.get("story_visual_queries", [
-                         "Black man journaling at desk, dark cinematic portrait, low-key light",
-                         "Black man looking into mirror, contemplative dark cinematic portrait",
-                         "Black man writing in journal at desk, close-up dark cinematic photography"
-                     ])[1]},
+                     "visual_direction": option["visual"],
+                     "visual_search_query": option["story_visual_queries"][1],
+                     "avoid_visual_tags": ["notebook", "paper", "pen", "writing", "journal"]},
                     {"role": "action", "text": option["cta"],
-                     "visual_search_query": option.get("story_visual_queries", [
-                         "Black man writing in journal at desk, close-up dark cinematic photography",
-                         "Black man looking into mirror, contemplative dark cinematic portrait",
-                         "Black man writing in journal at desk, close-up dark cinematic photography"
-                     ])[2]},
+                     "visual_direction": option["visual"],
+                     "visual_search_query": option["story_visual_queries"][2],
+                     "avoid_visual_tags": ["notebook", "paper", "pen", "writing", "journal"]},
                 ],
                 "interaction": "Use a poll or question sticker only when it directly matches the story prompt.",
                 "payoff": option["payoff"],
