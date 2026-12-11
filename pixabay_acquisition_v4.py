@@ -89,6 +89,13 @@ def _acquire_qualified_photo(hits, used_ids, role, destination, opener, avoid_ta
     rejected = []
     for hit in hits:
         if _select_hit([hit], used_ids, role=role, avoid_tags=avoid_tags, required_tags_any=required_tags_any) is None:
+            reason = _hit_rejection_reason(hit)
+            if reason is None and role:
+                reason = _story_relevance_reason(
+                    hit, role, avoid_tags=avoid_tags,
+                    required_tags_any=required_tags_any,
+                )
+            rejected.append(reason or "metadata screening rejected candidate")
             continue
         try:
             asset = _download(hit, destination, opener)
