@@ -1,0 +1,72 @@
+name: V4 Verify Existing V33 Media
+
+on:
+  push:
+    branches:
+      - v4-performance-intelligence
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  verify-existing-media:
+    if: contains(github.event.head_commit.message, '[verify-existing-v33]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: v4-performance-intelligence
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install FFmpeg and Whisper
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          python -m pip install faster-whisper==1.1.1
+
+      - name: Download the already-generated V33 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: v4-local-v33-experiment
+          repository: ${{ github.repository }}
+          run-id: 48622566572
+          github-token: ${{ github.token }}
+          path: existing-artifact
+
+      - name: Verify the existing MP4 only (no generation)
+        id: verify
+        env:
+          HF_HOME: ${{ runner.temp }}/whisper-cache
+        run: |
+          set -euo pipefail
+          retention="$(find existing-artifact -type f -name '*_retention.json' -print -quit)"
+          if [ -z "$retention" ]; then
+            echo "Existing artifact has no retention JSON."
+            exit 1
+          fi
+          mp4="${retention%_retention.json}.mp4"
+          if [ ! -s "$mp4" ]; then
+            echo "Matching MP4 is missing or empty: $mp4"
+            exit 1
+          fi
+          echo "Existing MP4: $mp4"
+          echo "Existing retention: $retention"
+          python v4_media_acceptance.py --retention "$retention" --model tiny.en
+          echo "retention=$retention" >> "$GITHUB_OUTPUT"
+
+      - name: Preserve transcript and media acceptance report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v4-existing-v33-media-acceptance
+          path: existing-artifact/
+          if-no-files-found: error
+          retention-days: 30
