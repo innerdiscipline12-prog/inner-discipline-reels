@@ -44,7 +44,7 @@ def _hit_rejection_reason(hit):
 def _story_relevance_reason(hit, role):
     """Fail closed when Pixabay tags do not support the frame's visual meaning."""
     tags = _tag_tokens(hit)
-    human = {"man", "men", "male", "person", "people", "portrait", "face", "human", "woman"}
+    human = {"man", "men", "male", "gentleman", "guy"}
     completion_action = {
         "checklist", "check", "checking", "checked", "tick", "checkbox", "mark", "marked", "task", "goal"
     }
