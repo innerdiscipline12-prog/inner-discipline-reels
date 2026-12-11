@@ -1,0 +1,154 @@
+name: V4 Local V33 Experiment Generation
+
+on:
+  # Candidate-only guarded trigger. A marked push is the candidate-safe path;
+  # dispatch also requires explicit confirmation and the repository opt-in.
+  push:
+    branches:
+      - v4-integration-candidate
+  workflow_dispatch:
+    inputs:
+      confirm_generation:
+        description: "Explicitly authorize a fresh local V33 experiment generation"
+        required: true
+        type: boolean
+        default: false
+      max_attempts:
+        description: "Maximum fresh V33 controls to try before stopping"
+        required: true
+        type: choice
+        default: "1"
+        options:
+          - "1"
+
+permissions:
+  contents: read
+
+jobs:
+  local-experiment:
+    if: github.ref == 'refs/heads/v4-integration-candidate' && vars.V4_LOCAL_GENERATION_ENABLED == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.confirm_generation == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-v4-experiment]')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out integration candidate only
+        uses: actions/checkout@v4
+        with:
+          ref: v4-integration-candidate
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Install generator dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Install offline speech verification
+        run: python -m pip install faster-whisper==1.1.1 requests
+      - name: Generate and verify a local V33 variant
+        id: verify
+        env:
+          INNER_DISCIPLINE_AUTO_COMMIT_STATE: "false"
+          INNER_DISCIPLINE_V4_GENERATION_ENABLED: "true"
+          INNER_DISCIPLINE_STRICT_STATE_SEQUENCE: "false"
+          MAX_ATTEMPTS: ${{ inputs.max_attempts || '1' }}
+        run: |
+          set -euo pipefail
+          mkdir -p outputs
+          verified=""
+
+          for attempt in $(seq 1 "$MAX_ATTEMPTS"); do
+            echo "LOCAL V33 CONTROL ATTEMPT $attempt OF $MAX_ATTEMPTS"
+            python generate.py
+
+            retention="$(find outputs -maxdepth 1 -type f -name 'reel_v33_*_retention.json' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)"
+            if [ -z "$retention" ]; then
+              echo "No V33 retention metadata was produced."
+              continue
+            fi
+
+            if python - "$retention" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          retention_path = Path(sys.argv[1])
+          metadata = json.loads(retention_path.read_text(encoding="utf-8"))
+          execution = metadata.get("experiment_execution")
+          if not isinstance(execution, dict):
+              print("No controlled V4 variant in this V33 run.")
+              raise SystemExit(1)
+
+          experiment_id = execution.get("experiment_id")
+          if not experiment_id or metadata.get("experiment_id") != experiment_id:
+              print("Experiment ID does not agree between retention metadata and execution.")
+              raise SystemExit(1)
+          if execution.get("quality_gates_passed") is not True:
+              print("V33 quality gates are not recorded as passed.")
+              raise SystemExit(1)
+          if execution.get("eligible_for_publication") is not False:
+              print("Local-only variant must remain ineligible for publication.")
+              raise SystemExit(1)
+
+          control = execution.get("actual_control_combination") or {}
+          variant = execution.get("actual_variant_combination") or {}
+          dimensions = ("hook_family", "creative_angle", "visual", "cta")
+          changed = [name for name in dimensions if control.get(name) != variant.get(name)]
+          if changed != ["hook_family"]:
+              print("Expected exactly one changed dimension, got:", changed)
+              raise SystemExit(1)
+
+          provenance = metadata.get("actual_creative_provenance") or {}
+          rendered_dimensions = provenance.get("actual_experiment_dimensions") or {}
+          if rendered_dimensions != variant:
+              print("Rendered retention provenance does not match the registered variant dimensions.")
+              print("Rendered:", rendered_dimensions)
+              print("Variant: ", variant)
+              raise SystemExit(1)
+          if metadata.get("hook_family") != variant.get("hook_family"):
+              print("Top-level retention hook family does not match the variant.")
+              raise SystemExit(1)
+
+          base = retention_path.name[:-len("_retention.json")]
+          mp4_path = retention_path.with_name(base + ".mp4")
+          if not mp4_path.is_file() or mp4_path.stat().st_size <= 0:
+              print("Matching rendered MP4 is missing or empty:", mp4_path)
+              raise SystemExit(1)
+
+          gates = execution.get("quality_gate_evidence") or {}
+          if not gates.get("originality_passed") or not gates.get("voice_pacing_passed"):
+              print("Required originality or TTS/pacing evidence is missing.")
+              raise SystemExit(1)
+          print("VERIFIED LOCAL V33 EXPERIMENT:", experiment_id)
+          print("MP4:", mp4_path)
+          print("RETENTION:", retention_path)
+          print("CHANGED DIMENSION:", changed[0])
+          PY
+            then
+              verified="$retention"
+              break
+            fi
+          done
+
+          if [ -z "$verified" ]; then
+            echo "No evidence-backed V33 variant passed the artifact agreement check."
+            exit 1
+          fi
+
+          echo "Verified retention artifact: $verified"
+          echo "retention=$verified" >> "$GITHUB_OUTPUT"
+      - name: Verify rendered audio transcript and media durations
+        env:
+          HF_HOME: ${{ runner.temp }}/whisper-cache
+        run: |
+          set -euo pipefail
+          python v4_media_acceptance.py --retention "${{ steps.verify.outputs.retention }}" --model tiny.en
+      - name: Upload local V33 experiment evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v4-local-v33-experiment
+          path: outputs/
+          if-no-files-found: error
+          retention-days: 14
