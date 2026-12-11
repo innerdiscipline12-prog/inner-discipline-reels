@@ -97,7 +97,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
         self.assertIn("african", frames[2]["require_visual_tags_any"])
         self.assertIn("black", frames[2]["require_visual_tags_any"])
         self.assertNotIn("male", frames[2]["require_visual_tags_any"])
-        self.assertIn("dark cinematic", frames[2]["visual_search_query"])
+        self.assertIn("dark gym", frames[2]["visual_search_query"])
         self.assertLessEqual(len(frames[2]["visual_search_query"]), 100)
 
     def test_skips_bright_flat_candidate_and_uses_next_qualified_image(self):
@@ -140,7 +140,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
             dark_seated, "hook", avoid_tags=frames[0]["avoid_visual_tags"],
             required_tags_any=frames[0]["require_visual_tags_any"]))
         self.assertIn("seated", frames[0]["visual_search_query"])
-        self.assertIn("dark cinematic", frames[0]["visual_search_query"])
+        self.assertIn("dark gym", frames[0]["visual_search_query"])
 
     def test_story_action_rejects_camera_and_accepts_completed_task_visual(self):
         camera = {"tags": "camera lens photography equipment"}
@@ -178,7 +178,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
         ], set(), role="action", avoid_tags=avoid, required_tags_any=required)
         self.assertEqual(selected["id"], 33)
         self.assertIn("lifting weights", frames[2]["visual_search_query"])
-        self.assertIn("dark cinematic", frames[2]["visual_search_query"])
+        self.assertIn("dark gym", frames[2]["visual_search_query"])
 
     def test_story_action_rejects_isolated_hand_without_male_protagonist(self):
         hand_only = {"tags": "hand touch art symbolism"}

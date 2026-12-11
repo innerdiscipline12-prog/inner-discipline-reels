@@ -69,7 +69,7 @@ class CreativeIntelligenceTests(unittest.TestCase):
 
     def test_story_exploration_propagates_dark_cinematic_direction_to_each_frame(self):
         story = ci.build_creative_briefs({"observations": []})["briefs"]["story"]
-        self.assertIn("dark cinematic", story["visual_direction"])
+        self.assertIn("dark gym", story["visual_direction"])
         self.assertEqual(len(story["structure"]["frames"]), 3)
         for frame in story["structure"]["frames"]:
             self.assertEqual(frame["visual_direction"], story["visual_direction"])
@@ -84,7 +84,7 @@ class CreativeIntelligenceTests(unittest.TestCase):
             reflection["visual_search_query"],
             "African male hooded portrait, dark low-key cinematic lighting",
         )
-        self.assertIn("dark cinematic", action["visual_search_query"])
+        self.assertIn("dark gym", action["visual_search_query"])
         self.assertIn("lifting weights", action["visual_search_query"])
         self.assertIn("African man", action["visual_search_query"])
         self.assertNotIn("boxing", action["avoid_visual_tags"])
