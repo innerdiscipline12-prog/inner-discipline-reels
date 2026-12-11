@@ -1,11 +1,8 @@
 name: V4 Local V33 Experiment Generation
 
 on:
-  # Candidate-only guarded trigger. Generation requires BOTH an explicit
-  # dispatch confirmation (or a marked push) and a repository-level opt-in.
-  push:
-    branches:
-      - v4-integration-candidate
+  # Candidate-only manual trigger. No push event can start generation.
+  # Dispatch confirmation and a repository-level opt-in are both required.
   workflow_dispatch:
     inputs:
       confirm_generation:
@@ -20,15 +17,13 @@ on:
         default: "1"
         options:
           - "1"
-          - "2"
-          - "3"
 
 permissions:
   contents: read
 
 jobs:
   local-experiment:
-    if: github.ref == 'refs/heads/v4-integration-candidate' && vars.V4_LOCAL_GENERATION_ENABLED == 'true' && ((github.event_name == 'workflow_dispatch' && inputs.confirm_generation == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-v4-experiment]')))
+    if: github.ref == 'refs/heads/v4-integration-candidate' && github.event_name == 'workflow_dispatch' && inputs.confirm_generation == true && vars.V4_LOCAL_GENERATION_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
