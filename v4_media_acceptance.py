@@ -1,8 +1,8 @@
 """Independent media acceptance checks for local V33 experiment artifacts.
 
 This module does not import or modify V33 creative-generation logic. It measures
-the rendered media, transcribes the rendered audio with Whisper, compares the
-transcript to the recorded script, and writes an auditable acceptance report.
+rendered media, transcribes rendered audio with Whisper, compares the transcript
+to the recorded script, and writes an auditable acceptance report.
 """
 from __future__ import annotations
 
@@ -19,6 +19,15 @@ TTS_AUDIO_TOLERANCE_SECONDS = 0.20
 LINE_MATCH_THRESHOLD = 0.70
 HOOK_CTA_MATCH_THRESHOLD = 0.78
 OVERALL_MATCH_THRESHOLD = 0.82
+
+# These are pronunciation-equivalent spellings, not general fuzzy matches.
+# The script provenance remains authoritative for intended spelling/meaning.
+_HOMOPHONE_GROUPS = (
+    frozenset({"two", "to", "too"}),
+)
+_HOMOPHONE_CANONICAL = {
+    word: group for group in _HOMOPHONE_GROUPS for word in group
+}
 
 
 def _probe_media(mp4_path: Path) -> dict:
@@ -52,15 +61,69 @@ def _tokens(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", str(text or "").lower())
 
 
-def _ordered_token_coverage(expected: str, actual: str) -> float:
-    """Fraction of expected words found in order in the recognized transcript."""
+def _homophone_token_match(expected: str, actual: str) -> bool:
+    if expected == actual:
+        return True
+    expected_group = _HOMOPHONE_CANONICAL.get(expected)
+    return expected_group is not None and expected_group is _HOMOPHONE_CANONICAL.get(actual)
+
+
+def _ordered_token_match_stats(expected: str, actual: str) -> dict:
+    """Ordered token coverage, counting only explicit pronunciation equivalents."""
     expected_tokens = _tokens(expected)
     actual_tokens = _tokens(actual)
     if not expected_tokens:
-        return 0.0
-    matcher = SequenceMatcher(a=expected_tokens, b=actual_tokens, autojunk=False)
-    matched = sum(block.size for block in matcher.get_matching_blocks())
-    return matched / len(expected_tokens)
+        return {"literal_coverage": 0.0, "phonetic_coverage": 0.0, "homophone_substitutions": []}
+
+    # Dynamic-programming LCS preserves word order and prevents one recognized
+    # token from satisfying multiple expected tokens.
+    rows, cols = len(expected_tokens) + 1, len(actual_tokens) + 1
+    literal = [[0] * cols for _ in range(rows)]
+    phonetic = [[0] * cols for _ in range(rows)]
+    for i in range(1, rows):
+        for j in range(1, cols):
+            literal_match = expected_tokens[i - 1] == actual_tokens[j - 1]
+            phonetic_match = _homophone_token_match(expected_tokens[i - 1], actual_tokens[j - 1])
+            literal[i][j] = (
+                literal[i - 1][j - 1] + 1 if literal_match
+                else max(literal[i - 1][j], literal[i][j - 1])
+            )
+            phonetic[i][j] = (
+                phonetic[i - 1][j - 1] + 1 if phonetic_match
+                else max(phonetic[i - 1][j], phonetic[i][j - 1])
+            )
+
+    substitutions = []
+    i, j = len(expected_tokens), len(actual_tokens)
+    while i and j:
+        exp_word, got_word = expected_tokens[i - 1], actual_tokens[j - 1]
+        if exp_word == got_word:
+            i -= 1
+            j -= 1
+        elif _homophone_token_match(exp_word, got_word) and phonetic[i][j] == phonetic[i - 1][j - 1] + 1:
+            substitutions.append({
+                "expected": exp_word,
+                "recognized": got_word,
+                "match_type": "explicit_homophone",
+                "pronunciation_equivalent": True,
+            })
+            i -= 1
+            j -= 1
+        elif phonetic[i - 1][j] >= phonetic[i][j - 1]:
+            i -= 1
+        else:
+            j -= 1
+    substitutions.reverse()
+    return {
+        "literal_coverage": literal[-1][-1] / len(expected_tokens),
+        "phonetic_coverage": phonetic[-1][-1] / len(expected_tokens),
+        "homophone_substitutions": substitutions,
+    }
+
+
+def _ordered_token_coverage(expected: str, actual: str) -> float:
+    """Backward-compatible literal ordered-word coverage."""
+    return _ordered_token_match_stats(expected, actual)["literal_coverage"]
 
 
 def transcribe_audio(mp4_path: Path, model_size: str = "tiny.en") -> dict:
@@ -127,19 +190,22 @@ def verify_media(retention_path: Path, model_size: str = "tiny.en",
 
     line_results = []
     for index, expected in enumerate(script_lines):
-        coverage = _ordered_token_coverage(expected, transcript)
+        stats = _ordered_token_match_stats(expected, transcript)
         threshold = HOOK_CTA_MATCH_THRESHOLD if index in (0, len(script_lines) - 1) else LINE_MATCH_THRESHOLD
         line_results.append({
             "line_number": index + 1,
             "role": "hook" if index == 0 else ("cta" if index == len(script_lines) - 1 else "supporting"),
             "expected": expected,
-            "ordered_word_coverage": round(coverage, 4),
+            "ordered_word_coverage": round(stats["literal_coverage"], 4),
+            "phonetic_ordered_word_coverage": round(stats["phonetic_coverage"], 4),
+            "homophone_substitutions": stats["homophone_substitutions"],
             "threshold": threshold,
-            "passed": coverage >= threshold,
+            "passed": stats["phonetic_coverage"] >= threshold,
         })
 
     all_expected = " ".join(script_lines)
-    overall = _ordered_token_coverage(all_expected, transcript)
+    overall_stats = _ordered_token_match_stats(all_expected, transcript)
+    overall = overall_stats["phonetic_coverage"]
     speech_passed = (
         overall >= OVERALL_MATCH_THRESHOLD
         and all(item["passed"] for item in line_results)
@@ -164,13 +230,28 @@ def verify_media(retention_path: Path, model_size: str = "tiny.en",
         if predicted is not None else None
     )
     report = {
-        "schema_version": 1,
+        "schema_version": 2,
         "status": "passed" if speech_passed and tts_duration_passed else "failed",
         "audio_transcription_verified": speech_passed,
         "speech_overall_ordered_word_coverage": round(overall, 4),
+        "speech_overall_literal_word_coverage": round(overall_stats["literal_coverage"], 4),
+        "speech_overall_homophone_substitutions": overall_stats["homophone_substitutions"],
         "speech_line_checks": line_results,
         "transcription": transcript_data,
         "media_durations": media,
+        "speech_matching_policy": {
+            "literal_transcript_preserved": True,
+            "explicit_homophone_equivalence_only": True,
+            "homophone_groups": [sorted(group) for group in _HOMOPHONE_GROUPS],
+            "word_order_required": True,
+            "non_homophone_substitutions_allowed": False,
+            "thresholds_unchanged": {
+                "supporting_line": LINE_MATCH_THRESHOLD,
+                "hook_and_cta": HOOK_CTA_MATCH_THRESHOLD,
+                "overall": OVERALL_MATCH_THRESHOLD,
+            },
+            "note": "Homophone matches verify pronunciation only; verified script provenance determines intended spelling and meaning.",
+        },
         "duration_policy": {
             "audio_video_sync_tolerance_seconds": AV_SYNC_TOLERANCE_SECONDS,
             "tts_audio_tolerance_seconds": TTS_AUDIO_TOLERANCE_SECONDS,

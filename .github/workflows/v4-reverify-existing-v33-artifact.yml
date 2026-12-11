@@ -1,0 +1,58 @@
+name: V4 Reverify Existing V33 Artifact
+
+on:
+  push:
+    branches:
+      - v4-media-acceptance-homophone-fix
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  verify-existing-artifact-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out isolated acceptance-fix branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install media verification dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          python -m pip install faster-whisper==1.1.1 requests
+      - name: Download the already-generated V33 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: v4-local-v33-experiment
+          repository: ${{ github.repository }}
+          run-id: 48803424129
+          github-token: ${{ github.token }}
+          path: existing-artifact
+      - name: Reverify existing MP4 only (no generation or publishing)
+        env:
+          HF_HOME: ${{ runner.temp }}/whisper-cache
+        run: |
+          set -euo pipefail
+          retention="$(find existing-artifact -type f -name '*_retention.json' -print -quit)"
+          if [ -z "$retention" ]; then
+            echo "Existing artifact has no retention JSON."
+            exit 1
+          fi
+          mp4="${retention%_retention.json}.mp4"
+          test -s "$mp4"
+          echo "Verifying existing MP4: $mp4"
+          python v4_media_acceptance.py --retention "$retention" --model tiny.en
+      - name: Preserve updated acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v4-existing-v33-homophone-reverification
+          path: existing-artifact/
+          if-no-files-found: error
+          retention-days: 30
