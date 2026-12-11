@@ -141,6 +141,7 @@ jobs:
           set -euo pipefail
           python v4_media_acceptance.py --retention "${{ steps.verify.outputs.retention }}" --model tiny.en
       - name: Upload local V33 experiment evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: v4-local-v33-experiment
