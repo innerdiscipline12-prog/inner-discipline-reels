@@ -69,7 +69,7 @@ class CreativeIntelligenceTests(unittest.TestCase):
 
     def test_story_exploration_propagates_dark_cinematic_direction_to_each_frame(self):
         story = ci.build_creative_briefs({"observations": []})["briefs"]["story"]
-        self.assertIn("dark gym", story["visual_direction"])
+        self.assertIn("dark cinematic", story["visual_direction"])
         self.assertEqual(len(story["structure"]["frames"]), 3)
         for frame in story["structure"]["frames"]:
             self.assertEqual(frame["visual_direction"], story["visual_direction"])

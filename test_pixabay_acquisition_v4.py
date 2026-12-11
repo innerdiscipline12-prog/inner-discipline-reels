@@ -140,7 +140,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
             dark_seated, "hook", avoid_tags=frames[0]["avoid_visual_tags"],
             required_tags_any=frames[0]["require_visual_tags_any"]))
         self.assertIn("seated", frames[0]["visual_search_query"])
-        self.assertIn("dark gym", frames[0]["visual_search_query"])
+        self.assertIn("dark cinematic", frames[0]["visual_search_query"])
 
     def test_story_action_rejects_camera_and_accepts_completed_task_visual(self):
         camera = {"tags": "camera lens photography equipment"}
