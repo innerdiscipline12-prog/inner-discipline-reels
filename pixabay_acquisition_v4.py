@@ -52,11 +52,10 @@ def _story_relevance_reason(hit, role, avoid_tags=None):
         if not tags & human:
             return f"{role} image lacks a human-centered subject"
     elif role == "action":
-        # Pixabay's tags are inconsistent about abstract action words. Require
-        # a visible actor/hand, enforce the explicit forbidden-tag constraints,
-        # and let the frame's short search query steer the action composition.
-        if not tags & (human | {"hand", "hands"}):
-            return "Story action image lacks a visible actor or hand"
+        # Story frames must feature the male protagonist, not an isolated hand
+        # or unrelated symbolic subject. The frame query supplies the action.
+        if not tags & human:
+            return "Story action image lacks a human male protagonist"
     return None
 
 
