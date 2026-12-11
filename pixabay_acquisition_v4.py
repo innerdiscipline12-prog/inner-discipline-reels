@@ -16,6 +16,8 @@ from urllib.error import HTTPError, URLError
 
 from PIL import Image
 
+from v4_visual_quality import inspect_source_image
+
 API_URL = "https://pixabay.com/api/"
 CACHE_TTL_SECONDS = 24 * 60 * 60
 MAX_DOWNLOAD_BYTES = 24 * 1024 * 1024
@@ -70,6 +72,32 @@ def _select_hit(hits, used_ids, role=None):
                 continue
         candidates.append(hit)
     return candidates[0] if candidates else None
+
+
+def _acquire_qualified_photo(hits, used_ids, role, destination, opener):
+    """Try ranked candidates until one passes both metadata and pixel screening."""
+    rejected = []
+    for hit in hits:
+        if _select_hit([hit], used_ids, role=role) is None:
+            continue
+        try:
+            asset = _download(hit, destination, opener)
+            visual = inspect_source_image(asset["path"], label=f"{role} candidate")
+        except (PixabayAcquisitionError, OSError, ValueError) as exc:
+            rejected.append(str(exc))
+            Path(destination).unlink(missing_ok=True)
+            continue
+        if not visual["passed"]:
+            rejected.append("; ".join(visual["failures"]))
+            Path(destination).unlink(missing_ok=True)
+            continue
+        used_ids.add(hit.get("id"))
+        asset["visual_quality"] = visual["metrics"]
+        return asset
+    detail = "; ".join(rejected[-4:]) if rejected else "no metadata-qualified candidates"
+    raise PixabayAcquisitionError(
+        f"No visually qualified {role} image found after screening {len(hits)} candidates: {detail}"
+    )
 
 
 class PixabayAcquisitionError(RuntimeError):
@@ -173,12 +201,9 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, cache_dir=None,
     assets = {}
     used_ids = set()
     photo_hits = _search(photo_query, "vertical", api_key, cache_dir, opener)
-    photo_hit = _select_hit(photo_hits, used_ids, role="photo")
-    if not photo_hit:
-        raise PixabayAcquisitionError(
-            "Pixabay returned no safe, usable photo-post image after tag screening.")
-    used_ids.add(photo_hit.get("id"))
-    assets["photo"] = _download(photo_hit, output_dir / "pixabay_photo.jpg", opener)
+    assets["photo"] = _acquire_qualified_photo(
+        photo_hits, used_ids, "photo", output_dir / "pixabay_photo.jpg", opener
+    )
 
     stories = []
     for index, frame in enumerate(frames, start=1):
@@ -187,12 +212,9 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, cache_dir=None,
             raise PixabayAcquisitionError(f"Story frame {index} has no visual search query.")
         role = str(frame.get("role", "")).strip().lower()
         hits = _search(query, "vertical", api_key, cache_dir, opener)
-        hit = _select_hit(hits, used_ids, role=role)
-        if not hit:
-            raise PixabayAcquisitionError(
-                f"Pixabay returned no safe, distinct, semantically relevant image for Story frame {index} ({role}).")
-        used_ids.add(hit.get("id"))
-        stories.append(_download(hit, output_dir / f"pixabay_story_{index:02d}.jpg", opener))
+        stories.append(_acquire_qualified_photo(
+            hits, used_ids, role, output_dir / f"pixabay_story_{index:02d}.jpg", opener
+        ))
 
     if len(stories) != 3 or len(used_ids) != 4:
         raise PixabayAcquisitionError("V4 acquisition must return four distinct Pixabay photos.")
