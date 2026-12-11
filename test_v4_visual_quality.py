@@ -20,7 +20,7 @@ class VisualQualityTests(unittest.TestCase):
         draw = ImageDraw.Draw(image)
         for x in range(0, size[0], 20):
             shade = min(150, 18 + int(130 * x / size[0]))
-            draw.rectangle((x, 0, x + 19, size[1]), fill=(shade, 12, 18))
+            draw.rectangle((x, 0, x + 19, size[1]), fill=(shade, int(shade * 0.72), int(shade * 0.58)))
         image.save(path)
         return path
 
