@@ -19,6 +19,7 @@ from PIL import Image
 from v4_visual_quality import MAX_ACTION_RED_SHARE, inspect_source_image
 
 API_URL = "https://pixabay.com/api/"
+PEXELS_API_URL = "https://api.pexels.com/v1/search"
 CACHE_TTL_SECONDS = 24 * 60 * 60
 MAX_DOWNLOAD_BYTES = 24 * 1024 * 1024
 
@@ -199,15 +200,22 @@ def _search(query, orientation, api_key, cache_dir, opener):
 
 def _download(hit, destination, opener):
     url = hit.get("largeImageURL") or hit.get("webformatURL")
+    provider = str(hit.get("provider") or "Pixabay")
     parsed = urllib.parse.urlparse(str(url or ""))
-    if parsed.scheme != "https" or not (parsed.hostname or "").endswith("pixabay.com"):
-        raise PixabayAcquisitionError("Pixabay returned an unexpected image host.")
+    host = (parsed.hostname or "").lower()
+    allowed = (
+        provider == "Pixabay" and (host == "pixabay.com" or host.endswith(".pixabay.com"))
+    ) or (
+        provider == "Pexels" and (host == "pexels.com" or host.endswith(".pexels.com"))
+    )
+    if parsed.scheme != "https" or not allowed:
+        raise PixabayAcquisitionError(f"{provider} returned an unexpected image host.")
     try:
         request = urllib.request.Request(url, headers={"User-Agent": "INNER-Discipline-V4/1.0"})
         with opener(request, timeout=35) as response:
             data = response.read(MAX_DOWNLOAD_BYTES + 1)
     except (HTTPError, URLError, TimeoutError, OSError) as exc:
-        raise PixabayAcquisitionError(f"Could not download selected Pixabay photo: {exc}") from exc
+        raise PixabayAcquisitionError(f"Could not download selected {provider} photo: {exc}") from exc
     if not data or len(data) > MAX_DOWNLOAD_BYTES:
         raise PixabayAcquisitionError("Selected Pixabay photo is empty or exceeds the size limit.")
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -224,17 +232,56 @@ def _download(hit, destination, opener):
         raise PixabayAcquisitionError(f"Selected Pixabay file is not a valid image: {exc}") from exc
     return {
         "path": str(destination),
-        "pixabay_id": hit.get("id"),
+        ("pixabay_id" if provider == "Pixabay" else "pexels_id"): hit.get("id"),
         "page_url": hit.get("pageURL"),
         "photographer": hit.get("user"),
+        "alt": hit.get("alt", ""),
         "tags": hit.get("tags", ""),
         "width": hit.get("imageWidth"),
         "height": hit.get("imageHeight"),
-        "source": "Pixabay",
+        "source": provider,
     }
 
 
-def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, cache_dir=None, opener=None):
+def _search_pexels(query, api_key, opener):
+    """Search Pexels and normalize results into the strict shared candidate schema."""
+    params = urllib.parse.urlencode({
+        "query": query, "orientation": "portrait", "size": "large", "per_page": 80,
+    })
+    request = urllib.request.Request(
+        f"{PEXELS_API_URL}?{params}",
+        headers={"Authorization": api_key, "User-Agent": "INNER-Discipline-V4/1.0"},
+    )
+    try:
+        with opener(request, timeout=25) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError) as exc:
+        raise PixabayAcquisitionError(f"Pexels search failed for '{query}': {exc}") from exc
+    photos = payload.get("photos")
+    if not isinstance(photos, list):
+        raise PixabayAcquisitionError("Pexels response did not contain a photos list.")
+    normalized = []
+    for photo in photos:
+        src = photo.get("src") or {}
+        image_url = src.get("large2x") or src.get("large") or src.get("original")
+        if not image_url:
+            continue
+        alt = str(photo.get("alt") or "")
+        normalized.append({
+            "id": f"pexels:{photo.get('id')}",
+            "largeImageURL": image_url,
+            "pageURL": photo.get("url"),
+            "user": photo.get("photographer"),
+            "tags": alt,
+            "alt": alt,
+            "imageWidth": photo.get("width"),
+            "imageHeight": photo.get("height"),
+            "provider": "Pexels",
+        })
+    return normalized
+
+
+def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=None, cache_dir=None, opener=None):
     """Acquire exactly one photo-post image and three distinct Story images.
 
     Raises rather than silently falling back when a configured key/API fails.
@@ -242,6 +289,7 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, cache_dir=None,
     api_key = api_key or os.environ.get("PIXABAY_API_KEY")
     if not api_key:
         raise PixabayAcquisitionError("PIXABAY_API_KEY is not configured.")
+    pexels_api_key = pexels_api_key or os.environ.get("PEXELS_API_KEY")
     opener = opener or urllib.request.urlopen
     output_dir = Path(output_dir)
     cache_dir = Path(cache_dir or output_dir.parent / ".pixabay_cache")
@@ -291,10 +339,25 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, cache_dir=None,
                 if hit_id not in seen_ids:
                     seen_ids.add(hit_id)
                     hits.append(hit)
+        # Pexels is a Story-3-only secondary source; it never relaxes metadata
+        # screening, pixel checks, download validation, or human visual review.
+        if role == "action" and pexels_api_key:
+            for pexels_query in (
+                "African man performing barbell deadlift",
+                "Black male athlete deadlifting barbell gym",
+                "man deadlifting barbell side view",
+            ):
+                try:
+                    for hit in _search_pexels(pexels_query, pexels_api_key, opener):
+                        if hit.get("id") not in seen_ids:
+                            seen_ids.add(hit.get("id"))
+                            hits.append(hit)
+                except PixabayAcquisitionError as exc:
+                    search_failures.append(str(exc))
         if not hits:
             detail = "; ".join(search_failures[-3:]) or "no candidates returned"
             raise PixabayAcquisitionError(
-                f"Pixabay returned no candidates for Story frame {index}: {detail}"
+                f"No candidates returned for Story frame {index}: {detail}"
             )
         stories.append(_acquire_qualified_photo(
             hits, used_ids, role, output_dir / f"pixabay_story_{index:02d}.jpg", opener,
@@ -304,6 +367,8 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, cache_dir=None,
         ))
 
     if len(stories) != 3 or len(used_ids) != 4:
-        raise PixabayAcquisitionError("V4 acquisition must return four distinct Pixabay photos.")
-    return {"photo": assets["photo"], "stories": stories, "source": "Pixabay",
-            "image_count": 4}
+        raise PixabayAcquisitionError("V4 acquisition must return four distinct photos.")
+    sources = sorted({asset["source"] for asset in [assets["photo"], *stories]})
+    return {"photo": assets["photo"], "stories": stories,
+            "source": sources[0] if len(sources) == 1 else "Mixed",
+            "sources": sources, "image_count": 4}
