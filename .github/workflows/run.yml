@@ -102,7 +102,7 @@ jobs:
       - name: Restore generator state
         if: ${{ github.event_name == 'push' || github.event_name == 'schedule' || github.event.inputs.script == 'generate' }}
         run: |
-          git fetch origin generator-state
+          git fetch origin refs/heads/generator-state:refs/remotes/origin/generator-state
           git checkout FETCH_HEAD -- series_state.json rotation_state.json used_lines_v3.json engine_state_v3.json hook_state.json performance_history_v33.json external_footage_cache.json external_footage_history.json
 
       - name: Run generate.py
