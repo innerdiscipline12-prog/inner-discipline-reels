@@ -403,37 +403,37 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=
                 required_action_tags_any=(sorted(DEADLIFT_ACTION_TAGS) if role == "action" else None),
             )
         except PixabayAcquisitionError as pixabay_error:
-            # Pexels is a Story-3-only fallback. It runs only after Pixabay
-            # candidates fail metadata, download, or pixel-quality screening.
-            if role != "action" or not pexels_api_key:
+            if role != "action":
                 raise
-            pexels_hits = []
-            pexels_failures = []
-            for pexels_query in (
-                "African man performing barbell deadlift",
-                "Black male athlete deadlifting barbell gym",
-                "man deadlifting barbell side view",
-            ):
-                try:
-                    pexels_hits.extend(_search_pexels(pexels_query, pexels_api_key, opener))
-                except PixabayAcquisitionError as exc:
-                    pexels_failures.append(str(exc))
-            if not pexels_hits:
-                detail = "; ".join(pexels_failures[-3:]) or "Pexels returned no candidates"
-                raise PixabayAcquisitionError(
-                    f"Pixabay failed Story 3 and Pexels fallback returned no candidates: {pixabay_error}; {detail}"
-                ) from pixabay_error
-            try:
-                story_asset = _acquire_qualified_photo(
-                    pexels_hits, used_ids, role,
-                    output_dir / f"pexels_story_{index:02d}.jpg", opener,
-                    avoid_tags=frame.get("avoid_visual_tags", []),
-                    required_tags_any=frame.get("require_visual_tags_any", []),
-                    required_action_tags_any=sorted(DEADLIFT_ACTION_TAGS),
-                )
-            except PixabayAcquisitionError as pexels_error:
+            fallback_errors = [str(pixabay_error)]
+            story_asset = None
+
+            # Optional Pexels remains non-blocking; no key is required for Openverse.
+            if pexels_api_key:
+                pexels_hits = []
+                for pexels_query in (
+                    "African man performing barbell deadlift",
+                    "Black male athlete deadlifting barbell gym",
+                    "man deadlifting barbell side view",
+                ):
+                    try:
+                        pexels_hits.extend(_search_pexels(pexels_query, pexels_api_key, opener))
+                    except PixabayAcquisitionError as exc:
+                        fallback_errors.append(str(exc))
+                if pexels_hits:
+                    try:
+                        story_asset = _acquire_qualified_photo(
+                            pexels_hits, used_ids, role,
+                            output_dir / f"pexels_story_{index:02d}.jpg", opener,
+                            avoid_tags=frame.get("avoid_visual_tags", []),
+                            required_tags_any=frame.get("require_visual_tags_any", []),
+                            required_action_tags_any=sorted(DEADLIFT_ACTION_TAGS),
+                        )
+                    except PixabayAcquisitionError as exc:
+                        fallback_errors.append(str(exc))
+
+            if story_asset is None:
                 openverse_hits = []
-                openverse_failures = []
                 for openverse_query in (
                     "African Black male deadlifting barbell",
                     "Black man deadlift barbell gym",
@@ -442,24 +442,24 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=
                     try:
                         openverse_hits.extend(_search_openverse(openverse_query, opener))
                     except PixabayAcquisitionError as exc:
-                        openverse_failures.append(str(exc))
-                if not openverse_hits:
-                    detail = "; ".join(openverse_failures[-3:]) or "Openverse returned no commercial-use candidates"
-                    raise PixabayAcquisitionError(
-                        f"Pixabay and optional Pexels failed Story 3; Openverse returned no candidates: {pixabay_error}; {pexels_error}; {detail}"
-                    ) from pexels_error
-                try:
-                    story_asset = _acquire_qualified_photo(
-                        openverse_hits, used_ids, role,
-                        output_dir / f"openverse_story_{index:02d}.jpg", opener,
-                        avoid_tags=frame.get("avoid_visual_tags", []),
-                        required_tags_any=frame.get("require_visual_tags_any", []),
-                        required_action_tags_any=sorted(DEADLIFT_ACTION_TAGS),
-                    )
-                except PixabayAcquisitionError as openverse_error:
-                    raise PixabayAcquisitionError(
-                        f"Pixabay, Pexels, and Openverse failed Story 3 qualification: {pixabay_error}; {pexels_error}; {openverse_error}"
-                    ) from openverse_error
+                        fallback_errors.append(str(exc))
+                if openverse_hits:
+                    try:
+                        story_asset = _acquire_qualified_photo(
+                            openverse_hits, used_ids, role,
+                            output_dir / f"openverse_story_{index:02d}.jpg", opener,
+                            avoid_tags=frame.get("avoid_visual_tags", []),
+                            required_tags_any=frame.get("require_visual_tags_any", []),
+                            required_action_tags_any=sorted(DEADLIFT_ACTION_TAGS),
+                        )
+                    except PixabayAcquisitionError as exc:
+                        fallback_errors.append(str(exc))
+
+            if story_asset is None:
+                raise PixabayAcquisitionError(
+                    "No source produced a visually qualified African male deadlift image: "
+                    + "; ".join(fallback_errors[-5:])
+                ) from pixabay_error
         stories.append(story_asset)
 
     if len(stories) != 3 or len(used_ids) != 4:
