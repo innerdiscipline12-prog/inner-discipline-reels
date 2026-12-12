@@ -134,7 +134,7 @@ def _acquire_qualified_photo(hits, used_ids, role, destination, opener, avoid_ta
                     required_tags_any=required_tags_any,
                     required_action_tags_any=required_action_tags_any,
                 )
-            rejected.append(reason or "metadata screening rejected candidate")
+            rejected.append(f"{hit.get('id')}: {reason or 'metadata screening rejected candidate'}")
             continue
         try:
             asset = _download(hit, destination, opener)
@@ -143,17 +143,17 @@ def _acquire_qualified_photo(hits, used_ids, role, destination, opener, avoid_ta
                 max_red_share=MAX_ACTION_RED_SHARE if role == "action" else None,
             )
         except (PixabayAcquisitionError, OSError, ValueError) as exc:
-            rejected.append(str(exc))
+            rejected.append(f"{hit.get('id')}: {exc}")
             Path(destination).unlink(missing_ok=True)
             continue
         if not visual["passed"]:
-            rejected.append("; ".join(visual["failures"]))
+            rejected.append(f"{hit.get('id')}: " + "; ".join(visual["failures"]))
             Path(destination).unlink(missing_ok=True)
             continue
         used_ids.add(hit.get("id"))
         asset["visual_quality"] = visual["metrics"]
         return asset
-    detail = "; ".join(rejected[-4:]) if rejected else "no metadata-qualified candidates"
+    detail = "; ".join(rejected if role == "action" else rejected[-4:]) if rejected else "no metadata-qualified candidates"
     raise PixabayAcquisitionError(
         f"No visually qualified {role} image found after screening {len(hits)} candidates: {detail}"
     )
