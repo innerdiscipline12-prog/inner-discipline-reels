@@ -259,8 +259,7 @@ def _search_openverse(query, opener):
     """Anonymous Openverse search; only commercial-use-compatible results."""
     params = urllib.parse.urlencode({
         "q": query, "license_type": "commercial",
-        "license": "cc0,by,by-sa,pdm", "filter_dead": "true",
-        "mature": "false", "aspect_ratio": "tall", "page_size": 20,
+        "filter_dead": "true", "mature": "false", "page_size": 20,
     })
     request = urllib.request.Request(
         f"{OPENVERSE_API_URL}?{params}",
@@ -435,9 +434,11 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=
             if story_asset is None:
                 openverse_hits = []
                 for openverse_query in (
-                    "African Black male deadlifting barbell",
-                    "Black man deadlift barbell gym",
-                    "African man deadlift exercise",
+                    "deadlift barbell",
+                    "deadlifting barbell gym",
+                    "black man deadlift",
+                    "African man deadlift",
+                    "Black male athlete deadlifting",
                 ):
                     try:
                         openverse_hits.extend(_search_openverse(openverse_query, opener))
@@ -457,7 +458,8 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=
 
             if story_asset is None:
                 raise PixabayAcquisitionError(
-                    "No source produced a visually qualified African male deadlift image: "
+                    "No source produced a visually qualified African male deadlift image. "
+                    f"Openverse returned {len(openverse_hits)} metadata candidates across broad searches. "
                     + "; ".join(fallback_errors[-5:])
                 ) from pixabay_error
         stories.append(story_asset)
