@@ -8,6 +8,7 @@ on:
       - v4-integration-hardening
       - v4-integration-candidate
       - v4-story-visual-propagation-fix
+      - v4-pixabay-diagnostics
     paths:
       - "performance_intelligence.py"
       - "generate.py"
@@ -93,16 +94,23 @@ jobs:
         run: python -m unittest -v test_v4_integration_policy.py test_facebook_publisher.py test_experiment_tracker_v4.py test_weekly_review_v4.py test_daily_remix_v4.py test_daily_remix_runner_v4.py test_performance_intelligence.py test_facebook_feedback.py test_v4_generation_validation.py test_v4_creative_intelligence.py test_format_renderer_v4.py test_pixabay_acquisition_v4.py test_v4_render_smoke.py test_v4_creative_provenance.py test_v4_experiment_execution.py test_v4_v33_experiment_integration.py test_v4_runtime_seed_planner.py test_v4_media_acceptance.py test_v4_visual_quality.py test_v4_experiment_artifact_reconciliation.py test_publishing_workflows.py
       # PR code is untrusted: do not expose the Pixabay credential to pull_request runs.
       # Visual acquisition remains available on trusted candidate-branch pushes.
+      - name: Diagnose fresh Pixabay Story action candidates (read-only)
+        if: github.event_name == 'push'
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+        run: python pixabay_diagnose_v4.py
       - name: Acquire, render, and validate reviewable photo and Story assets
         if: github.event_name == 'push'
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: python v4_render_smoke.py
       - name: Upload V4 visual review assets
-        if: github.event_name == 'push'
+        if: always() && github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
           name: inner-discipline-v4-visual-review
-          path: outputs/v4_smoke/
-          if-no-files-found: error
+          path: |
+            outputs/v4_smoke/
+            outputs/v4_pixabay_diagnostics/
+          if-no-files-found: warn
           retention-days: 14
