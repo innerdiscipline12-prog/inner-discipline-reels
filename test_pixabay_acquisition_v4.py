@@ -420,7 +420,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
                         "largeImageURL": "https://cdn.pixabay.com/non-african-deadlift.jpg",
                         "pageURL": "https://pixabay.com/photos/non-african-deadlift/",
                         "user": "Contributor",
-                        "tags": "man male deadlifting deadlift barbell gym",
+                        "tags": "deadlifting deadlift barbell gym",
                         "imageWidth": 900, "imageHeight": 1400,
                     }
                     return FakeResponse(json.dumps({"hits": [hit]}).encode())
