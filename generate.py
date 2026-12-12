@@ -26,7 +26,7 @@ import edge_tts
 
 from originality import assert_novel, retention_hook_score, select_novel_candidate
 from external_footage import acquire_external_footage
-from cover_quality import select_cover
+from cover_quality import assert_cover_exposure, select_cover, synchronize_title_with_cover
 from cover_intro import embed_cover_intro
 from background_validation import filter_decodable_videos
 from cinematic_engine import inspect_frames, apply_cinematic_grade as cinematic_grade
@@ -278,9 +278,10 @@ LOGO_OPACITY = 0.38
 LOGO_SIZE = 48
 LOGO_BOTTOM_MARGIN = 100
 
-COVER_LOGO_SIZE = 48
-COVER_DARKEN = 0.36
-COVER_BLUR_RADIUS = 18
+COVER_LOGO_SIZE = 128
+COVER_LOGO_OPACITY = 225
+COVER_DARKEN = 0.78
+COVER_BLUR_RADIUS = 10
 
 ZOOM_STRENGTH = 0.088
 SHAKE_STRENGTH = 2
@@ -3006,7 +3007,7 @@ def make_cinematic_cover_background(bg_path):
 
         arr = np.array(img).astype(np.float32)
         arr = (arr - 128) * 1.12 + 128
-        arr *= COVER_DARKEN
+        arr = arr * COVER_DARKEN + 14
         arr = np.clip(arr, 0, 255).astype(np.uint8)
 
         return Image.fromarray(arr).convert("RGB")
@@ -3052,7 +3053,7 @@ def draw_cover_text_on_image(img, cover_text):
         new_w = COVER_LOGO_SIZE
         new_h = int(COVER_LOGO_SIZE * aspect)
         logo = logo.resize((new_w, new_h), Image.LANCZOS)
-        logo.putalpha(150)
+        logo.putalpha(COVER_LOGO_OPACITY)
         img_rgba.paste(logo, ((W - new_w) // 2, H - new_h - LOGO_BOTTOM_MARGIN), logo)
 
     return img_rgba.convert("RGB")
@@ -3063,6 +3064,11 @@ def export_cover(script, out_path, bg_path=None):
     out = f"{base}_cover.png"
     img = make_cinematic_cover_background(bg_path) if bg_path else Image.new("RGB", (W, H), BLACK)
     img = draw_cover_text_on_image(img, script.cover)
+    exposure = assert_cover_exposure(img)
+    print(
+        "COVER EXPOSURE GATE: PASS "
+        f"(mean={exposure['mean_luma']:.1f}, p90={exposure['p90_luma']:.1f})"
+    )
     img.save(out, quality=95)
     return out
 
@@ -4169,6 +4175,7 @@ def main():
         recent=recent_cover_phrases,
     )
     script.cover = selected_cover
+    script.title = synchronize_title_with_cover(script)
     remember_rotation_item("recent_cover_quality_v1", selected_cover, 40)
     print("COVER QUALITY GATE: PASS")
     print("COVER WORD COUNT:", len(selected_cover.split()))
