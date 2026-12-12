@@ -41,7 +41,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
         draw = ImageDraw.Draw(image)
         for x in range(0, 900, 20):
             shade = min(150, 18 + int(130 * x / 900))
-            draw.rectangle((x, 0, x + 19, 1400), fill=(shade, int(shade * 0.72), int(shade * 0.58)))
+            draw.rectangle((x, 0, x + 19, 1400), fill=(shade, shade, shade))
         image.save(stream, format="JPEG")
         return stream.getvalue()
 
@@ -177,8 +177,11 @@ class PixabayAcquisitionTests(unittest.TestCase):
              "tags": lifting_action["tags"]},
         ], set(), role="action", avoid_tags=avoid, required_tags_any=required)
         self.assertEqual(selected["id"], 33)
-        self.assertIn("lifting weights", frames[2]["visual_search_query"])
-        self.assertIn("dark gym", frames[2]["visual_search_query"])
+        self.assertIn("deadlifting", frames[2]["visual_search_query"])
+        self.assertIn("dark industrial gym", frames[2]["visual_search_query"])
+        self.assertIn("unbranded", frames[2]["visual_search_query"])
+        self.assertIn("adidas", frames[2]["avoid_visual_tags"])
+        self.assertIn("logo", frames[2]["avoid_visual_tags"])
 
     def test_story_action_requires_specific_weightlifting_metadata_for_story_three(self):
         required = ["lifting", "lift", "weights", "weightlifting", "barbell", "dumbbell",
