@@ -264,17 +264,21 @@ class PixabayAcquisitionTests(unittest.TestCase):
         self.assertIsNotNone(acquisition._story_relevance_reason(male_actor, "action"))
         self.assertIsNone(acquisition._story_relevance_reason(deadlift_actor, "action"))
 
-    def test_story_action_requires_male_and_african_identity_metadata(self):
+    def test_story_action_requires_male_metadata_but_human_review_verifies_ethnicity(self):
         generic = {"tags": "woman female gym deadlifting deadlift"}
         male = {"tags": "man male gym deadlifting deadlift"}
         african_male = {"tags": "African Black man male gym deadlifting deadlift"}
         required = ["man", "male", "men"]
         self.assertIsNotNone(acquisition._story_relevance_reason(
             generic, "action", required_tags_any=required))
-        self.assertIsNotNone(acquisition._story_relevance_reason(
+        self.assertIsNone(acquisition._story_relevance_reason(
             male, "action", required_tags_any=required))
         self.assertIsNone(acquisition._story_relevance_reason(
             african_male, "action", required_tags_any=required))
+        self.assertIsNotNone(acquisition._story_relevance_reason(
+            generic, "action", required_tags_any=required))
+        self.assertIsNotNone(acquisition._story_relevance_reason(
+            {"tags": "man male portrait"}, "action", required_tags_any=required))
 
     def test_pexels_normalizes_action_metadata_and_restricts_download_host(self):
         payload = {
