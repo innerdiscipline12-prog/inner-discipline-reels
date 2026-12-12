@@ -1,5 +1,6 @@
 name: V4 Performance Intelligence Tests
 # Hardening branch checks include explicit V33/V4 isolation and publisher policy tests.
+# Diagnostic branch push validation: tests plus read-only Pixabay visual acquisition; no publishing.
 
 on:
   push:
