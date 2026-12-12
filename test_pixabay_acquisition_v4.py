@@ -60,7 +60,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
                 "tags": (
                     "man hand journal writing notebook" if "journal" in query or "journaling" in query else
                     "man portrait mirror" if "mirror" in query else
-                    "african man male lifting weights weightlifting gym fitness training black" if "lifting" in query or "weights" in query else
+                    "african man male deadlifting deadlift barbell gym fitness training black" if "deadlift" in query else
                     "african man male gym fitness training" if "athlete training gym" in query else
                     "african man male gym fitness training" if "training" in query or "workout" in query else
                     "man working portrait" if "working in dark cinematic" in query else
@@ -159,7 +159,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
         frames = self.bundle["briefs"]["story"]["structure"]["frames"]
         boxing = {"tags": "boxer kickboxer fist ufc fight male black boxing towel gloves"}
         static_pose = {"tags": "african man male black gym fitness exercise training"}
-        lifting_action = {"tags": "african man male black lifting weights weightlifting gym fitness training"}
+        lifting_action = {"tags": "african man male black deadlifting deadlift barbell gym fitness training"}
         avoid = frames[2]["avoid_visual_tags"]
         required = frames[2]["require_visual_tags_any"]
         self.assertIsNotNone(acquisition._story_relevance_reason(
@@ -199,14 +199,14 @@ class PixabayAcquisitionTests(unittest.TestCase):
 
         hits = [
             {"id": 5350078, "largeImageURL": "https://cdn.pixabay.com/red.jpg",
-             "tags": "african man male workout gym fitness lifting weights"},
+             "tags": "african man male workout gym fitness deadlifting deadlift barbell"},
             {"id": 99, "largeImageURL": "https://cdn.pixabay.com/neutral.jpg",
-             "tags": "african man male lifting weights barbell gym training"},
+             "tags": "african man male deadlifting deadlift barbell gym training"},
         ]
         selected = acquisition._acquire_qualified_photo(
             hits, set(), "action", self.root / "story3.jpg", opener,
             required_tags_any=["man", "male", "men"],
-            required_action_tags_any=["lifting", "weights", "barbell"],
+            required_action_tags_any=["deadlift", "deadlifting"],
         )
         self.assertEqual(selected["pixabay_id"], 99)
         self.assertLessEqual(
@@ -215,12 +215,11 @@ class PixabayAcquisitionTests(unittest.TestCase):
         )
 
     def test_story_action_requires_specific_weightlifting_metadata_for_story_three(self):
-        required = ["lifting", "lift", "weights", "weightlifting", "barbell", "dumbbell",
-                    "dumbbells", "squat", "squats", "deadlift", "deadlifting", "weightlifter"]
+        required = ["deadlift", "deadlifting"]
         male_portrait = {"tags": "african man male portrait black clothing"}
         generic_gym = {"tags": "african man male gym fitness training workout"}
         unrelated_task = {"tags": "man male checklist task writing"}
-        real_lift = {"tags": "african man male lifting weights barbell gym training"}
+        real_lift = {"tags": "african man male deadlifting deadlift barbell gym training"}
         for candidate in (male_portrait, generic_gym, unrelated_task):
             self.assertIsNotNone(acquisition._story_relevance_reason(
                 candidate, "action", required_tags_any=["man", "male", "men"],
@@ -229,10 +228,25 @@ class PixabayAcquisitionTests(unittest.TestCase):
             real_lift, "action", required_tags_any=["man", "male", "men"],
             required_action_tags_any=required))
 
+    def test_story_action_rejects_bicep_curl_and_generic_weightlifting_tags(self):
+        required = ["man", "male", "men"]
+        for tags in (
+            "african man male bicep curl weights gym",
+            "african man male weightlifting barbell gym",
+            "african man male dumbbell strength training",
+        ):
+            self.assertIsNotNone(acquisition._story_relevance_reason(
+                {"tags": tags}, "action", required_tags_any=required,
+                required_action_tags_any=["deadlift", "deadlifting"]))
+        deadlift = {"tags": "african man male deadlifting deadlift barbell gym"}
+        self.assertIsNone(acquisition._story_relevance_reason(
+            deadlift, "action", required_tags_any=required,
+            required_action_tags_any=["deadlift", "deadlifting"]))
+
     def test_action_candidate_ranking_prefers_specific_lifting_metadata(self):
         portrait = {"tags": "man male portrait"}
         generic = {"tags": "man male gym fitness training"}
-        lifting = {"tags": "man male lifting weights barbell gym strength training"}
+        lifting = {"tags": "man male deadlifting deadlift barbell gym strength training"}
         self.assertGreater(acquisition._metadata_relevance_score(lifting, "action"),
                            acquisition._metadata_relevance_score(generic, "action"))
         self.assertGreater(acquisition._metadata_relevance_score(generic, "action"),
