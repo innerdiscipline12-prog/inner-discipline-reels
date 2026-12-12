@@ -97,9 +97,18 @@ jobs:
           fi
       - run: pip install -r requirements.txt
 
+      # Restore the latest generator memory from its dedicated state branch.
+      # Main remains protected; only state JSON files are persisted outside production code.
+      - name: Restore generator state
+        if: ${{ github.event_name == 'push' || github.event_name == 'schedule' || github.event.inputs.script == 'generate' }}
+        run: |
+          git fetch origin refs/heads/generator-state:refs/remotes/origin/generator-state
+          git checkout FETCH_HEAD -- series_state.json rotation_state.json used_lines_v3.json engine_state_v3.json hook_state.json performance_history_v33.json external_footage_cache.json external_footage_history.json
+
       - name: Run generate.py
         if: ${{ github.event_name == 'push' || github.event_name == 'schedule' || github.event.inputs.script == 'generate' }}
         env:
+          STATE_BRANCH: generator-state
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
         run: python generate.py

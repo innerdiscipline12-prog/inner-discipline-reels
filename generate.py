@@ -643,11 +643,30 @@ def auto_commit_state_files():
         # GitHub Actions checks out pull requests in detached-HEAD mode unless
         # the workflow explicitly checks out the source branch. Push state to
         # that named branch so rotation/originality history survives the next run.
-        target_ref = os.getenv("GITHUB_HEAD_REF", "").strip() or os.getenv("GITHUB_REF_NAME", "").strip()
+        target_ref = os.getenv("STATE_BRANCH", "").strip() or os.getenv("GITHUB_HEAD_REF", "").strip() or os.getenv("GITHUB_REF_NAME", "").strip()
         if not target_ref:
             print("STATE ERROR: no target branch is available for persistence.")
             return False
 
+        # The dedicated state branch is a snapshot of the current main checkout plus
+        # this run's state changes. Use a lease-protected update; the generator
+        # workflow concurrency group prevents competing production state writers.
+        if os.getenv("STATE_BRANCH", "").strip():
+            push = subprocess.run(
+                ["git", "push", "--force-with-lease", "origin", f"HEAD:refs/heads/{target_ref}"],
+                cwd=BASE_DIR,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            print("STATE PUSH:", push.stdout.strip() or push.stderr.strip())
+            print("STATE PUSH RETURN CODE:", push.returncode)
+            if push.returncode == 0:
+                return True
+            print("STATE ERROR: lease-protected state-branch update failed; refusing to overwrite newer state.")
+            return False
+
+        # Legacy fallback for local/manual runs that do not configure STATE_BRANCH.
         # A concurrent repository update may advance the branch after checkout.
         # Rebase the state commit and retry instead of failing on a non-fast-forward push.
         for attempt in range(1, 4):
