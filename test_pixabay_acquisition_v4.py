@@ -387,6 +387,55 @@ class PixabayAcquisitionTests(unittest.TestCase):
             acquisition._download(bad, self.root / "bad.jpg",
                                   lambda request, timeout=0: FakeResponse(self.image_bytes))
 
+    def test_keyless_openverse_fallback_runs_after_pixabay_rejects_story_three(self):
+        image_id = "4bc43a04-ef46-4544-a0c1-63c63f56e276"
+        openverse_payload = {"results": [{
+            "id": image_id, "title": "African Black male deadlifting barbell",
+            "foreign_landing_url": "https://commons.wikimedia.org/wiki/File:deadlift.jpg",
+            "creator": "Photographer", "creator_url": "https://example.org/creator",
+            "license": "by", "license_version": "4.0",
+            "license_url": "https://creativecommons.org/licenses/by/4.0/",
+            "attribution": "Photo by Photographer, CC BY 4.0",
+            "source": "wikimedia", "width": 900, "height": 1400,
+            "tags": [{"name": "African"}, {"name": "Black"}, {"name": "man"},
+                     {"name": "deadlift"}, {"name": "barbell"}, {"name": "gym"}],
+        }]}
+        def opener(request, timeout=0):
+            url = request.full_url
+            if "api.openverse.org/v1/images/?" in url:
+                return FakeResponse(json.dumps(openverse_payload).encode())
+            if "api.openverse.org/v1/images/" in url:
+                return FakeResponse(self.image_bytes)
+            if "pixabay.com/api/?" in url:
+                parsed = __import__("urllib.parse", fromlist=["parse_qs"]).parse_qs(
+                    __import__("urllib.parse", fromlist=["urlparse"]).urlparse(url).query
+                )
+                query = parsed.get("q", [""])[0]
+                if "deadlift" in query.lower():
+                    hit = {
+                        "id": abs(hash(query)) % 100000 + 1,
+                        "largeImageURL": "https://cdn.pixabay.com/non-african-deadlift.jpg",
+                        "pageURL": "https://pixabay.com/photos/non-african-deadlift/",
+                        "user": "Contributor",
+                        "tags": "man male deadlifting deadlift barbell gym",
+                        "imageWidth": 900, "imageHeight": 1400,
+                    }
+                    return FakeResponse(json.dumps({"hits": [hit]}).encode())
+            return self._opener(request, timeout)
+
+        result = acquisition.acquire_v4_photos(
+            self.bundle, self.root / "openverse-fallback",
+            api_key="pixabay-test-key", cache_dir=self.root / "openverse-cache",
+            opener=opener,
+        )
+        action = result["stories"][2]
+        self.assertEqual(action["source"], "Openverse")
+        self.assertEqual(action["license"], "by")
+        self.assertEqual(action["openverse_id"], "openverse:" + image_id)
+        self.assertEqual(action["attribution"], "Photo by Photographer, CC BY 4.0")
+        self.assertEqual(result["image_count"], 4)
+        self.assertIn("Openverse", result["sources"])
+
     def test_missing_key_fails_closed(self):
         with patch.dict("os.environ", {}, clear=True):
             with self.assertRaises(acquisition.PixabayAcquisitionError):
