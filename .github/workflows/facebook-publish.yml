@@ -1,0 +1,201 @@
+name: INNER Discipline Facebook + Instagram Publisher V37
+
+on:
+  workflow_run:
+    workflows: ["Inner Discipline"]
+    types: [completed]
+    branches: [main]
+  push:
+    branches:
+      - feature/facebook-reels-publisher-v35
+      - feature/v36-daily-publishing-schedule
+      - feat/cover-to-publisher-v1
+
+concurrency:
+  group: inner-discipline-social-publisher
+  cancel-in-progress: false
+
+jobs:
+  publisher-tests:
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/feature/facebook-reels-publisher-v35' ||
+       github.ref == 'refs/heads/feature/v36-daily-publishing-schedule' ||
+       github.ref == 'refs/heads/feat/cover-to-publisher-v1')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install publisher dependencies
+        run: pip install -r requirements.txt
+      - name: Ensure ffmpeg is available
+        run: |
+          if command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -version
+          else
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
+      - name: Run isolated publisher tests
+        run: |
+          python -m py_compile facebook_publisher.py test_facebook_publisher.py instagram_publisher.py test_instagram_publisher.py cover_quality.py test_cover_quality.py cover_intro.py test_cover_intro.py
+          python -m unittest -v test_facebook_publisher.py test_instagram_publisher.py test_cover_quality.py test_cover_intro.py
+
+  publish:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      (
+        github.event.workflow_run.event == 'schedule' ||
+        (
+          github.event.workflow_run.event == 'workflow_dispatch' &&
+          contains(github.event.workflow_run.display_title, '[publish]')
+        )
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Download generated Reel artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: outputs
+          path: outputs
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install publisher dependencies
+        run: pip install -r requirements.txt
+      - name: Ensure ffmpeg is available
+        run: |
+          if command -v ffmpeg >/dev/null 2>&1; then
+            ffmpeg -version
+          else
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
+      - name: Test both publishers
+        run: |
+          python -m py_compile facebook_publisher.py test_facebook_publisher.py instagram_publisher.py test_instagram_publisher.py cover_intro.py test_cover_intro.py
+          python -m unittest -v test_facebook_publisher.py test_instagram_publisher.py test_cover_intro.py
+
+      - name: Enforce scheduled time or explicit manual approval
+        env:
+          GENERATOR_RUN_TITLE: ${{ github.event.workflow_run.display_title }}
+          GENERATOR_EVENT: ${{ github.event.workflow_run.event }}
+        run: |
+          python - <<'PY'
+          import os
+          import time
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+
+          title = os.environ.get("GENERATOR_RUN_TITLE", "")
+          event = os.environ.get("GENERATOR_EVENT", "")
+          if event == "workflow_dispatch" and "[publish]" in title:
+              print("Explicit manual publish approval detected; publishing immediately.")
+              raise SystemExit(0)
+          if " (47 2 * * *)" in title:
+              target_hour = 7
+          elif " (47 3 * * *)" in title:
+              target_hour = 8
+          else:
+              raise SystemExit(f"Unrecognized scheduled generator slot: {title!r}")
+
+          zone = ZoneInfo("Africa/Nairobi")
+          now = datetime.now(zone)
+          target = now.replace(hour=target_hour, minute=0, second=0, microsecond=0)
+
+          if now < target:
+              wait_seconds = (target - now).total_seconds()
+              print(
+                  f"Early start for {target_hour:02d}:00 EAT slot. "
+                  f"Waiting {wait_seconds:.0f} seconds until the target."
+              )
+              time.sleep(wait_seconds)
+              now = datetime.now(zone)
+              if now < target:
+                  raise SystemExit("Clock check failed: publisher is still before its target time.")
+          elif now > target:
+              late_seconds = (now - target).total_seconds()
+              print(
+                  f"Late start for {target_hour:02d}:00 EAT slot by "
+                  f"{late_seconds:.0f} seconds. User policy: publish immediately."
+              )
+          else:
+              print(f"Publisher reached the {target_hour:02d}:00 EAT target.")
+
+          print(f"Publishing gate passed at {now.isoformat(timespec='seconds')}")
+          PY
+
+      - name: Validate Facebook publishing credentials
+        continue-on-error: true
+        env:
+          FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+          FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
+        run: |
+          test -n "$FACEBOOK_PAGE_ID" || { echo "FACEBOOK_PAGE_ID secret is missing"; exit 1; }
+          test -n "$FACEBOOK_PAGE_ACCESS_TOKEN" || { echo "FACEBOOK_PAGE_ACCESS_TOKEN secret is missing"; exit 1; }
+
+      - name: Publish Reel to Facebook
+        id: publish_facebook
+        continue-on-error: true
+        env:
+          FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
+          FACEBOOK_PAGE_ACCESS_TOKEN: ${{ secrets.FACEBOOK_PAGE_ACCESS_TOKEN }}
+          META_GRAPH_API_VERSION: v27.0
+          VIDEO_PATH: ""
+        run: python facebook_publisher.py
+
+      - name: Publish Reel to Instagram
+        id: publish_instagram
+        continue-on-error: true
+        env:
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          INSTAGRAM_USER_ID: "17841480472742248"
+          META_GRAPH_API_VERSION: v27.0
+        run: python instagram_publisher.py
+
+      - name: Commit successful publication registries
+        if: always()
+        run: |
+          git config user.name "inner-discipline-publisher[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -f published_reels.json ]; then git add published_reels.json; fi
+          if [ -f published_instagram_reels.json ]; then git add published_instagram_reels.json; fi
+          if git diff --cached --quiet; then
+            echo "No new publication records to commit."
+          else
+            git commit -m "V37: register Facebook and Instagram Reel publications"
+            for attempt in 1 2 3; do
+              git pull --rebase origin main || { git rebase --abort || true; exit 1; }
+              if git push origin HEAD:main; then
+                exit 0
+              fi
+              sleep 3
+            done
+            echo "Could not push publication registry after three attempts."
+            exit 1
+          fi
+
+      - name: Mark run failed if either platform failed
+        if: always() && (steps.publish_facebook.outcome != 'success' || steps.publish_instagram.outcome != 'success')
+        run: |
+          echo "At least one platform did not confirm Reel publication."
+          echo "Facebook outcome: ${{ steps.publish_facebook.outcome }}"
+          echo "Instagram outcome: ${{ steps.publish_instagram.outcome }}"
+          exit 1

@@ -25,6 +25,19 @@ from moviepy.video.fx import all as vfx
 import edge_tts
 
 from originality import assert_novel, retention_hook_score, select_novel_candidate
+from external_footage import acquire_external_footage
+from cover_quality import select_cover
+from cover_intro import embed_cover_intro
+from background_validation import filter_decodable_videos
+from cinematic_engine import inspect_frames, apply_cinematic_grade as cinematic_grade
+from retention_engine import (
+    build_performance_profile,
+    hook_family,
+    is_swipe_risk_hook,
+    opening_score,
+    OPENING_SCORE_MIN,
+    retention_candidate_score,
+)
 
 
 # ================================================================
@@ -66,6 +79,9 @@ STATE_FILE = os.path.join(BASE_DIR, "engine_state_v3.json")
 SERIES_STATE_FILE = os.path.join(BASE_DIR, "series_state.json")
 ROTATION_STATE_FILE = os.path.join(BASE_DIR, "rotation_state.json")
 HOOK_STATE_FILE = os.path.join(BASE_DIR, "hook_state.json")
+PERFORMANCE_HISTORY_FILE = os.path.join(BASE_DIR, "performance_history_v33.json")
+EXTERNAL_FOOTAGE_CACHE_FILE = os.path.join(BASE_DIR, "external_footage_cache.json")
+EXTERNAL_FOOTAGE_HISTORY_FILE = os.path.join(BASE_DIR, "external_footage_history.json")
 
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 os.makedirs(TEMP_DIR, exist_ok=True)
@@ -381,6 +397,22 @@ AUTO_COMMIT_STATE = True
 # So the script fails loudly instead of silently repeating Day 2 / same background.
 STRICT_STATE_SEQUENCE = True
 
+# V33 RETENTION ENGINE
+RETENTION_V33_ENABLED = True
+RETENTION_SCORE_MIN = 4.0
+# Keep a margin under the existing 15s hard ceiling while allowing
+# natural controlled narration to breathe.
+RETENTION_TTS_PREFLIGHT_MAX_SECONDS = 15.0
+RETENTION_TTS_PREFLIGHT_MAX_ATTEMPTS = 5
+# Script selection has several independent hard gates (opening, originality,
+# retention and narration pacing). Give the selector enough fresh candidates
+# to satisfy all gates without weakening any threshold. TTS keeps its own
+# smaller retry budget because each attempt synthesizes audio.
+RETENTION_SCRIPT_QUALITY_MAX_ATTEMPTS = 20
+# No hard per-line audio cap: deliberate INNER Discipline pacing can contain
+# one longer sentence. The total Reel duration is the authoritative retention gate.
+RETENTION_MAX_LINE_AUDIO_SECONDS = None
+
 
 # ================================================================
 # STATE
@@ -532,11 +564,27 @@ def save_rotation_state(data):
     save_json(ROTATION_STATE_FILE, data)
 
 
+PERFORMANCE_PROFILE_V33 = build_performance_profile(
+    safe_load_json(PERFORMANCE_HISTORY_FILE, [])
+)
+
+
 def auto_commit_state_files():
-    """Persist generator memory on a dedicated branch; never push state to protected main."""
+    """
+    Commits state memory files back to GitHub.
+
+    If this fails, the next workflow run cannot know the next day or next background.
+    """
     if not AUTO_COMMIT_STATE:
         print("STATE COMMIT DISABLED.")
         return False
+
+    # PR builds are validation runs. Do not mutate the source branch with
+    # generated state, otherwise the state commit moves the PR head after
+    # checks finish and leaves the PR with stale/missing checks.
+    if os.getenv("GITHUB_EVENT_NAME", "").strip() == "pull_request":
+        print("STATE COMMIT SKIPPED: pull request validation run.")
+        return True
 
     files = [
         "series_state.json",
@@ -544,62 +592,102 @@ def auto_commit_state_files():
         "used_lines_v3.json",
         "engine_state_v3.json",
         "hook_state.json",
+        "performance_history_v33.json",
+        "external_footage_cache.json",
+        "external_footage_history.json",
     ]
+
     existing = [f for f in files if os.path.exists(os.path.join(BASE_DIR, f))]
     if not existing:
         print("STATE COMMIT: no state files found.")
         return False
 
-    snapshot = os.path.join(BASE_DIR, ".generator-state-snapshot")
-    worktree = os.path.join(BASE_DIR, ".generator-state-worktree")
     try:
-        os.makedirs(snapshot, exist_ok=True)
-        for name in existing:
-            shutil.copy2(os.path.join(BASE_DIR, name), os.path.join(snapshot, name))
-
         subprocess.run(["git", "config", "user.name", "github-actions[bot]"], cwd=BASE_DIR, check=False)
         subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], cwd=BASE_DIR, check=False)
-        fetch = subprocess.run(["git", "fetch", "origin", "generator-state"], cwd=BASE_DIR, text=True, capture_output=True, check=False)
-        if os.path.exists(worktree):
-            subprocess.run(["git", "worktree", "remove", "--force", worktree], cwd=BASE_DIR, text=True, capture_output=True, check=False)
 
-        if fetch.returncode == 0:
-            setup = subprocess.run(["git", "worktree", "add", worktree, "origin/generator-state"], cwd=BASE_DIR, text=True, capture_output=True, check=False)
-        else:
-            setup = subprocess.run(["git", "worktree", "add", "-b", "generator-state", worktree, "HEAD"], cwd=BASE_DIR, text=True, capture_output=True, check=False)
-        if setup.returncode != 0:
-            print("STATE ERROR: could not prepare generator-state worktree:", setup.stderr.strip())
-            return False
+        add = subprocess.run(
+            ["git", "add"] + existing,
+            cwd=BASE_DIR,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        print("STATE ADD:", add.stdout.strip() or add.stderr.strip() or "ok")
 
-        for name in existing:
-            shutil.copy2(os.path.join(snapshot, name), os.path.join(worktree, name))
-        subprocess.run(["git", "config", "user.name", "github-actions[bot]"], cwd=worktree, check=False)
-        subprocess.run(["git", "config", "user.email", "41898282+github-actions[bot]@users.noreply.github.com"], cwd=worktree, check=False)
-        subprocess.run(["git", "add"] + existing, cwd=worktree, check=False)
-        status = subprocess.run(["git", "status", "--porcelain"], cwd=worktree, text=True, capture_output=True, check=False)
+        status = subprocess.run(
+            ["git", "status", "--porcelain"] + existing,
+            cwd=BASE_DIR,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+
         if not status.stdout.strip():
             print("STATE COMMIT: no changes.")
             return True
 
-        commit = subprocess.run(["git", "commit", "-m", "Update generator state"], cwd=worktree, text=True, capture_output=True, check=False)
+        commit = subprocess.run(
+            ["git", "commit", "-m", "Update generator state"],
+            cwd=BASE_DIR,
+            text=True,
+            capture_output=True,
+            check=False,
+        )
         print("STATE COMMIT:", commit.stdout.strip() or commit.stderr.strip())
+
         if commit.returncode != 0:
             print("STATE ERROR: commit failed.")
             return False
 
-        push = subprocess.run(["git", "push", "origin", "HEAD:refs/heads/generator-state"], cwd=worktree, text=True, capture_output=True, check=False)
-        print("STATE PUSH:", push.stdout.strip() or push.stderr.strip())
-        if push.returncode != 0:
-            print("STATE ERROR: failed to persist state to generator-state.")
+        # GitHub Actions checks out pull requests in detached-HEAD mode unless
+        # the workflow explicitly checks out the source branch. Push state to
+        # that named branch so rotation/originality history survives the next run.
+        target_ref = os.getenv("GITHUB_HEAD_REF", "").strip() or os.getenv("GITHUB_REF_NAME", "").strip()
+        if not target_ref:
+            print("STATE ERROR: no target branch is available for persistence.")
             return False
-        return True
+
+        # A concurrent repository update may advance the branch after checkout.
+        # Rebase the state commit and retry instead of failing on a non-fast-forward push.
+        for attempt in range(1, 4):
+            pull = subprocess.run(
+                ["git", "pull", "--rebase", "origin", target_ref],
+                cwd=BASE_DIR,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            print(f"STATE REBASE ATTEMPT {attempt}:", pull.stdout.strip() or pull.stderr.strip() or "ok")
+            if pull.returncode != 0:
+                subprocess.run(["git", "rebase", "--abort"], cwd=BASE_DIR, check=False)
+                if attempt == 3:
+                    print("STATE ERROR: could not rebase generator state after three attempts.")
+                    return False
+                time.sleep(2)
+                continue
+
+            push = subprocess.run(
+                ["git", "push", "origin", f"HEAD:refs/heads/{target_ref}"],
+                cwd=BASE_DIR,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            print("STATE PUSH:", push.stdout.strip() or push.stderr.strip())
+            print("STATE PUSH RETURN CODE:", push.returncode)
+            if push.returncode == 0:
+                return True
+            if attempt < 3:
+                time.sleep(2)
+
+        print("STATE ERROR: GitHub did not save series_state.json or rotation_state.json.")
+        print("FIX: Check workflow write permissions, branch protection, and concurrent updates.")
+        return False
+
     except Exception as e:
         print(f"STATE AUTO-COMMIT FAILED: {e}")
         return False
-    finally:
-        if os.path.exists(worktree):
-            subprocess.run(["git", "worktree", "remove", "--force", worktree], cwd=BASE_DIR, text=True, capture_output=True, check=False)
-        shutil.rmtree(snapshot, ignore_errors=True)
 
 
 # ================================================================
@@ -619,8 +707,9 @@ PACING = {
     "attack": {"rate": "-4%", "pitch": "-35Hz", "chunk_size": 2, "gap": 0.16},
     "story": {"rate": "-11%", "pitch": "-40Hz", "chunk_size": 3, "gap": 0.22},
     "cold": {"rate": "-15%", "pitch": "-45Hz", "chunk_size": 3, "gap": 0.25},
-    # Retention engine needs a controlled but faster delivery to fit the short format.
-    "smart_cold": {"rate": "-2%", "pitch": "-45Hz", "chunk_size": 3, "gap": 0.12},
+    # Short-form narration uses a deliberately slower, more controlled delivery.
+    # Calm, deliberate delivery: shorter scripts plus real pauses between lines.
+    "smart_cold": {"rate": "-18%", "pitch": "-45Hz", "chunk_size": 2, "gap": 0.32},
 }
 
 
@@ -924,14 +1013,19 @@ VIRAL_RETENTION_BANK = {
         "mood": "dangerous",
         "cover_style": "mirror",
         "covers": [
-            "THE REAL REASON", "YOU ALREADY KNOW", "THE PRIVATE SLIP",
-            "WHAT YOU AVOID", "THE QUIET LIE", "YOU SAW IT",
-            "THE SAME PATTERN", "BEFORE IT BREAKS", "YOUR FIRST WARNING",
-            "THE HIDDEN CHOICE", "WHAT YOU PROTECT", "THE EXCUSE LOOP",
-            "YOU LET IT", "THE STANDARD DROPPED", "NO MORE HIDING",
-            "THE TRUTH STINGS", "YOUR NEXT MOVE", "STILL NEGOTIATING",
-            "THE REAL TRADE", "YOU KNOW WHY", "ONE SMALL CRACK",
-            "THE MOMENT BEFORE", "THE COSTLY HABIT", "THE WARNING SIGNS"
+            "YOU KNOW THIS ALREADY", "YOU FELT THE WARNING", "YOU KEEP NEGOTIATING",
+            "YOU'RE NOT CONFUSED", "YOU KNOW WHAT TO DO", "THE STANDARD SLIPPED",
+            "YOU WATCHED IT HAPPEN", "YOU CALLED IT TOMORROW", "YOU SAW IT COMING",
+            "YOU KEEP EXPLAINING", "YOU FELT THAT DROP", "YOU BROKE IT QUIETLY",
+            "YOU LET IT SLIDE", "YOU KNOW THE PATTERN", "YOU'RE AVOIDING IT",
+            "YOU SAID TOMORROW", "YOU KEEP MOVING IT", "YOU KNEW EARLIER",
+            "STOP CALLING IT CONFUSION", "THE EXCUSE IS FAMILIAR", "YOU KNOW THE TRADE",
+            "YOUR PATTERN IS SHOWING", "WHO BENEFITS FROM DELAY", "THE PROMISE YOU BROKE",
+            "YOU SAW THE SLIDE", "NO ONE HAD TO TELL YOU", "THE TRUTH GOT QUIET",
+            "YOU MADE ROOM FOR IT", "THE CHOICE WAS YOURS", "YOUR ROUTINE ANSWERED",
+            "YOU KEEP PROTECTING IT", "THE WARNING WAS ENOUGH", "YOU ALREADY CHOSE",
+            "WHAT ARE YOU DEFENDING", "THE LIE SOUNDS BETTER", "YOU KNOW THE PRICE",
+            "YOU LEFT THE DOOR OPEN", "YOU MADE IT NORMAL"
         ],
         "scripts": [
             ["YOU KNOW WHAT THIS IS.", "The problem is not information.", "You already saw the habit.", "You already felt the warning.", "You already knew the cost.", "The part you avoid is obedience.", "Especially when comfort gets loud.", "That is where discipline begins."],
@@ -958,14 +1052,17 @@ VIRAL_RETENTION_BANK = {
         "mood": "broken",
         "cover_style": "two_stage",
         "covers": [
-            "AND THEN?", "THE SECOND TEST", "AFTER THE PROMISE",
-            "WHEN IT FADES", "THE REAL TEST", "THE QUIET PART",
-            "NOT THE START", "WHERE IT BREAKS", "WHAT COMES NEXT",
-            "THE EMPTY WIN", "WHEN NOBODY WATCHES", "THE HARD RETURN",
-            "AFTER THE HIGH", "THE LAST EXCUSE", "THE NEXT REP",
-            "THE MOMENT AFTER", "WHEN IT'S BORING", "THE HIDDEN TEST",
-            "THE PART LEFT", "THE REPEAT TRAP", "THE REAL WORK",
-            "WHEN MOOD LEAVES", "THE PRIVATE PROOF", "STILL NOT DONE"
+            "THE HARDEST PART", "THE REAL PROBLEM", "THIS IS WHY",
+            "THIS IS THE PART", "THE PART YOU AVOID", "WHERE IT BREAKS",
+            "THE QUIET TRUTH", "THE FIRST CRACK", "THE REAL TEST",
+            "THE MOMENT YOU STOP", "WHAT MOST PEOPLE MISS", "THE PART THAT MATTERS",
+            "AFTER THE MOTIVATION", "WHEN THE NOVELTY DIES", "THE SECOND DECISION",
+            "WHAT HAPPENS NEXT", "THE TEST COMES LATER", "PROVE IT ON TUESDAY",
+            "WHEN NOBODY CHECKS", "THE ROUTINE REVEALS YOU", "THE QUIET SECOND HALF",
+            "THE WORK AFTER YES", "WHEN IT STOPS FEELING NEW", "THE MOMENT AFTER COMMITMENT",
+            "THE UNSEEN REPETITION", "THE PART AFTER PROMISES", "CONSISTENCY HAS A SOUND",
+            "THE DAY YOU DON'T FEEL IT", "WHAT REMAINS AFTER EXCITEMENT",
+            "WHEN THE FIRST WIN FADES", "THE BORING PART COUNTS"
         ],
         "scripts": [
             ["THE HARD PART STARTS HERE.", "Is not starting.", "Starting feels good.", "Starting gives you hope.", "Starting makes you feel changed.", "The hardest part is continuing.", "When nobody is watching.", "And no mood is helping."],
@@ -986,14 +1083,17 @@ VIRAL_RETENTION_BANK = {
         "mood": "broken",
         "cover_style": "consequence",
         "covers": [
-            "THE BILL COMES", "LATER COSTS MORE", "TIME TAKES BACK",
-            "THE PRICE RISES", "REGRET COMPOUNDS", "OPTIONS DISAPPEAR",
-            "THE COST WAITS", "YEARS GO MISSING", "SMALL THINGS SPREAD",
-            "THE DAMAGE GROWS", "COMFORT SENDS INVOICES", "DELAY LEAVES MARKS",
-            "THE EXIT SHRINKS", "THE FUTURE PAYS", "NOTHING STAYS FREE",
-            "THE LOSS ADDS", "THE PRICE HIDES", "ONE MORE DAY",
-            "SLOW DAMAGE WINS", "THE BILL ARRIVES", "YOU PAY LATER",
-            "TIME KEEPS SCORE", "THE YEARS LEAK", "THE CONSEQUENCE GROWS"
+            "LATER GETS EXPENSIVE", "WEAKNESS COMPOUNDS", "THE BILL ARRIVES",
+            "YEARS DISAPPEAR", "THE DAMAGE GROWS", "NOTHING STAYS SMALL",
+            "EXCUSES HAVE INTEREST", "TIME DOES NOT WAIT", "COMFORT HAS A COST",
+            "THE COST FINDS YOU",
+            "DELAY TAKES OPTIONS", "SMALL COSTS STACK UP", "THE PRICE OF LATER",
+            "YOUR FUTURE PAYS", "COMFORT SENDS A BILL", "THE INTEREST IS REAL",
+            "TIME COLLECTS QUIETLY", "ONE MORE EXCEPTION", "THE LOSS IS SLOW",
+            "REGRET STARTS HERE", "THE DAMAGE IS QUIET", "YOUR HABITS LEAVE RECEIPTS",
+            "THE COST KEEPS GROWING", "NO DEBT DISAPPEARS", "THE YEARS KEEP MOVING",
+            "YOU PAY IN TIME", "THE PRICE IS HIDDEN", "THE EXIT GETS NARROWER",
+            "EASY CHOICES ADD UP", "WHAT DELAY TAKES"
         ],
         "scripts": [
             ["DELAY GETS EXPENSIVE.", "Most people miss the cost.", "Because it does not arrive immediately.", "It arrives as a pattern.", "Then as a result.", "Then as a life.", "That delay is dangerous.", "That is why today matters."],
@@ -1009,6 +1109,52 @@ VIRAL_RETENTION_BANK = {
         ]
     }
 }
+
+# V33 compact retention reserve: pre-compressed candidates that preserve a
+# complete psychological arc. These prevent the long-form source bank from
+# collapsing into repeated three-line endings during consecutive generation.
+V33_COMPACT_RETENTION_ADDONS = {
+    "mirror": [
+        ["YOU KNOW THE COST.", "The habit keeps asking.", "You keep saying later.", "Later is becoming your life."],
+        ["YOUR STANDARD MOVED.", "Nobody forced the change.", "Comfort made the argument.", "You accepted it."],
+        ["YOU FELT THE WARNING.", "The pattern was visible.", "You delayed the correction.", "Now the habit feels normal."],
+        ["YOU KEEP PROTECTING IT.", "The excuse sounds reasonable.", "The result keeps exposing it.", "That is the pattern."],
+        ["YOU SAW THE SLIDE.", "One exception became easier.", "Then another followed.", "That is how standards fall."],
+        ["YOU KNOW THE ROUTINE.", "The same choice returns.", "The same result follows.", "Nothing changes without interruption."],
+        ["YOUR EXCUSE GOT BETTER.", "Your discipline did not.", "The words became convincing.", "The pattern stayed the same."],
+        ["YOU MADE ROOM FOR IT.", "First it was temporary.", "Then it became familiar.", "Familiar can still destroy standards."],
+        ["YOU BROKE YOUR WORD.", "Nobody else needed to know.", "You still recorded the choice.", "Trust starts there."],
+        ["YOU KNEW EARLIER.", "The first compromise was small.", "The second felt easier.", "That is what repetition does."],
+    ],
+    "two_stage_payoff": [
+        ["THE REAL TEST COMES LATER.", "Starting creates emotion.", "Repetition removes it.", "That is where proof begins."],
+        ["THE BORING PART COUNTS.", "Excitement cannot carry you.", "Systems have to.", "That is what discipline proves."],
+        ["THE SECOND DECISION MATTERS.", "The first one feels powerful.", "The next one feels ordinary.", "Ordinary is where standards live."],
+        ["WHEN NOBODY CHECKS.", "Your standard becomes visible.", "No applause can hide it.", "The choice still counts."],
+        ["THE FIRST WIN FADES.", "The routine remains.", "That is the real test.", "Keep the standard anyway."],
+        ["THE NOVELTY DIES.", "The goal is still there.", "The feeling is not.", "Now the work becomes real."],
+        ["THE PART AFTER YES.", "Promises feel powerful.", "Repetition makes them expensive.", "Proof is what remains."],
+        ["THE MOMENT AFTER COMMITMENT.", "Comfort starts negotiating.", "The standard must answer.", "That decision shapes identity."],
+        ["WHAT REMAINS AFTER EXCITEMENT.", "Your system.", "Your choices.", "Your repeated standard."],
+        ["THE DAY YOU DON'T FEEL IT.", "Nothing is wrong.", "The mood simply left.", "Discipline continues anyway."],
+    ],
+    "consequence": [
+        ["DELAY TAKES OPTIONS.", "One day feels harmless.", "Repeated delay narrows choices.", "That is the hidden cost."],
+        ["COMFORT LEAVES A BILL.", "The payment is delayed.", "The habit still charges you.", "Eventually you notice."],
+        ["REGRET STARTS SMALL.", "One avoided decision.", "One repeated excuse.", "Then the years look different."],
+        ["TIME COLLECTS QUIETLY.", "You can ignore the pattern.", "You cannot stop the clock.", "Choose accordingly."],
+        ["THE COST KEEPS GROWING.", "Small compromises stack.", "Stacked compromises become routine.", "Routine becomes direction."],
+        ["YOUR FUTURE PAYS.", "Every repeated delay borrows.", "Eventually the debt returns.", "Usually with fewer options."],
+        ["NOTHING STAYS HIDDEN.", "The habit leaves evidence.", "The result reveals it.", "Time makes the pattern obvious."],
+        ["EASY CHOICES ADD UP.", "One is rarely the danger.", "Repetition is.", "That is where weakness compounds."],
+        ["THE LOSS IS SLOW.", "That makes it easy to dismiss.", "But slow damage still accumulates.", "Notice the pattern early."],
+        ["WHAT DELAY TAKES.", "It takes time first.", "Then options.", "Eventually it takes trust."],
+    ],
+}
+
+for _category, _scripts in V33_COMPACT_RETENTION_ADDONS.items():
+    VIRAL_RETENTION_BANK[_category]["scripts"].extend(_scripts)
+
 
 
 SERIES_NAME = "30 DAYS OF INNER DISCIPLINE"
@@ -1670,6 +1816,109 @@ def cohere_retention_script(lines):
     return result
 
 
+def fit_inner_discipline_voice_lines(lines, max_words=21, max_lines=4, max_line_words=11):
+    """Compress a retention script without collapsing every candidate into the same three lines.
+
+    The old implementation repeatedly kept the hook plus the final two lines.
+    That made different source candidates converge on identical spoken scripts,
+    which then correctly triggered the originality gate. This selector keeps the
+    hook and payoff but chooses the most informative middle lines under the
+    narration budget.
+    """
+    selected = [str(line).strip() for line in lines if str(line).strip()]
+    if len(selected) > max_lines:
+        selected = [selected[0]] + selected[-(max_lines - 1):]
+
+    if len(selected) < 3:
+        raise ValueError("VOICE PACING REJECTED: script needs at least three complete lines.")
+
+    hook = selected[0]
+    payoff = selected[-1]
+    middle = selected[1:-1]
+
+    # Prefer complete, substantive middle thoughts. Short fragments are useful
+    # only when they carry a clear tension word or concrete meaning.
+    tension_terms = {
+        "cost", "warning", "standard", "comfort", "habit", "routine", "identity",
+        "pressure", "discipline", "truth", "proof", "result", "regret", "choice",
+        "excuse", "delay", "control", "future", "consequence", "respect", "drift",
+    }
+
+    def middle_score(line):
+        words = line.split()
+        low = line.lower()
+        score = 0.0
+        if len(words) >= 4:
+            score += 2.0
+        if len(words) >= 6:
+            score += 1.0
+        score += min(3.0, sum(1.0 for term in tension_terms if term in low))
+        # Reward language that adds information not already repeated by the hook
+        # or payoff.
+        anchor = set(clean_text(hook).lower().split()) | set(clean_text(payoff).lower().split())
+        unique = [w for w in words if w.lower().strip(".,!?") not in anchor]
+        score += min(2.0, len(unique) * 0.25)
+        return score
+
+    # Evaluate one- and two-middle-line combinations. This preserves more of
+    # the source's psychological arc than blindly dropping the second line.
+    candidates = []
+    for i, line in enumerate(middle):
+        combo = [hook, line, payoff]
+        candidates.append(combo)
+        for j in range(i + 1, len(middle)):
+            combo4 = [hook, line, middle[j], payoff]
+            candidates.append(combo4)
+
+    valid = []
+    for combo in candidates:
+        word_count = sum(len(line.split()) for line in combo)
+        if word_count > max_words or any(len(line.split()) > max_line_words for line in combo):
+            continue
+        # Reject standalone fragments that cannot carry the psychological arc.
+        if any(len(line.split()) <= 2 for line in combo[1:-1]):
+            continue
+        score = sum(middle_score(line) for line in combo[1:-1])
+        # Reward a four-line arc when it still fits the budget.
+        if len(combo) == 4:
+            score += 0.75
+        valid.append((score, word_count, combo))
+
+    if not valid:
+        # Fall back to the strongest three-line candidate, but still enforce
+        # the hard pacing limits.
+        best_middle = max(middle, key=middle_score)
+        combo = [hook, best_middle, payoff]
+        if sum(len(line.split()) for line in combo) > max_words:
+            raise ValueError(
+                f"VOICE PACING REJECTED: no complete 3-line form fits the {max_words}-word limit."
+            )
+        if any(len(line.split()) > max_line_words for line in combo):
+            raise ValueError(
+                f"VOICE PACING REJECTED: a narration line exceeds {max_line_words} words."
+            )
+        valid = [(middle_score(best_middle), sum(len(line.split()) for line in combo), combo)]
+
+    # Prefer the richest arc, then the version that uses more of the budget
+    # without exceeding it. This avoids systematically producing the shortest
+    # and most similar-looking scripts.
+    valid.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    result = valid[0][2]
+
+    if len(result) < 3 or len(result) > max_lines:
+        raise ValueError("VOICE PACING REJECTED: invalid narration line count.")
+    if any(len(line.split()) > max_line_words for line in result):
+        raise ValueError(
+            f"VOICE PACING REJECTED: a narration line exceeds {max_line_words} words."
+        )
+    word_count = sum(len(line.split()) for line in result)
+    if word_count > max_words:
+        raise ValueError(
+            f"VOICE PACING REJECTED: {word_count} words exceeds the {max_words}-word limit."
+        )
+    return result
+
+
 def build_retention_reel_script():
     """
     v31.2 SMART COMPLETION ENGINE.
@@ -1695,10 +1944,11 @@ def build_retention_reel_script():
     random.shuffle(remaining_categories)
     category_order = [preferred_category] + remaining_categories
     rotation = load_rotation_state()
-    recent_scripts = (
-        rotation.get("recent_smart_scripts_v32", [])[:30]
-        + rotation.get("recent_smart_final_scripts_v32", [])[:30]
-    )
+    # Keep source-candidate and final spoken-script histories separate.
+    # Comparing a long source against its shortened spoken form creates
+    # false near-duplicate hits from containment scoring and prematurely
+    # exhausts the candidate bank during consecutive generation.
+    recent_scripts = rotation.get("recent_smart_scripts_v32", [])[:30]
     selected_key = None
     concept = "general"
     novelty_score = 1.0
@@ -1708,7 +1958,13 @@ def build_retention_reel_script():
     for candidate_category in category_order:
         candidate_bank = VIRAL_RETENTION_BANK[candidate_category]
         candidate_options = candidate_bank["scripts"]
-        candidate_keys = [" | ".join(x) for x in candidate_options]
+        candidate_keys = [
+            " | ".join(x)
+            for x in candidate_options
+            if x and not is_swipe_risk_hook(x[0])
+        ]
+        if not candidate_keys:
+            continue
         try:
             selected_key, concept, novelty_score, _ = select_novel_candidate(
                 candidate_keys,
@@ -1716,7 +1972,11 @@ def build_retention_reel_script():
                 recent_concepts=rotation.get("recent_smart_concepts_v32", [])[:4],
                 max_similarity_threshold=0.42,
                 concept_window=3,
-                quality_fn=retention_hook_score,
+                quality_fn=lambda candidate: retention_candidate_score(
+                    candidate,
+                    candidate_category,
+                    PERFORMANCE_PROFILE_V33,
+                ),
             )
             category = candidate_category
             bank = candidate_bank
@@ -1725,7 +1985,7 @@ def build_retention_reel_script():
         except ValueError as exc:
             originality_error = exc
     if selected_key is None:
-        raise ValueError(f"V32 SCRIPT ORIGINALITY BLOCKED GENERATION: {originality_error}")
+        raise ValueError(f"V33 SCRIPT RETENTION/ORIGINALITY BLOCKED GENERATION: {originality_error}")
     selected_index = script_keys_index = [" | ".join(x) for x in script_options].index(selected_key)
     print("V32 SCRIPT NOVELTY:", round(novelty_score, 3), "CATEGORY:", category)
     # Keep the complete source script until we have selected the short cut.
@@ -1738,39 +1998,56 @@ def build_retention_reel_script():
     source_payoff = lines[-1] if lines else ""
     lines = vary_hook_v31_2(lines)
 
-    # Preserve the hook and a contiguous closing arc. The previous approach
-    # cherry-picked non-adjacent lines, creating broken grammar and lost context.
+    # Preserve the hook and a contiguous closing arc, but keep narration concise.
+    # Four short lines / 21 words leave room for a deliberate voice and pauses.
     original_lines = [str(line).strip() for line in lines if str(line).strip()]
-    if len(original_lines) > 5:
-        original_lines = [original_lines[0]] + original_lines[-4:]
+    try:
+        lines = fit_inner_discipline_voice_lines(original_lines)
+    except ValueError:
+        # Mark this candidate within the current run so a bounded retry explores
+        # a different script instead of selecting the same overlong candidate.
+        remember_rotation_item("recent_smart_scripts_v32", line_key(selected_key), 30)
+        raise
 
-    # Enforce a spoken-word budget without dropping the payoff or reordering the
-    # closing arc. Remove the earliest middle line only when the budget requires it.
-    if original_lines:
-        first_line = original_lines[0]
-        final_line = original_lines[-1] if len(original_lines) > 1 else ""
-        selected_lines = list(original_lines)
-        budget = 27
-        while len(selected_lines) > 3 and sum(len(line.split()) for line in selected_lines) > budget:
-            selected_lines.pop(1)
-        if sum(len(line.split()) for line in selected_lines) > budget and len(selected_lines) > 2:
-            selected_lines = [selected_lines[0]] + selected_lines[-2:]
-        lines = selected_lines
-    if len(lines) > 5:
-        lines = lines[:5]
+    v33_score = retention_candidate_score(lines, category, PERFORMANCE_PROFILE_V33)
+    v33_hook_family = hook_family(lines[0] if lines else "")
+    v33_opening_score = opening_score(lines)
+    print("V33 RETENTION SCORE:", round(v33_score, 3))
+    print("V33 OPENING SCORE:", round(v33_opening_score, 3))
+    print("V33 HOOK FAMILY:", v33_hook_family)
+    if v33_opening_score < OPENING_SCORE_MIN:
+        remember_rotation_item("recent_smart_scripts_v32", line_key(selected_key), 30)
+        raise ValueError(
+            f"V33 OPENING SCORE TOO LOW: {v33_opening_score:.2f} < "
+            f"{OPENING_SCORE_MIN:.2f}"
+        )
+    if v33_score < RETENTION_SCORE_MIN:
+        # Remember this rejected source candidate in the in-run rotation state.
+        # The next bounded retry must explore a different candidate instead of
+        # selecting the same low-scoring script repeatedly. State is persisted
+        # to GitHub only if a complete Reel is successfully generated.
+        remember_rotation_item("recent_smart_scripts_v32", line_key(selected_key), 30)
+        raise ValueError(
+            f"V33 RETENTION SCORE TOO LOW: {v33_score:.2f} < "
+            f"{RETENTION_SCORE_MIN:.2f}"
+        )
+
     # Strict cover gate: prefer category-matched covers, then search the whole
     # approved pool. Never use the old rotation helper's duplicate fallback.
     rotation = load_rotation_state()
     recent_covers = rotation.get("recent_smart_covers_v32", [])[:28]
     final_script_text = " | ".join(lines)
     rotation = load_rotation_state()
+    # Record the selected source candidate before validating its shortened,
+    # spoken form. If the final form is rejected as a near-duplicate, the next
+    # quality retry must not select this same source candidate again.
+    remember_rotation_item("recent_smart_scripts_v32", line_key(selected_key), 30)
     assert_novel(
         final_script_text,
         rotation.get("recent_smart_final_scripts_v32", [])[:30],
         label="spoken script",
         threshold=0.42,
     )
-    remember_rotation_item("recent_smart_scripts_v32", line_key(selected_key), 30)
     remember_rotation_item("recent_smart_final_scripts_v32", line_key(final_script_text), 30)
     if concept and concept != "general":
         remember_rotation_item("recent_smart_concepts_v32", concept, 12)
@@ -1799,6 +2076,10 @@ def build_retention_reel_script():
     print("V32.0 SCRIPT:", " | ".join(lines))
     script = Script(mode="smart_completion_engine_v31_2", category=category, mood=bank["mood"], cover=cover, title=f"{cover} | INNER DISCIPLINE", pacing="smart_cold", lines=lines)
     script.source_payoff = source_payoff
+    script.v33_retention_score = v33_score
+    script.v33_opening_score = v33_opening_score
+    script.v33_hook_family = v33_hook_family
+    script.v33_performance_samples = PERFORMANCE_PROFILE_V33.get("samples", 0)
     if not script.lines or script.lines[-1] != source_payoff:
         raise ValueError("V32 PAYOFF PRESERVATION FAILED: shortened script lost its original ending.")
     return apply_smart_pacing_v31_2(script)
@@ -1873,6 +2154,28 @@ def build_script():
     - fullscreen no-border reels
     """
     return build_retention_reel_script()
+
+
+def build_script_with_quality_retries(max_attempts=None):
+    """
+    Retry fresh script selection when post-processing causes a candidate to
+    fall below the retention/originality gates. Failed candidates are not
+    rendered and do not advance persisted rotation state.
+    """
+    attempts = max_attempts or RETENTION_SCRIPT_QUALITY_MAX_ATTEMPTS
+    last_error = None
+    for attempt in range(1, attempts + 1):
+        try:
+            candidate = build_script()
+            print(f"V33 SCRIPT QUALITY PREFLIGHT PASSED (attempt {attempt}/{attempts})")
+            return candidate
+        except ValueError as exc:
+            last_error = exc
+            print(f"V33 SCRIPT CANDIDATE REJECTED (attempt {attempt}/{attempts}): {exc}")
+    raise RuntimeError(
+        "V33 SCRIPT QUALITY PREFLIGHT FAILED: no candidate survived "
+        f"retention/originality checks after {attempts} attempts. Last error: {last_error}"
+    )
 
 
 # ================================================================
@@ -2016,7 +2319,10 @@ def choose_background_from_pool(pool, rotation_key):
     if not pool:
         return None
 
-    pool_sorted = sorted(list(set(pool)))
+    pool_sorted = filter_decodable_videos(pool)
+    if not pool_sorted:
+        print("NO DECODABLE BACKGROUNDS IN ROTATION POOL:", rotation_key)
+        return None
     data = load_rotation_state()
     cursor = data.get("background_cursor", {})
     recent_bg = data.get("recent_backgrounds", [])[:RECENT_BACKGROUND_BLOCK]
@@ -2099,7 +2405,7 @@ def choose_background_rotated(mood=None):
     If GitHub state does not persist, GITHUB_RUN_NUMBER still rotates backgrounds.
     This prevents the engine from getting stuck on only 2 clips.
     """
-    pool = get_background_pool(mood)
+    pool = filter_decodable_videos(get_background_pool(mood))
 
     print("BASE DIR:", BASE_DIR)
     print("BG ROOT:", BG_ROOT)
@@ -2420,6 +2726,30 @@ def make_logo_frame():
 
 def prepare_background(video_path, duration):
     bg = VideoFileClip(video_path)
+    # CINEMATIC ENGINE V1: inspect real source frames before any crop, grade or render.
+    # A failed source is rejected; the publishing pipeline must never receive it.
+    try:
+        sample_times = np.linspace(0.08, max(0.08, bg.duration - 0.08), 5)
+        source_frames = [
+            bg.get_frame(float(min(max(t, 0.0), max(0.0, bg.duration - 0.01))))
+            for t in sample_times
+        ]
+        inspection = inspect_frames(source_frames)
+        print(
+            "CINEMATIC SOURCE GATE:",
+            "PASS" if inspection["passed"] else "REJECT",
+            "SCORE:", inspection["score"],
+            "SAMPLES:", inspection["sample_count"],
+            "REASON:", inspection["reason"],
+        )
+        if not inspection["passed"]:
+            raise RuntimeError(
+                "CINEMATIC SOURCE GATE FAILED: refusing to render or publish "
+                "footage that does not meet the technical visual-quality floor."
+            )
+    except Exception:
+        bg.close()
+        raise
 
     ratio = bg.w / bg.h
     target = W / H
@@ -2451,13 +2781,15 @@ def make_vignette():
 
 
 def apply_cinematic_grade(frame):
-    f = frame.astype(np.float32)
-    f = (f - 128) * CINEMATIC_CONTRAST + 128
-    f = f + CINEMATIC_BRIGHTNESS + CINEMATIC_SHADOW_LIFT
-    gray = f.mean(axis=2, keepdims=True)
-    f = gray + (f - gray) * CINEMATIC_SATURATION
-    f = np.minimum(f, CINEMATIC_HIGHLIGHT_CAP)
-    return np.clip(f, 0, 255).astype(np.uint8)
+    # One consistent INNER Discipline film treatment on every rendered frame.
+    return cinematic_grade(
+        frame,
+        contrast=CINEMATIC_CONTRAST,
+        brightness=CINEMATIC_BRIGHTNESS,
+        saturation=CINEMATIC_SATURATION,
+        highlight_cap=CINEMATIC_HIGHLIGHT_CAP,
+        shadow_lift=CINEMATIC_SHADOW_LIFT,
+    )
 
 
 def add_film_grain(frame, t):
@@ -2664,43 +2996,14 @@ def make_cinematic_cover_background(bg_path):
         return Image.new("RGB", (W, H), BLACK)
 
 
-def cover_palette_for_text(cover_text):
-    """Stable palette rotation so neighboring covers do not all look identical."""
-    palettes = [
-        (ORANGE, WHITE),  # signature orange / white
-        (RED, WHITE),     # danger red / white
-        (RED, ORANGE),    # high-contrast red / orange
-        (WHITE, RED),     # white lead / red payoff
-        (ORANGE, RED),    # orange lead / red payoff
-    ]
-    import hashlib
-    digest = hashlib.sha256(clean_text(cover_text).upper().encode("utf-8")).digest()
-    return palettes[digest[0] % len(palettes)], digest[1] % 3
-
-
 def draw_cover_text_on_image(img, cover_text):
     img_rgba = img.convert("RGBA")
-    (lead_color, support_color), treatment = cover_palette_for_text(cover_text)
     band = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     band_draw = ImageDraw.Draw(band)
     band_draw.rectangle((0, int(H * 0.34), W, int(H * 0.70)), fill=(0, 0, 0, 92))
     img_rgba.alpha_composite(band)
 
     draw = ImageDraw.Draw(img_rgba)
-    accent = lead_color if treatment != 1 else support_color
-    bar_h = 7 if treatment == 2 else 5
-    bar_y = int(H * (0.315 if treatment == 0 else 0.705 if treatment == 1 else 0.325))
-    # Clamp coordinates to the actual image and use a plain rectangle.
-    # Pillow's rounded_rectangle raised "y1 must be greater than or equal to y0"
-    # in the GitHub Actions renderer, so keep this accent deliberately robust.
-    bar_y = max(0, min(bar_y, img_rgba.height - bar_h))
-    bar_x0 = max(0, min(int(W * 0.32), img_rgba.width - 1))
-    bar_x1 = max(bar_x0 + 1, min(int(W * 0.68), img_rgba.width))
-    draw.rectangle(
-        (bar_x0, bar_y, bar_x1, bar_y + bar_h - 1),
-        fill=accent + (225,),
-    )
-
     wc = len(clean_text(cover_text).split())
     font = load_font(178 if wc <= 2 else 136)
     lines = wrap_words(draw, cover_text, font, 940)
@@ -2718,12 +3021,9 @@ def draw_cover_text_on_image(img, cover_text):
 
         for wi, word in enumerate(words):
             raw = word.strip(".,?!:;\"'").upper()
-            if raw in DANGER_WORDS:
-                color = RED
-            else:
-                color = lead_color if wi == 0 else support_color
+            color = RED if raw in DANGER_WORDS else (ORANGE if wi == 0 else WHITE)
 
-            draw.text((x + 5, y + 6), word, font=font, fill=(0, 0, 0, 210), stroke_width=8, stroke_fill=(0, 0, 0, 255))
+            draw.text((x + 5, y + 6), word, font=font, fill=(0, 0, 0, 210))
             draw.text((x, y), word, font=font, fill=color + (255,), stroke_width=8, stroke_fill=(0, 0, 0, 255))
             x += int(widths[wi] + space)
 
@@ -2737,6 +3037,7 @@ def draw_cover_text_on_image(img, cover_text):
         img_rgba.paste(logo, ((W - new_w) // 2, H - new_h - LOGO_BOTTOM_MARGIN), logo)
 
     return img_rgba.convert("RGB")
+
 
 def export_cover(script, out_path, bg_path=None):
     base = os.path.splitext(out_path)[0]
@@ -3351,6 +3652,89 @@ def build_caption(script):
             "What you postpone does not always disappear. Sometimes it grows while you are busy convincing yourself there is still time.",
         ],
     }
+
+    # V34 caption reserve: the original 48-caption bank can be fully consumed by
+    # the persistent 60-item originality window. Keep a substantially larger,
+    # content-led reserve so strict novelty remains enabled without exhausting
+    # the generator after several consecutive days.
+    bank["mirror"].extend([
+        "A decision becomes a standard when you keep making it after the reason disappears.",
+        "Your private routine has a voice. It speaks through what you repeat without witnesses.",
+        "The habit you defend today may be the limit you regret tomorrow.",
+        "You do not need more pressure. You need fewer agreements with the version of you that keeps delaying.",
+        "Discipline gets clearer when you stop asking whether the task deserves your effort.",
+        "The strongest correction is often the one nobody sees because you made it before the mistake grew.",
+        "A private exception can become a public pattern if you keep granting it permission.",
+        "Your routine is not neutral. Every repeated choice is teaching you what to expect from yourself.",
+        "The easiest promise to break is the one you make when nobody can hold you accountable.",
+        "You learn your real standard by watching what survives inconvenience.",
+        "The habit does not need your approval once repetition has made it automatic.",
+        "Self-respect grows when your actions stop requiring an audience.",
+        "The choice that feels insignificant can become the rule your future has to live with.",
+        "You cannot outthink a pattern you keep rehearsing.",
+        "A stronger identity is built by removing the exits you always use when things get uncomfortable.",
+        "Your excuses may explain the moment, but your routine explains the direction.",
+        "The gap between knowing and changing is usually filled with one uncomfortable decision.",
+        "When the same weakness keeps getting another chance, the pattern is no longer accidental.",
+        "The quietest discipline is often the most important because nobody is there to reward it.",
+        "What you practice in private eventually becomes the behavior people recognize in public.",
+        "A standard earns its name when convenience stops deciding whether you keep it.",
+        "The person you become is shaped by the choices you repeat after the excitement is gone.",
+        "If you keep making room for the same weakness, eventually it will take the room.",
+        "Your future does not need another promise. It needs evidence from today's behavior.",
+    ])
+    bank["two_stage_payoff"].extend([
+        "The beginning gives you momentum. The ordinary days decide whether that momentum becomes character.",
+        "A plan feels powerful before it is tested. Repetition is where the plan becomes part of you.",
+        "The first week can prove intention. The weeks nobody celebrates prove commitment.",
+        "Motivation can open the door. A repeatable system is what keeps you walking through it.",
+        "The work changes when you stop needing each session to feel meaningful.",
+        "Consistency is built after the novelty disappears and the task becomes ordinary.",
+        "A decision creates direction. Repetition turns that direction into a life.",
+        "The goal matters, but the routine carrying you toward it matters every morning.",
+        "Progress becomes real when the action survives a day that gives you every reason to skip it.",
+        "You do not need a perfect streak. You need a reliable return to the standard.",
+        "The system earns trust when it works on the days your mood does not.",
+        "A disciplined life is less about dramatic effort and more about dependable returns.",
+        "The first result can excite you. The next repetition has to teach you who you are.",
+        "The work becomes durable when you can perform it without negotiating with yourself first.",
+        "A fresh start feels powerful. A boring continuation is what creates evidence.",
+        "Your process should not depend on feeling inspired enough to respect it.",
+        "The real upgrade is not doing more once. It is needing less persuasion to do what matters again.",
+        "When the action becomes ordinary, the identity behind it becomes stronger.",
+        "A standard becomes useful when it removes the daily debate over whether you will follow it.",
+        "Progress compounds when the behavior is simple enough to survive real life.",
+        "The promise gets you moving. The routine decides whether you arrive.",
+        "Reliable effort looks unimpressive in the moment and powerful in retrospect.",
+        "The strongest routine is the one you can repeat when nobody is impressed.",
+        "Keep the process alive long enough for your results to catch up with your discipline.",
+    ])
+    bank["consequence"].extend([
+        "A delayed decision does not stay still. Time keeps changing the price of what you avoid.",
+        "The cost of a weak routine is rarely paid in one dramatic moment. It accumulates quietly.",
+        "Repeated permission becomes a pattern, and patterns eventually become consequences.",
+        "What you ignore today can become the constraint you complain about tomorrow.",
+        "A small habit can redirect a life because repetition gives ordinary choices unusual power.",
+        "Avoiding discomfort has a cost when the avoided work keeps returning with less flexibility.",
+        "The longer you protect a bad pattern, the more normal it begins to feel.",
+        "A missed opportunity rarely arrives with a warning label. Sometimes it looks like another ordinary delay.",
+        "Comfort can hide the bill because the payment is spread across weeks, months, and years.",
+        "The result you dislike may be the accumulated answer to choices you stopped questioning.",
+        "Every shortcut teaches you something about what you are willing to trade for convenience.",
+        "The consequence of inconsistency is often invisible until someone else depends on your reliability.",
+        "A weak boundary becomes expensive when other people learn they can always negotiate it.",
+        "The longer a habit runs unchecked, the harder it becomes to remember that it was ever optional.",
+        "You can postpone the work, but you cannot postpone the effect of postponing it.",
+        "Some losses are created by what you repeatedly refuse to address.",
+        "A pattern becomes costly when it starts taking opportunities instead of merely taking time.",
+        "The future does not punish one imperfect day. It responds to the direction repeated days create.",
+        "What feels like a harmless exception can become the evidence your next decision uses.",
+        "The price of avoiding one hard conversation can be years of managing the same problem.",
+        "Small neglect is dangerous because it rarely demands attention until the damage is larger.",
+        "The habit you leave unchallenged gets stronger through practice, not permission.",
+        "Time makes repeated choices heavier because it gives them more chances to shape the outcome.",
+        "A consequence can arrive long after the decision that created it, but the connection is still there.",
+    ])
     if category not in bank:
         category = "mirror"
     rotation = load_rotation_state()
@@ -3381,11 +3765,13 @@ def build_caption(script):
     if caption_concept and caption_concept != "general":
         remember_rotation_item("recent_caption_concepts_v32", caption_concept, 12)
     print("V32 CAPTION CONCEPT:", caption_concept, "SIMILARITY:", round(caption_score, 3))
+    # Facebook recommends keeping captions to 2–3 relevant hashtags.
+    # Use exactly three during this 10-Reel test so the experiment is consistent.
     tags = pick_unique_rotated([
-        "#discipline #selfdiscipline #consistency #innerdiscipline #mentalstrength",
-        "#discipline #habits #standards #selfcontrol #growth",
-        "#discipline #routine #focus #mindset #selfrespect",
-        "#innerdiscipline #consistency #selfmastery #habits #growthmindset",
+        "#innerdiscipline #selfdiscipline #consistency",
+        "#innerdiscipline #discipline #selfcontrol",
+        "#innerdiscipline #consistency #mentalstrength",
+        "#innerdiscipline #selfmastery #habits",
     ], memory_key="recent_hashtags_v31_2", max_recent=4)
     print("CAPTION TYPE:", category)
     print("CAPTION:", cap)
@@ -3405,6 +3791,19 @@ def write_metadata(script, out_path, bg_path=None):
     with open(f"{base}_script.txt", "w", encoding="utf-8") as f:
         f.write("\n".join(script.lines))
 
+    retention_meta = {
+        "version": "V33",
+        "run_id": RUN_ID,
+        "category": getattr(script, "category", ""),
+        "hook_family": getattr(script, "v33_hook_family", hook_family(getattr(script, "lines", [""])[0])),
+        "retention_score": getattr(script, "v33_retention_score", None),
+        "predicted_duration": getattr(script, "smart_duration", None),
+        "performance_samples": getattr(script, "v33_performance_samples", 0),
+        "created_at": datetime.now().isoformat(timespec="seconds"),
+    }
+    with open(f"{base}_retention.json", "w", encoding="utf-8") as f:
+        json.dump(retention_meta, f, ensure_ascii=False, indent=2)
+
     return export_cover(script, out_path, bg_path)
 
 
@@ -3412,7 +3811,7 @@ def write_metadata(script, out_path, bg_path=None):
 # VIDEO BUILDER
 # ================================================================
 
-def build_video(script, bg_path, out_path):
+def build_video(script, bg_path, out_path, cover_path=None):
     voice_files = []
     audio_clips = []
     bg_clip = None
@@ -3430,7 +3829,11 @@ def build_video(script, bg_path, out_path):
         # duration varies slightly by line, so use compact but audible pauses
         # rather than relying on the visual timing estimate alone.
         cursor = 0.20 if short_retention_mode else 0.95
-        gap = 0.06 if short_retention_mode else random.uniform(SILENCE_GAP_MIN, SILENCE_GAP_MAX)
+        gap = (
+            PACING.get(script.pacing, {}).get("gap", 0.32)
+            if short_retention_mode
+            else random.uniform(SILENCE_GAP_MIN, SILENCE_GAP_MAX)
+        )
 
         print("Generating voice lines...")
         for i, line in enumerate(script.lines):
@@ -3574,6 +3977,10 @@ def build_video(script, bg_path, out_path):
         if bg_clip:
             bg_clip.close()
 
+        if not cover_path:
+            raise RuntimeError("Generated cover path is required to embed the Reel opening frame.")
+        embed_cover_intro(out_path, cover_path, fps=FPS, width=W, height=H)
+
         return True
 
     except Exception as e:
@@ -3603,12 +4010,50 @@ def build_video(script, bg_path, out_path):
                     pass
 
 
+
+def write_visual_source_metadata(bg_path, out_path):
+    """Write a source/creator/license sidecar for externally acquired footage."""
+    if not os.path.basename(str(bg_path)).startswith("external_"):
+        return None
+
+    provider_id = os.path.splitext(os.path.basename(str(bg_path)))[0]
+    history = safe_load_json(EXTERNAL_FOOTAGE_HISTORY_FILE, {"items": []})
+    match = None
+    for item in reversed(history.get("items", [])):
+        expected = "external_{}_{}.mp4".format(item.get("provider"), item.get("id"))
+        if expected == os.path.basename(str(bg_path)):
+            match = item
+            break
+
+    if not match:
+        print("V35 SOURCE METADATA WARNING: external clip has no matching usage-ledger entry.")
+        return None
+
+    source_path = os.path.splitext(out_path)[0] + "_visual_source.txt"
+    lines = [
+        "INNER Discipline — Visual source record",
+        "Provider: {}".format(match.get("provider", "")),
+        "Source: {}".format(match.get("source_url", "")),
+        "Creator: {}".format(match.get("creator", "")),
+        "Creator profile: {}".format(match.get("creator_url", "")),
+        "License: {}".format(match.get("license", "")),
+        "Search query: {}".format(match.get("query", "")),
+        "Source dimensions: {}x{}".format(match.get("width", 0), match.get("height", 0)),
+        "Source duration: {} seconds".format(match.get("duration", 0)),
+        "SHA-256: {}".format(match.get("sha256", "")),
+    ]
+    with open(source_path, "w", encoding="utf-8") as source_file:
+        source_file.write("\n".join(lines))
+    print("V35 VISUAL SOURCE RECORD:", source_path)
+    return source_path
+
+
 # ================================================================
 # MAIN
 # ================================================================
 
 def main():
-    print("\nINNER DISCIPLINE — SMART COMPLETION ENGINE v32.0")
+    print("\nINNER DISCIPLINE — SMART COMPLETION ENGINE v33 RETENTION ENGINE")
     print("=" * 64)
     print("RUN ID:", RUN_ID)
     print("SERIES STATE FILE:", SERIES_STATE_FILE)
@@ -3621,18 +4066,121 @@ def main():
     print("EBOOK ROOT:", EBOOK_ROOT)
     print("EBOOK SCREENSHOTS FOUND:", get_ebook_screenshot_pool())
 
-    script = build_script()
+    script = None
+
+    # V33.1: actual Edge TTS is the timing source of truth before rendering.
+    # Reject overlong candidates and ask the generator for a fresh original one.
+    # Never speed up, clip, or remove deliberate pacing.
+    for attempt in range(1, RETENTION_TTS_PREFLIGHT_MAX_ATTEMPTS + 1):
+        candidate = build_script_with_quality_retries()
+        candidate_files = []
+        try:
+            if getattr(candidate, "mode", "") == "smart_completion_engine_v31_2":
+                cursor = 0.20
+                gap = PACING.get(candidate.pacing, {}).get("gap", 0.12)
+                for i, line in enumerate(candidate.lines):
+                    vf = os.path.join(
+                        TEMP_DIR,
+                        f"preflight_{datetime.now().strftime('%H%M%S')}_"
+                        f"{i}_{random.randint(1000,9999)}.mp3"
+                    )
+                    candidate_files.append(vf)
+                    generate_voice(line, vf, candidate.pacing)
+                    probe = AudioFileClip(vf)
+                    dur = float(probe.duration)
+                    probe.close()
+                    if RETENTION_MAX_LINE_AUDIO_SECONDS is not None and dur > RETENTION_MAX_LINE_AUDIO_SECONDS:
+                        raise RuntimeError(
+                            f"line {i + 1} actual TTS is {dur:.2f}s; "
+                            f"line limit is {RETENTION_MAX_LINE_AUDIO_SECONDS:.2f}s"
+                        )
+                    cursor += dur + (gap if i < len(candidate.lines) - 1 else 0.08)
+
+                print(
+                    f"V33 ACTUAL TTS PREFLIGHT: {cursor:.2f}s "
+                    f"(attempt {attempt}/{RETENTION_TTS_PREFLIGHT_MAX_ATTEMPTS})"
+                )
+                if cursor > RETENTION_TTS_PREFLIGHT_MAX_SECONDS:
+                    raise RuntimeError(
+                        f"actual TTS duration {cursor:.2f}s exceeds the "
+                        f"{RETENTION_TTS_PREFLIGHT_MAX_SECONDS:.2f}s safety target"
+                    )
+
+            script = candidate
+            break
+        except RuntimeError as exc:
+            print(f"V33 TTS CANDIDATE REJECTED: {exc}")
+            if attempt == RETENTION_TTS_PREFLIGHT_MAX_ATTEMPTS:
+                raise RuntimeError(
+                    "V33 TTS PREFLIGHT FAILED: no candidate fit the "
+                    f"{RETENTION_TTS_PREFLIGHT_MAX_SECONDS:.2f}s safety target "
+                    f"after {RETENTION_TTS_PREFLIGHT_MAX_ATTEMPTS} attempts."
+                )
+            continue
+        finally:
+            for vf in candidate_files:
+                try:
+                    if os.path.exists(vf):
+                        os.remove(vf)
+                except OSError:
+                    pass
+
+    if script is None:
+        raise RuntimeError("V33 generation failed: no script survived retention/TTS preflight.")
+
+    # V1 cover gate: select concise, script-relevant 2–3 word cover copy.
+    cover_candidates = []
+    for cover_bank in (CONTENT, MEMBER_CONTENT, DAY7_CONTENT, VIRAL_RETENTION_BANK):
+        for cover_entry in cover_bank.values():
+            for cover_key in ("cover", "covers"):
+                values = cover_entry.get(cover_key, [])
+                if isinstance(values, list):
+                    cover_candidates.extend(str(value) for value in values)
+    cover_context = " ".join([
+        str(getattr(script, "category", "")),
+        str(getattr(script, "mood", "")),
+        str(getattr(script, "title", "")),
+        " ".join(getattr(script, "lines", [])),
+    ])
+    recent_cover_phrases = load_rotation_state().get("recent_cover_quality_v1", [])[:28]
+    selected_cover, cover_score = select_cover(
+        str(getattr(script, "cover", "")),
+        cover_candidates,
+        context=cover_context,
+        recent=recent_cover_phrases,
+    )
+    script.cover = selected_cover
+    remember_rotation_item("recent_cover_quality_v1", selected_cover, 40)
+    print("COVER QUALITY GATE: PASS")
+    print("COVER WORD COUNT:", len(selected_cover.split()))
+    print("COVER QUALITY SCORE:", round(cover_score, 1))
+    print("COVER SELECTED:", selected_cover)
 
     print("SELECTED MODE:", script.mode)
     print("SELECTED CATEGORY:", script.category)
     print("SELECTED MOOD:", script.mood)
+    print("V33 RETENTION SCORE:", getattr(script, "v33_retention_score", None))
+    print("V33 HOOK FAMILY:", getattr(script, "v33_hook_family", None))
 
-    bg = choose_background_for_script(script)
+    # V35: try a script-matched external stock clip first.
+    # Provider/download failures safely fall back to the existing GitHub library.
+    bg = acquire_external_footage(
+        script,
+        TEMP_DIR,
+        EXTERNAL_FOOTAGE_CACHE_FILE,
+        EXTERNAL_FOOTAGE_HISTORY_FILE,
+    )
+    if not bg:
+        bg = choose_background_for_script(script)
+    else:
+        print("V35 BACKGROUND SOURCE: external stock footage")
 
     date_str = datetime.now().strftime("%Y%m%d_%H%M%S")
-    out_path = os.path.join(OUTPUT_DIR, f"reel_v32_{script.mode}_{script.category}_{date_str}_{RUN_ID}.mp4")
+    out_path = os.path.join(OUTPUT_DIR, f"reel_v33_{script.mode}_{script.category}_{date_str}_{RUN_ID}.mp4")
 
-    ok = build_video(script, bg, out_path)
+    # Export the cover before rendering so it can become the Reel's opening frame.
+    cover = write_metadata(script, out_path, bg)
+    ok = build_video(script, bg, out_path, cover)
 
     # Never report success or commit rotation state when rendering failed.
     if not ok or not os.path.isfile(out_path) or os.path.getsize(out_path) == 0:
@@ -3642,7 +4190,7 @@ def main():
         )
 
     if ok:
-        cover = write_metadata(script, out_path, bg)
+        write_visual_source_metadata(bg, out_path)
         print("\nOUTPUTS")
         print(f"Video:   {out_path}")
         print(f"Title:   {os.path.splitext(out_path)[0]}_title.txt")
