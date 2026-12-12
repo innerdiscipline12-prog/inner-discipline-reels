@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import re
 
+import numpy as np
+
 _WORD_RE = re.compile(r"[A-Z0-9']+")
 _STOP = {
     "A", "AN", "AND", "ARE", "AS", "AT", "BE", "BEEN", "BEING", "BUT",
@@ -86,3 +88,48 @@ def select_cover(original: str, candidates: list[str], context: str = "", recent
     if score < 2.5:
         raise ValueError(f"Best cover candidate scored {score:.1f}, below the minimum quality threshold.")
     return phrase, score
+
+
+MIN_COVER_MEAN_LUMA = 18.0
+MIN_COVER_P90_LUMA = 45.0
+
+
+def synchronize_title_with_cover(script):
+    """Keep published title copy aligned with the final, quality-gated cover."""
+    cover = " ".join(cover_words(getattr(script, "cover", "")))
+    if not cover:
+        raise ValueError("Cannot synchronize Reel title: final cover copy is empty.")
+    current_title = str(getattr(script, "title", "") or "")
+    brand_suffix = (
+        current_title.split("|", 1)[1].strip()
+        if "|" in current_title
+        else "INNER DISCIPLINE"
+    ) or "INNER DISCIPLINE"
+    script.title = f"{cover} | {brand_suffix}"
+    return script.title
+
+
+def cover_exposure_metrics(image):
+    """Measure grayscale exposure of a rendered cover image."""
+    pixels = np.asarray(image.convert("L") if hasattr(image, "convert") else image, dtype=np.float32)
+    if pixels.ndim != 2 or pixels.size == 0:
+        raise ValueError("Cover exposure check requires a non-empty grayscale image.")
+    return {
+        "mean_luma": float(np.mean(pixels)),
+        "p90_luma": float(np.percentile(pixels, 90)),
+    }
+
+
+def assert_cover_exposure(image):
+    """Fail generation when a cover is too dark to read reliably."""
+    metrics = cover_exposure_metrics(image)
+    if (
+        metrics["mean_luma"] < MIN_COVER_MEAN_LUMA
+        or metrics["p90_luma"] < MIN_COVER_P90_LUMA
+    ):
+        raise ValueError(
+            "COVER EXPOSURE REJECTED: "
+            f"mean={metrics['mean_luma']:.1f} (min {MIN_COVER_MEAN_LUMA:.1f}), "
+            f"p90={metrics['p90_luma']:.1f} (min {MIN_COVER_P90_LUMA:.1f})."
+        )
+    return metrics
