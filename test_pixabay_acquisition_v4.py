@@ -183,6 +183,37 @@ class PixabayAcquisitionTests(unittest.TestCase):
         self.assertIn("adidas", frames[2]["avoid_visual_tags"])
         self.assertIn("logo", frames[2]["avoid_visual_tags"])
 
+    def test_story_action_rejects_red_background_even_when_metadata_looks_relevant(self):
+        red = io.BytesIO()
+        image = Image.new("RGB", (900, 1400), (180, 35, 25))
+        draw = ImageDraw.Draw(image)
+        for x in range(0, 900, 20):
+            shade = min(150, 18 + int(130 * x / 900))
+            draw.rectangle((x, 0, x + 19, 1400), fill=(shade, 0, 0))
+        image.save(red, format="JPEG")
+        red_bytes = red.getvalue()
+        neutral_bytes = self.image_bytes
+
+        def opener(request, timeout=0):
+            return FakeResponse(red_bytes if "red.jpg" in request.full_url else neutral_bytes)
+
+        hits = [
+            {"id": 5350078, "largeImageURL": "https://cdn.pixabay.com/red.jpg",
+             "tags": "african man male workout gym fitness lifting weights"},
+            {"id": 99, "largeImageURL": "https://cdn.pixabay.com/neutral.jpg",
+             "tags": "african man male lifting weights barbell gym training"},
+        ]
+        selected = acquisition._acquire_qualified_photo(
+            hits, set(), "action", self.root / "story3.jpg", opener,
+            required_tags_any=["man", "male", "men"],
+            required_action_tags_any=["lifting", "weights", "barbell"],
+        )
+        self.assertEqual(selected["pixabay_id"], 99)
+        self.assertLessEqual(
+            selected["visual_quality"]["red_pixel_share"],
+            acquisition.MAX_ACTION_RED_SHARE,
+        )
+
     def test_story_action_requires_specific_weightlifting_metadata_for_story_three(self):
         required = ["lifting", "lift", "weights", "weightlifting", "barbell", "dumbbell",
                     "dumbbells", "squat", "squats", "deadlift", "deadlifting", "weightlifter"]
