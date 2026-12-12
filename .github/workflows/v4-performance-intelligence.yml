@@ -1,6 +1,7 @@
 name: V4 Performance Intelligence Tests
 # Hardening branch checks include explicit V33/V4 isolation and publisher policy tests.
-# Diagnostic branch push validation: tests plus read-only Pixabay visual acquisition; no publishing.
+# Diagnostic branch push validation: tests plus isolated Pixabay/Pexels visual acquisition; no publishing.
+# Pexels is an optional Story-3 fallback and requires the PEXELS_API_KEY repository secret.
 
 on:
   push:
