@@ -60,7 +60,10 @@ def _story_relevance_reason(hit, role, avoid_tags=None, required_tags_any=None):
         action_cues = {
             "shoe", "shoes", "sport", "sports", "fitness", "gym", "training",
             "exercise", "workout", "running", "run", "laces", "tying", "tie",
-            "work", "working", "task", "goal",
+            "work", "working", "task", "goal", "lifting", "lift", "weights",
+            "weightlifting", "barbell", "dumbbell", "dumbbells", "squat",
+            "squats", "deadlift", "pushup", "pushups", "push-up", "pullup",
+            "pullups", "pull-up",
         }
         if not tags & human:
             return "Story action image lacks a human male protagonist"
