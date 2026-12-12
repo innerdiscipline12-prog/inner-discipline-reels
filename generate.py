@@ -643,7 +643,7 @@ def auto_commit_state_files():
         # GitHub Actions checks out pull requests in detached-HEAD mode unless
         # the workflow explicitly checks out the source branch. Push state to
         # that named branch so rotation/originality history survives the next run.
-        target_ref = os.getenv("GITHUB_HEAD_REF", "").strip() or os.getenv("GITHUB_REF_NAME", "").strip()
+        target_ref = os.getenv("STATE_BRANCH", "").strip() or os.getenv("GITHUB_HEAD_REF", "").strip() or os.getenv("GITHUB_REF_NAME", "").strip()
         if not target_ref:
             print("STATE ERROR: no target branch is available for persistence.")
             return False
