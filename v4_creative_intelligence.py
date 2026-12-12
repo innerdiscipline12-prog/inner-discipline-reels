@@ -106,7 +106,7 @@ CREATIVE_OPTIONS = {
             "story_visual_queries": [
                 "African man seated in dark concrete room, black clothing, dark cinematic portrait",
                 "African male hooded portrait, dark low-key cinematic lighting",
-                "Black man mid-repetition deadlifting a barbell in a dark industrial gym, plain unbranded black clothing, charcoal concrete background, no red wall, cinematic low-key lighting",
+                "Black man deadlifting barbell, dark industrial gym, unbranded black clothing, neutral concrete",
             ],
             "avoid_visual_tags": [
                 "notebook", "paper", "pen", "writing", "journal", "pray", "prayer", "worship",
