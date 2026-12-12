@@ -16,7 +16,7 @@ from urllib.error import HTTPError, URLError
 
 from PIL import Image
 
-from v4_visual_quality import inspect_source_image
+from v4_visual_quality import MAX_ACTION_RED_SHARE, inspect_source_image
 
 API_URL = "https://pixabay.com/api/"
 CACHE_TTL_SECONDS = 24 * 60 * 60
