@@ -88,7 +88,7 @@ class CreativeIntelligenceTests(unittest.TestCase):
             "African male hooded portrait, dark low-key cinematic lighting",
         )
         self.assertIn("dark industrial gym", action["visual_search_query"])
-        self.assertIn("lifting weights", action["visual_search_query"])
+        self.assertIn("deadlifting", action["visual_search_query"])
         self.assertIn("African man", action["visual_search_query"])
         self.assertIn("boxing", action["avoid_visual_tags"])
         self.assertLessEqual(len(action["visual_search_query"]), 100)
