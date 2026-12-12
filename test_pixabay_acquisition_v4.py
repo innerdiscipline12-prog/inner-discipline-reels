@@ -145,7 +145,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
     def test_story_action_rejects_camera_and_unrelated_task_for_deadlift_brief(self):
         camera = {"tags": "camera lens photography equipment"}
         checklist = {"tags": "man male checklist task writing"}
-        deadlift = {"tags": "man male deadlifting deadlift barbell gym"}
+        deadlift = {"tags": "African Black man male deadlifting deadlift barbell gym"}
         self.assertIsNotNone(acquisition._story_relevance_reason(camera, "action"))
         self.assertIsNotNone(acquisition._story_relevance_reason(checklist, "action"))
         self.assertIsNone(acquisition._story_relevance_reason(deadlift, "action"))
@@ -250,7 +250,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
     def test_action_candidate_ranking_prefers_specific_lifting_metadata(self):
         portrait = {"tags": "man male portrait"}
         generic = {"tags": "man male gym fitness training"}
-        lifting = {"tags": "man male deadlifting deadlift barbell gym strength training"}
+        lifting = {"tags": "African Black man male deadlifting deadlift barbell gym strength training"}
         self.assertGreater(acquisition._metadata_relevance_score(lifting, "action"),
                            acquisition._metadata_relevance_score(generic, "action"))
         self.assertGreater(acquisition._metadata_relevance_score(generic, "action"),
@@ -264,14 +264,17 @@ class PixabayAcquisitionTests(unittest.TestCase):
         self.assertIsNotNone(acquisition._story_relevance_reason(male_actor, "action"))
         self.assertIsNone(acquisition._story_relevance_reason(deadlift_actor, "action"))
 
-    def test_story_action_requires_male_subject_but_not_race_metadata(self):
+    def test_story_action_requires_male_and_african_identity_metadata(self):
         generic = {"tags": "woman female gym deadlifting deadlift"}
         male = {"tags": "man male gym deadlifting deadlift"}
+        african_male = {"tags": "African Black man male gym deadlifting deadlift"}
         required = ["man", "male", "men"]
         self.assertIsNotNone(acquisition._story_relevance_reason(
             generic, "action", required_tags_any=required))
-        self.assertIsNone(acquisition._story_relevance_reason(
+        self.assertIsNotNone(acquisition._story_relevance_reason(
             male, "action", required_tags_any=required))
+        self.assertIsNone(acquisition._story_relevance_reason(
+            african_male, "action", required_tags_any=required))
 
     def test_pexels_normalizes_action_metadata_and_restricts_download_host(self):
         payload = {
@@ -332,6 +335,57 @@ class PixabayAcquisitionTests(unittest.TestCase):
         self.assertEqual(action["pexels_id"], "pexels:7654")
         self.assertEqual(result["image_count"], 4)
         self.assertEqual(result["source"], "Mixed")
+
+    def test_openverse_search_requires_commercial_license_and_normalizes_attribution(self):
+        image_id = "4bc43a04-ef46-4544-a0c1-63c63f56e276"
+        payload = {"results": [{
+            "id": image_id, "title": "African Black male deadlifting barbell",
+            "foreign_landing_url": "https://commons.wikimedia.org/wiki/File:deadlift.jpg",
+            "creator": "Photographer", "creator_url": "https://example.org/creator",
+            "license": "by", "license_version": "4.0",
+            "license_url": "https://creativecommons.org/licenses/by/4.0/",
+            "attribution": "Photo by Photographer, CC BY 4.0",
+            "source": "wikimedia", "width": 900, "height": 1400,
+            "tags": [{"name": "African"}, {"name": "Black"}, {"name": "man"},
+                     {"name": "deadlift"}, {"name": "barbell"}],
+        }, {
+            "id": "nc-only", "license": "by-nc", "tags": [{"name": "deadlift"}],
+        }]}
+        def opener(request, timeout=0):
+            self.assertIn("license_type=commercial", request.full_url)
+            self.assertIn("license=cc0%2Cby%2Cby-sa%2Cpdm", request.full_url)
+            return FakeResponse(json.dumps(payload).encode())
+        hits = acquisition._search_openverse("African Black male deadlift", opener)
+        self.assertEqual(len(hits), 1)
+        hit = hits[0]
+        self.assertEqual(hit["provider"], "Openverse")
+        self.assertEqual(hit["license"], "by")
+        self.assertIn(image_id, hit["largeImageURL"])
+        self.assertEqual(hit["creator_url"], "https://example.org/creator")
+        self.assertIsNone(acquisition._story_relevance_reason(hit, "action"))
+
+    def test_openverse_download_uses_only_trusted_api_host_and_records_license(self):
+        image_id = "4bc43a04-ef46-4544-a0c1-63c63f56e276"
+        hit = {
+            "id": "openverse:" + image_id,
+            "largeImageURL": f"https://api.openverse.org/v1/images/{image_id}/thumb/?full_size=true",
+            "pageURL": "https://commons.wikimedia.org/wiki/File:deadlift.jpg",
+            "user": "Photographer", "creator_url": "https://example.org/creator",
+            "tags": "African Black man deadlifting deadlift barbell",
+            "provider": "Openverse", "license": "by", "license_version": "4.0",
+            "license_url": "https://creativecommons.org/licenses/by/4.0/",
+            "attribution": "Photo by Photographer, CC BY 4.0", "provider_source": "wikimedia",
+        }
+        asset = acquisition._download(hit, self.root / "openverse.jpg",
+                                       lambda request, timeout=0: FakeResponse(self.image_bytes))
+        self.assertEqual(asset["source"], "Openverse")
+        self.assertEqual(asset["openverse_id"], "openverse:" + image_id)
+        self.assertEqual(asset["license"], "by")
+        self.assertTrue(Path(asset["path"]).is_file())
+        bad = dict(hit, largeImageURL="https://evil.example/image.jpg")
+        with self.assertRaises(acquisition.PixabayAcquisitionError):
+            acquisition._download(bad, self.root / "bad.jpg",
+                                  lambda request, timeout=0: FakeResponse(self.image_bytes))
 
     def test_missing_key_fails_closed(self):
         with patch.dict("os.environ", {}, clear=True):
