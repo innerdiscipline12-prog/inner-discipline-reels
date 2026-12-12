@@ -74,7 +74,9 @@ class CreativeIntelligenceTests(unittest.TestCase):
         for frame in story["structure"]["frames"]:
             self.assertEqual(frame["visual_direction"], story["visual_direction"])
             self.assertIn("notebook", frame["avoid_visual_tags"])
-            self.assertIn("african", frame["require_visual_tags_any"])
+        self.assertIn("african", hook["require_visual_tags_any"])
+        self.assertIn("african", reflection["require_visual_tags_any"])
+        self.assertEqual(action["require_visual_tags_any"], ["man", "male", "men"])
         hook, reflection, action = story["structure"]["frames"]
         self.assertIn("teal", hook["avoid_visual_tags"])
         self.assertNotIn("teal", reflection["avoid_visual_tags"])

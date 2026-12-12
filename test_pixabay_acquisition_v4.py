@@ -186,14 +186,14 @@ class PixabayAcquisitionTests(unittest.TestCase):
         self.assertIsNotNone(acquisition._story_relevance_reason(hand_only, "action"))
         self.assertIsNone(acquisition._story_relevance_reason(male_actor, "action"))
 
-    def test_story_subject_identity_fails_closed_without_african_or_black_source_tag(self):
-        generic = {"tags": "man male portrait"}
-        african = {"tags": "african man male portrait"}
-        required = ["african", "africa", "black"]
+    def test_story_action_requires_male_subject_but_not_race_metadata(self):
+        generic = {"tags": "woman female gym lifting weights"}
+        male = {"tags": "man male gym lifting weights"}
+        required = ["man", "male", "men"]
         self.assertIsNotNone(acquisition._story_relevance_reason(
-            generic, "hook", required_tags_any=required))
+            generic, "action", required_tags_any=required))
         self.assertIsNone(acquisition._story_relevance_reason(
-            african, "hook", required_tags_any=required))
+            male, "action", required_tags_any=required))
 
     def test_missing_key_fails_closed(self):
         with patch.dict("os.environ", {}, clear=True):

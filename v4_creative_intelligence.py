@@ -212,7 +212,7 @@ def build_creative_briefs(store, *, min_sample=pi.DEFAULT_MIN_SAMPLE, selected_o
                      "visual_direction": option["visual"],
                      "visual_search_query": story_queries[2],
                      "avoid_visual_tags": _frame_avoid_tags("action"),
-                     "require_visual_tags_any": ["african", "africa", "black"]},
+                     "require_visual_tags_any": ["man", "male", "men"]},
                 ],
                 "interaction": "Use a poll or question sticker only when it directly matches the story prompt.",
                 "payoff": option["payoff"],
