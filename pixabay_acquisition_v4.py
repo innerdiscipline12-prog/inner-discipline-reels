@@ -280,10 +280,10 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, cache_dir=None,
             # equipment. Search action-first variants, then deduplicate and rank
             # the combined metadata pool before downloading any image.
             search_queries = [
-                "man actively lifting a barbell in a gym, male weightlifting action",
-                "African man performing a barbell squat, male strength training",
-                "Black man deadlifting a barbell in gym, male athlete workout",
-                "man lifting dumbbells during gym workout, visible weightlifting action",
+                "man mid repetition deadlifting barbell in dark industrial gym, male athlete",
+                "Black man performing barbell squat in charcoal concrete gym, plain black clothing",
+                "male weightlifter lifting barbell, unbranded black shirt, dark neutral gym",
+                "man mid lift barbell in low key gym lighting, no logos, no red wall",
                 query,
             ]
         else:
