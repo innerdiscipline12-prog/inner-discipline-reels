@@ -232,7 +232,7 @@ def _download(hit, destination, opener):
             image.verify()
         with Image.open(destination) as image:
             if image.width < 600 or image.height < 900:
-                raise PixabayAcquisitionError("Selected Pixabay photo is below minimum dimensions.")
+                raise PixabayAcquisitionError(f"Selected {provider} image is below minimum dimensions ({image.width}x{image.height}; minimum 600x900).")
             image.convert("RGB").save(destination, format="JPEG", quality=94, optimize=True)
     except (OSError, ValueError) as exc:
         destination.unlink(missing_ok=True)
@@ -260,7 +260,8 @@ def _search_openverse(query, opener):
     """Anonymous Openverse search; only commercial-use-compatible results."""
     params = urllib.parse.urlencode({
         "q": query, "license_type": "commercial",
-        "filter_dead": "true", "mature": "false", "page_size": 20,
+        "filter_dead": "true", "mature": "false", "category": "photograph",
+        "size": "large", "aspect_ratio": "tall", "page_size": 20,
     })
     request = urllib.request.Request(
         f"{OPENVERSE_API_URL}?{params}",
@@ -291,6 +292,7 @@ def _search_openverse(query, opener):
             "creator_url": item.get("creator_url"), "tags": text_tags,
             "alt": item.get("title") or "", "imageWidth": item.get("width"),
             "imageHeight": item.get("height"), "provider": "Openverse",
+            "category": item.get("category"),
             "provider_source": item.get("source"), "license": license_code,
             "license_version": item.get("license_version"),
             "license_url": item.get("license_url"),
@@ -459,7 +461,8 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=
 
             if story_asset is None:
                 candidate_tag_samples = [
-                    str(hit.get("tags", ""))[:220] for hit in openverse_hits[:10]
+                    f"{hit.get('id')} {hit.get('imageWidth')}x{hit.get('imageHeight')} "
+                    f"{str(hit.get('tags', ''))[:180]}" for hit in openverse_hits[:15]
                 ]
                 raise PixabayAcquisitionError(
                     "No source produced a visually qualified African male deadlift image. "
