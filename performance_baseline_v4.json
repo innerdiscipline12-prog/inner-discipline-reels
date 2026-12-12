@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "baseline": {
+    "captured_at": "2026-12-08",
+    "provenance": {
+      "kind": "user_supplied_meta_summary",
+      "verified_by_api": false,
+      "note": "Manual baseline. Do not mix account-level aggregates with per-content observations."
+    },
+    "account_last_28_days": {
+      "period": "2026-11-10/2026-12-07",
+      "views": 202000,
+      "views_change_percent": 114,
+      "non_follower_view_share_percent": 96.3,
+      "engagements": 213,
+      "engagements_change_percent": -26,
+      "net_followers": 92,
+      "published_items_combined": 709,
+      "photo_vs_text_view_multiplier_reported": 11,
+      "strongest_reported_topic": "Motivation & Inspiration",
+      "notes": "Account-level summary; platform/format metric definitions may differ."
+    }
+  },
+  "observations": [
+    {
+      "content_id": "manual-meta-winner-2026-10-11",
+      "platform": "facebook",
+      "format": "photo",
+      "published_at": "2026-10-11",
+      "tags": {
+        "topic": "accountability",
+        "hook": "NO ONE TO BLAME.",
+        "visual": "man_confronting_himself_in_dark_mirror",
+        "cta": "Your next move is still yours",
+        "creative_angle": "personal_responsibility"
+      },
+      "metrics": {
+        "views": {"value": 2336, "state": "available", "source": "user_supplied_meta_summary"},
+        "reactions": {"value": 17, "state": "available", "source": "user_supplied_meta_summary"},
+        "comments": {"value": 10, "state": "available", "source": "user_supplied_meta_summary"},
+        "shares": {"value": 2, "state": "available", "source": "user_supplied_meta_summary"},
+        "reach": {"value": null, "state": "not_yet_collected", "source": "not_provided"},
+        "saves": {"value": null, "state": "not_yet_collected", "source": "not_provided"},
+        "follows": {"value": null, "state": "not_yet_collected", "source": "not_provided"}
+      },
+      "provenance": {
+        "kind": "user_supplied_post_insight",
+        "verified_by_api": false,
+        "note": "Reported winner; reach and other metrics were not supplied."
+      }
+    }
+  ]
+}

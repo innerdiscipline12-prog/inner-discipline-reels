@@ -1,0 +1,64 @@
+name: V4 Reconcile Existing Experiment Metadata
+
+on:
+  push:
+    branches:
+      - v4-performance-intelligence
+      - v4-integration-hardening
+      - v4-integration-candidate
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  reconcile-existing-experiment:
+    if: github.ref == 'refs/heads/v4-integration-candidate' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[reconcile-existing-v4]'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out integration candidate
+        uses: actions/checkout@v4
+        with:
+          ref: v4-integration-candidate
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Download the already-generated V33 experiment (no regeneration)
+        uses: actions/download-artifact@v4
+        with:
+          name: v4-local-v33-experiment
+          repository: ${{ github.repository }}
+          run-id: 48622566572
+          github-token: ${{ github.token }}
+          path: existing-artifact
+
+      - name: Install media verification dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          python -m pip install faster-whisper==1.1.1 requests
+
+      - name: Reconcile brief, script, retention and registry
+        env:
+          HF_HOME: ${{ runner.temp }}/whisper-cache
+        run: |
+          set -euo pipefail
+          python reconcile_v4_experiment_artifact.py \
+            --directory existing-artifact \
+            --registry existing-artifact/v4_experiments/experiment_registry.json \
+            --verify-media
+
+      - name: Preserve reconciled experiment evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v4-reconciled-v33-experiment
+          path: existing-artifact/
+          if-no-files-found: error
+          retention-days: 30

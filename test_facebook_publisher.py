@@ -17,6 +17,11 @@ class PublisherTests(unittest.TestCase):
             Path(tmp, "sample_retention.json").write_text(json.dumps({
                 "category": "discipline", "hook_family": "mirror",
                 "retention_score": 8.2, "predicted_duration": 12.5,
+                "actual_creative_provenance": {
+                    "creative_angle": "consistency",
+                    "visual": "quiet-workspace.mp4",
+                    "cta": "Keep one promise today.",
+                },
             }), encoding="utf-8")
             metadata = publisher.metadata_for(video)
             self.assertEqual(metadata["title"], "OWN TODAY")
@@ -25,6 +30,75 @@ class PublisherTests(unittest.TestCase):
             self.assertEqual(metadata["hook_family"], "mirror")
             self.assertEqual(metadata["retention_score"], 8.2)
             self.assertEqual(metadata["predicted_duration"], 12.5)
+            self.assertEqual(metadata["creative_angle"], "consistency")
+            self.assertEqual(metadata["visual"], "quiet-workspace.mp4")
+            self.assertEqual(metadata["cta"], "Keep one promise today.")
+
+
+    def test_metadata_preserves_only_explicit_experiment_id(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / "sample.mp4"
+            video.touch()
+            Path(tmp, "sample_retention.json").write_text(json.dumps({
+                "experiment_id": "exp_abcd1234",
+            }), encoding="utf-8")
+            metadata = publisher.metadata_for(video)
+            self.assertEqual(metadata.get("experiment_id"), "exp_abcd1234")
+
+            Path(tmp, "sample_retention.json").write_text(json.dumps({
+                "experiment_id": "   ",
+            }), encoding="utf-8")
+            metadata = publisher.metadata_for(video)
+            self.assertNotIn("experiment_id", metadata)
+
+    def test_metadata_reads_nested_experiment_eligibility(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / "experiment.mp4"
+            video.touch()
+            Path(tmp, "experiment_retention.json").write_text(json.dumps({
+                "experiment_execution": {
+                    "experiment_id": "exp-local",
+                    "eligible_for_publication": False,
+                }
+            }), encoding="utf-8")
+            metadata = publisher.metadata_for(video)
+            self.assertEqual(metadata["experiment_id"], "exp-local")
+            self.assertIs(metadata["eligible_for_publication"], False)
+
+    def test_publish_reel_rejects_ineligible_experiment_before_network(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / "experiment.mp4"
+            video.write_bytes(b"video")
+            cover = Path(tmp) / "experiment_cover.png"
+            cover.write_bytes(b"cover")
+            metadata = {
+                "title": "TEST", "description": "test",
+                "experiment_id": "exp-local",
+                "eligible_for_publication": False,
+            }
+            with patch.object(publisher, "_request_json") as request_json:
+                with self.assertRaisesRegex(
+                    publisher.FacebookPublishError, "not eligible for publication"
+                ):
+                    publisher.publish_reel(video, "page", "token", metadata, cover)
+            request_json.assert_not_called()
+
+    def test_publish_reel_rejects_experiment_with_missing_eligibility(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            video = Path(tmp) / "experiment.mp4"
+            video.write_bytes(b"video")
+            cover = Path(tmp) / "experiment_cover.png"
+            cover.write_bytes(b"cover")
+            with patch.object(publisher, "_request_json") as request_json:
+                with self.assertRaisesRegex(
+                    publisher.FacebookPublishError, "explicitly true"
+                ):
+                    publisher.publish_reel(
+                        video, "page", "token",
+                        {"title": "TEST", "description": "test", "experiment_id": "exp-local"},
+                        cover,
+                    )
+            request_json.assert_not_called()
 
     def test_find_latest_video_ignores_empty_and_non_mp4(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -123,6 +197,10 @@ class PublisherTests(unittest.TestCase):
             metadata = {
                 "category": "discipline", "hook_family": "mirror",
                 "retention_score": 8.0, "predicted_duration": 12.0,
+                "experiment_id": "exp_abcd1234",
+                "creative_angle": "consistency",
+                "visual": "quiet-workspace.mp4",
+                "cta": "Keep one promise today.",
             }
             with patch.object(publisher, "ROOT", root), patch.object(publisher, "REGISTRY_FILE", registry):
                 publisher.register_publication(video, {"video_id": "987", "post_id": "654"}, metadata)
@@ -132,6 +210,10 @@ class PublisherTests(unittest.TestCase):
             self.assertEqual(rows[0]["post_id"], "654")
             self.assertEqual(rows[0]["output_base"], "reel")
             self.assertEqual(rows[0]["hook_family"], "mirror")
+            self.assertEqual(rows[0]["experiment_id"], "exp_abcd1234")
+            self.assertEqual(rows[0]["creative_angle"], "consistency")
+            self.assertEqual(rows[0]["visual"], "quiet-workspace.mp4")
+            self.assertEqual(rows[0]["cta"], "Keep one promise today.")
             self.assertIn("published_at", rows[0])
 
 

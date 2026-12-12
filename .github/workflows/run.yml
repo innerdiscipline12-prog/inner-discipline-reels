@@ -72,7 +72,9 @@ jobs:
         run: python -m unittest -v test_cinematic_engine.py test_cover_quality.py test_cover_intro.py test_facebook_publisher.py test_instagram_publisher.py test_originality.py test_consecutive_reels.py test_retention_engine.py test_facebook_feedback.py test_external_footage.py test_background_validation.py test_publisher_run_resolver.py test_publishing_workflows.py
 
   build:
-    if: ${{ github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    # PRs run tests only. A merge/push must not unexpectedly generate a production Reel.
+    # Scheduled and explicitly dispatched runs retain their existing behavior.
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-generator]')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -98,7 +100,7 @@ jobs:
       - run: pip install -r requirements.txt
 
       - name: Run generate.py
-        if: ${{ github.event_name == 'push' || github.event_name == 'schedule' || github.event.inputs.script == 'generate' }}
+        if: ${{ github.event_name == 'schedule' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-generator]')) || (github.event_name == 'workflow_dispatch' && github.event.inputs.script == 'generate') }}
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
@@ -109,7 +111,7 @@ jobs:
         run: python promo.py
 
       - name: Verify generated video exists
-        if: ${{ github.event_name == 'push' || github.event_name == 'schedule' || github.event.inputs.script == 'generate' }}
+        if: ${{ github.event_name == 'schedule' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-generator]')) || (github.event_name == 'workflow_dispatch' && github.event.inputs.script == 'generate') }}
         run: |
           test -d outputs
           VIDEO=$(find outputs -maxdepth 1 -type f -name '*.mp4' -size +0c -print -quit)
@@ -125,7 +127,7 @@ jobs:
           echo "Generated video and matching cover verified: $VIDEO / $COVER"
 
       - uses: actions/upload-artifact@v4
-        if: ${{ github.event_name == 'push' || github.event_name == 'schedule' || github.event.inputs.script == 'generate' }}
+        if: ${{ github.event_name == 'schedule' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[run-generator]')) || (github.event_name == 'workflow_dispatch' && github.event.inputs.script == 'generate') }}
         with:
           name: outputs
           path: outputs/

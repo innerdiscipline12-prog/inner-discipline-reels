@@ -1,0 +1,213 @@
+"""Unit tests for the V4 Pixabay photo acquisition layer."""
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from PIL import Image, ImageDraw
+
+import pixabay_acquisition_v4 as acquisition
+import v4_creative_intelligence as creative
+
+
+class FakeResponse:
+    def __init__(self, data):
+        self.data = data
+    def __enter__(self):
+        return self
+    def __exit__(self, *args):
+        return False
+    def read(self, size=-1):
+        return self.data if size < 0 else self.data[:size]
+
+
+class PixabayAcquisitionTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.bundle = creative.build_creative_briefs({"schema_version": 1, "observations": []})
+        self.calls = []
+        self.image_bytes = self._image_bytes()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    @staticmethod
+    def _image_bytes():
+        stream = io.BytesIO()
+        image = Image.new("RGB", (900, 1400), (18, 8, 12))
+        draw = ImageDraw.Draw(image)
+        for x in range(0, 900, 20):
+            shade = min(150, 18 + int(130 * x / 900))
+            draw.rectangle((x, 0, x + 19, 1400), fill=(shade, int(shade * 0.72), int(shade * 0.58)))
+        image.save(stream, format="JPEG")
+        return stream.getvalue()
+
+    def _opener(self, request, timeout=0):
+        url = request.full_url
+        self.calls.append(url)
+        if "pixabay.com/api/?" in url:
+            query = __import__("urllib.parse", fromlist=["parse_qs"]).parse_qs(
+                __import__("urllib.parse", fromlist=["urlparse"]).urlparse(url).query
+            ).get("q", [""])[0]
+            image_id = abs(hash(query)) % 100000 + len(self.calls)
+            hit = {
+                "id": image_id, "largeImageURL": f"https://cdn.pixabay.com/photo/{image_id}.jpg",
+                "pageURL": f"https://pixabay.com/photos/{image_id}/",
+                "user": "sample-contributor",
+                "tags": (
+                    "man hand journal writing notebook" if "journal" in query or "journaling" in query else
+                    "man portrait mirror" if "mirror" in query else
+                    "african man male lifting weights weightlifting gym fitness training black" if "lifting" in query or "weights" in query else
+                    "african man male gym fitness training" if "athlete training gym" in query else
+                    "african man male gym fitness training" if "training" in query or "workout" in query else
+                    "man working portrait" if "working in dark cinematic" in query else
+                    "hand checklist task check" if "checklist" in query else
+                    "african man portrait cinematic"
+                ),
+                "imageWidth": 900, "imageHeight": 1400,
+            }
+            return FakeResponse(json.dumps({"hits": [hit]}).encode())
+        return FakeResponse(self.image_bytes)
+
+    def test_acquires_exactly_four_distinct_downloaded_photos(self):
+        self.assertTrue(self.bundle["briefs"]["photo"]["visual_search_query"])
+        result = acquisition.acquire_v4_photos(
+            self.bundle, self.root / "downloads", api_key="test-key",
+            cache_dir=self.root / "cache", opener=self._opener)
+        self.assertEqual(result["image_count"], 4)
+        self.assertEqual(len(result["stories"]), 3)
+        self.assertEqual(len({result["photo"]["pixabay_id"],
+                              *[item["pixabay_id"] for item in result["stories"]]}), 4)
+        self.assertTrue(Path(result["photo"]["path"]).is_file())
+        self.assertEqual(len(list((self.root / "downloads").glob("*.jpg"))), 4)
+        self.assertTrue(all(item["source"] == "Pixabay" for item in result["stories"]))
+        frames = self.bundle["briefs"]["story"]["structure"]["frames"]
+        self.assertEqual(frames[2]["visual_direction"], self.bundle["briefs"]["story"]["visual_direction"])
+        self.assertIn("notebook", frames[2]["avoid_visual_tags"])
+        self.assertIn("boxing", frames[2]["avoid_visual_tags"])
+        self.assertNotIn("fashion", frames[1]["avoid_visual_tags"])
+        self.assertNotIn("boxing", frames[1]["avoid_visual_tags"])
+        self.assertEqual(
+            frames[1]["visual_search_query"],
+            "African male hooded portrait, dark low-key cinematic lighting",
+        )
+        self.assertEqual(frames[2]["require_visual_tags_any"], ["man", "male", "men"])
+        self.assertNotIn("african", frames[2]["require_visual_tags_any"])
+        self.assertNotIn("black", frames[2]["require_visual_tags_any"])
+        self.assertIn("dark gym", frames[2]["visual_search_query"])
+        self.assertLessEqual(len(frames[2]["visual_search_query"]), 100)
+
+    def test_skips_bright_flat_candidate_and_uses_next_qualified_image(self):
+        bright = io.BytesIO()
+        Image.new("RGB", (900, 1400), (235, 225, 215)).save(bright, format="JPEG")
+        bright_bytes = bright.getvalue()
+        dark_bytes = self.image_bytes
+
+        def opener(request, timeout=0):
+            return FakeResponse(bright_bytes if "bright.jpg" in request.full_url else dark_bytes)
+
+        hits = [
+            {"id": 11, "largeImageURL": "https://cdn.pixabay.com/bright.jpg",
+             "tags": "man portrait cinematic"},
+            {"id": 12, "largeImageURL": "https://cdn.pixabay.com/dark.jpg",
+             "tags": "man portrait cinematic"},
+        ]
+        used = set()
+        selected = acquisition._acquire_qualified_photo(
+            hits, used, "photo", self.root / "selected.jpg", opener
+        )
+        self.assertEqual(selected["pixabay_id"], 12)
+        self.assertEqual(used, {12})
+        self.assertTrue(selected["visual_quality"])
+
+    def test_rejects_smoking_and_other_conflicting_visual_tags(self):
+        unsafe = {"tags": "portrait male smoking cigarette nicotine"}
+        safe = {"tags": "man training discipline portrait"}
+        self.assertIsNotNone(acquisition._hit_rejection_reason(unsafe))
+        self.assertIsNone(acquisition._hit_rejection_reason(safe))
+
+    def test_story_hook_rejects_bright_fashion_direction_and_keeps_dark_seated_subject(self):
+        frames = self.bundle["briefs"]["story"]["structure"]["frames"]
+        fashion = {"tags": "fashion style culture africa model bold fabric pattern man"}
+        dark_seated = {"tags": "african man male seated dark portrait black clothing"}
+        self.assertIsNotNone(acquisition._story_relevance_reason(
+            fashion, "hook", avoid_tags=frames[0]["avoid_visual_tags"],
+            required_tags_any=frames[0]["require_visual_tags_any"]))
+        self.assertIsNone(acquisition._story_relevance_reason(
+            dark_seated, "hook", avoid_tags=frames[0]["avoid_visual_tags"],
+            required_tags_any=frames[0]["require_visual_tags_any"]))
+        self.assertIn("seated", frames[0]["visual_search_query"])
+        self.assertIn("dark cinematic", frames[0]["visual_search_query"])
+
+    def test_story_action_rejects_camera_and_accepts_completed_task_visual(self):
+        camera = {"tags": "camera lens photography equipment"}
+        checklist = {"tags": "man male checklist task writing"}
+        self.assertIsNotNone(acquisition._story_relevance_reason(camera, "action"))
+        self.assertIsNone(acquisition._story_relevance_reason(checklist, "action"))
+        selected = acquisition._select_hit([
+            {"id": 1, "largeImageURL": "https://cdn.pixabay.com/camera.jpg",
+             "tags": camera["tags"]},
+            {"id": 2, "largeImageURL": "https://cdn.pixabay.com/checklist.jpg",
+             "tags": checklist["tags"]},
+        ], set(), role="action")
+        self.assertEqual(selected["id"], 2)
+
+    def test_story_action_rejects_boxing_and_static_poses_and_requires_visible_training(self):
+        frames = self.bundle["briefs"]["story"]["structure"]["frames"]
+        boxing = {"tags": "boxer kickboxer fist ufc fight male black boxing towel gloves"}
+        static_pose = {"tags": "african man male black gym fitness exercise training"}
+        lifting_action = {"tags": "african man male black lifting weights weightlifting gym fitness training"}
+        avoid = frames[2]["avoid_visual_tags"]
+        required = frames[2]["require_visual_tags_any"]
+        self.assertIsNotNone(acquisition._story_relevance_reason(
+            boxing, "action", avoid_tags=avoid, required_tags_any=required))
+        self.assertIsNotNone(acquisition._story_relevance_reason(
+            static_pose, "action", avoid_tags=avoid, required_tags_any=required))
+        self.assertIsNone(acquisition._story_relevance_reason(
+            lifting_action, "action", avoid_tags=avoid, required_tags_any=required))
+        selected = acquisition._select_hit([
+            {"id": 31, "largeImageURL": "https://cdn.pixabay.com/boxing.jpg",
+             "tags": boxing["tags"]},
+            {"id": 32, "largeImageURL": "https://cdn.pixabay.com/static-pose.jpg",
+             "tags": static_pose["tags"]},
+            {"id": 33, "largeImageURL": "https://cdn.pixabay.com/lifting-weights.jpg",
+             "tags": lifting_action["tags"]},
+        ], set(), role="action", avoid_tags=avoid, required_tags_any=required)
+        self.assertEqual(selected["id"], 33)
+        self.assertIn("lifting weights", frames[2]["visual_search_query"])
+        self.assertIn("dark gym", frames[2]["visual_search_query"])
+
+    def test_story_action_rejects_isolated_hand_without_male_protagonist(self):
+        hand_only = {"tags": "hand touch art symbolism"}
+        male_actor = {"tags": "African man male portrait working"}
+        self.assertIsNotNone(acquisition._story_relevance_reason(hand_only, "action"))
+        self.assertIsNone(acquisition._story_relevance_reason(male_actor, "action"))
+
+    def test_story_action_requires_male_subject_but_not_race_metadata(self):
+        generic = {"tags": "woman female gym lifting weights"}
+        male = {"tags": "man male gym lifting weights"}
+        required = ["man", "male", "men"]
+        self.assertIsNotNone(acquisition._story_relevance_reason(
+            generic, "action", required_tags_any=required))
+        self.assertIsNone(acquisition._story_relevance_reason(
+            male, "action", required_tags_any=required))
+
+    def test_missing_key_fails_closed(self):
+        with patch.dict("os.environ", {}, clear=True):
+            with self.assertRaises(acquisition.PixabayAcquisitionError):
+                acquisition.acquire_v4_photos(self.bundle, self.root / "out")
+
+    def test_search_results_are_cached_for_24_hours(self):
+        cache = self.root / "cache"
+        first = acquisition._search("man journal desk", "vertical", "key", cache, self._opener)
+        calls_after_first = len(self.calls)
+        second = acquisition._search("man journal desk", "vertical", "key", cache, self._opener)
+        self.assertEqual(first, second)
+        self.assertEqual(len(self.calls), calls_after_first)
+
+
+if __name__ == "__main__":
+    unittest.main()
