@@ -56,7 +56,10 @@ def _story_relevance_reason(hit, role, avoid_tags=None, required_tags_any=None,
     if avoided:
         return "visual brief forbids source tags: " + ", ".join(avoided)
     required = {str(tag).lower() for tag in (required_tags_any or [])}
-    if required and not tags & required:
+    # For Story 3, ethnicity labels are not consistently indexed by stock
+    # catalogs. Treat identity metadata as discovery hints only; the mandatory
+    # human visual review must verify the African male protagonist in the pixels.
+    if required and role != "action" and not tags & required:
         return "source tags do not establish the required subject identity"
     human = {"man", "men", "male", "gentleman", "guy"}
     if role in {"photo", "hook", "reflection"}:
@@ -75,8 +78,6 @@ def _story_relevance_reason(hit, role, avoid_tags=None, required_tags_any=None,
         # Generic gym, portrait, equipment, and unrelated task tags are not enough.
         if not tags & human:
             return "Story action image lacks a human male protagonist"
-        if not tags & AFRICAN_IDENTITY_TAGS:
-            return "Story 3 metadata does not establish an African/Black protagonist"
     return None
 
 
