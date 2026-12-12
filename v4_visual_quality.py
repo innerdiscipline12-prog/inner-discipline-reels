@@ -17,6 +17,7 @@ MIN_RENDER_CONTRAST = 18.0
 MAX_SOURCE_LUMA = 185.0
 MIN_SOURCE_LUMA = 18.0
 MAX_GREEN_SHARE = 0.28
+MAX_ACTION_RED_SHARE = 0.16
 
 
 def _image_metrics(path: Path) -> dict:
@@ -31,16 +32,22 @@ def _image_metrics(path: Path) -> dict:
             1 for red, green, blue in pixels
             if green >= 65 and green > red * 1.18 and green > blue * 1.18
         )
+        red = sum(
+            1 for red, green, blue in pixels
+            if red >= 65 and red > green * 1.18 and red > blue * 1.18
+        )
         return {
             "width": width,
             "height": height,
             "mean_luma": round(float(luma.mean[0]), 2),
             "luma_stddev": round(float(luma.stddev[0]), 2),
             "green_pixel_share": round(green / max(1, len(pixels)), 4),
+            "red_pixel_share": round(red / max(1, len(pixels)), 4),
         }
 
 
-def inspect_source_image(path: str | Path, *, label: str) -> dict:
+def inspect_source_image(path: str | Path, *, label: str,
+                         max_red_share: float | None = None) -> dict:
     source = Path(path)
     if not source.is_file():
         raise ValueError(f"{label}: source image is missing: {source}")
@@ -54,6 +61,8 @@ def inspect_source_image(path: str | Path, *, label: str) -> dict:
         failures.append("source image is too flat or low-contrast")
     if metrics["green_pixel_share"] > MAX_GREEN_SHARE:
         failures.append("source contains an excessive bright-green color field")
+    if max_red_share is not None and metrics["red_pixel_share"] > max_red_share:
+        failures.append("source contains an excessive red color field for the dark-neutral action brief")
     return {"label": label, "path": str(source), "metrics": metrics,
             "passed": not failures, "failures": failures}
 
@@ -90,7 +99,10 @@ def validate_visual_bundle(*, photo_background: str | Path,
     source_checks = [
         inspect_source_image(photo_background, label="photo background"),
         *[
-            inspect_source_image(path, label=f"Story {index} background")
+            inspect_source_image(
+                path, label=f"Story {index} background",
+                max_red_share=MAX_ACTION_RED_SHARE if index == 3 else None,
+            )
             for index, path in enumerate(story_backgrounds, start=1)
         ],
     ]
