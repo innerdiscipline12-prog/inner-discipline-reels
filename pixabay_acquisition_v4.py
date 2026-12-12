@@ -238,7 +238,7 @@ def _download(hit, destination, opener):
         raise PixabayAcquisitionError(f"Selected Pixabay file is not a valid image: {exc}") from exc
     return {
         "path": str(destination),
-        ("pixabay_id" if provider == "Pixabay" else "pexels_id"): hit.get("id"),
+        ({"Pixabay": "pixabay_id", "Pexels": "pexels_id", "Openverse": "openverse_id"}.get(provider, "source_id")): hit.get("id"),
         "page_url": hit.get("pageURL"),
         "photographer": hit.get("user"),
         "alt": hit.get("alt", ""),
