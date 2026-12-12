@@ -142,18 +142,22 @@ class PixabayAcquisitionTests(unittest.TestCase):
         self.assertIn("seated", frames[0]["visual_search_query"])
         self.assertIn("dark cinematic", frames[0]["visual_search_query"])
 
-    def test_story_action_rejects_camera_and_accepts_completed_task_visual(self):
+    def test_story_action_rejects_camera_and_unrelated_task_for_deadlift_brief(self):
         camera = {"tags": "camera lens photography equipment"}
         checklist = {"tags": "man male checklist task writing"}
+        deadlift = {"tags": "man male deadlifting deadlift barbell gym"}
         self.assertIsNotNone(acquisition._story_relevance_reason(camera, "action"))
-        self.assertIsNone(acquisition._story_relevance_reason(checklist, "action"))
+        self.assertIsNotNone(acquisition._story_relevance_reason(checklist, "action"))
+        self.assertIsNone(acquisition._story_relevance_reason(deadlift, "action"))
         selected = acquisition._select_hit([
             {"id": 1, "largeImageURL": "https://cdn.pixabay.com/camera.jpg",
              "tags": camera["tags"]},
             {"id": 2, "largeImageURL": "https://cdn.pixabay.com/checklist.jpg",
              "tags": checklist["tags"]},
+            {"id": 3, "largeImageURL": "https://cdn.pixabay.com/deadlift.jpg",
+             "tags": deadlift["tags"]},
         ], set(), role="action")
-        self.assertEqual(selected["id"], 2)
+        self.assertEqual(selected["id"], 3)
 
     def test_story_action_rejects_boxing_and_static_poses_and_requires_visible_training(self):
         frames = self.bundle["briefs"]["story"]["structure"]["frames"]
