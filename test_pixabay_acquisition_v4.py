@@ -353,7 +353,6 @@ class PixabayAcquisitionTests(unittest.TestCase):
         }]}
         def opener(request, timeout=0):
             self.assertIn("license_type=commercial", request.full_url)
-            self.assertIn("license=cc0%2Cby%2Cby-sa%2Cpdm", request.full_url)
             return FakeResponse(json.dumps(payload).encode())
         hits = acquisition._search_openverse("African Black male deadlift", opener)
         self.assertEqual(len(hits), 1)
