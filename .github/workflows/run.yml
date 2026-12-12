@@ -103,7 +103,16 @@ jobs:
         if: ${{ github.event_name == 'push' || github.event_name == 'schedule' || github.event.inputs.script == 'generate' }}
         run: |
           git fetch origin refs/heads/generator-state:refs/remotes/origin/generator-state
-          git checkout FETCH_HEAD -- series_state.json rotation_state.json used_lines_v3.json engine_state_v3.json hook_state.json performance_history_v33.json external_footage_cache.json external_footage_history.json
+          # Restore tracked state files only. hook_state.json is optional and may not
+          # exist on the state branch; a missing optional file must not abort generation.
+          for state_file in series_state.json rotation_state.json used_lines_v3.json engine_state_v3.json hook_state.json performance_history_v33.json external_footage_cache.json external_footage_history.json; do
+            if git cat-file -e "FETCH_HEAD:${state_file}" 2>/dev/null; then
+              git checkout FETCH_HEAD -- "${state_file}"
+              echo "STATE RESTORE: restored ${state_file}"
+            else
+              echo "STATE RESTORE: ${state_file} absent from generator-state; retaining repository default"
+            fi
+          done
 
       - name: Run generate.py
         if: ${{ github.event_name == 'push' || github.event_name == 'schedule' || github.event.inputs.script == 'generate' }}
