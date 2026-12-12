@@ -255,12 +255,14 @@ class PixabayAcquisitionTests(unittest.TestCase):
     def test_story_action_rejects_isolated_hand_without_male_protagonist(self):
         hand_only = {"tags": "hand touch art symbolism"}
         male_actor = {"tags": "African man male portrait working"}
+        deadlift_actor = {"tags": "African man male deadlifting deadlift barbell working"}
         self.assertIsNotNone(acquisition._story_relevance_reason(hand_only, "action"))
-        self.assertIsNone(acquisition._story_relevance_reason(male_actor, "action"))
+        self.assertIsNotNone(acquisition._story_relevance_reason(male_actor, "action"))
+        self.assertIsNone(acquisition._story_relevance_reason(deadlift_actor, "action"))
 
     def test_story_action_requires_male_subject_but_not_race_metadata(self):
-        generic = {"tags": "woman female gym lifting weights"}
-        male = {"tags": "man male gym lifting weights"}
+        generic = {"tags": "woman female gym deadlifting deadlift"}
+        male = {"tags": "man male gym deadlifting deadlift"}
         required = ["man", "male", "men"]
         self.assertIsNotNone(acquisition._story_relevance_reason(
             generic, "action", required_tags_any=required))
