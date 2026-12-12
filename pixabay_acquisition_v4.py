@@ -146,7 +146,10 @@ def _acquire_qualified_photo(hits, used_ids, role, destination, opener, avoid_ta
             continue
         try:
             asset = _download(hit, destination, opener)
-            visual = inspect_source_image(asset["path"], label=f"{role} candidate")
+            visual = inspect_source_image(
+                asset["path"], label=f"{role} candidate",
+                max_red_share=MAX_ACTION_RED_SHARE if role == "action" else None,
+            )
         except (PixabayAcquisitionError, OSError, ValueError) as exc:
             rejected.append(str(exc))
             Path(destination).unlink(missing_ok=True)
