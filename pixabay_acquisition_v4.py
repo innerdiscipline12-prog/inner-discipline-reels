@@ -30,6 +30,10 @@ REJECT_TAGS = {
     "drugs", "drug", "marijuana", "cannabis", "weed", "joint", "hookah",
 }
 
+# Story 3 is a barbell deadlift brief, not generic strength training.
+DEADLIFT_ACTION_TAGS = {"deadlift", "deadlifting"}
+REJECT_ACTION_TAGS = {"curl", "curls", "bicep", "biceps", "dumbbell", "dumbbells", "kettlebell"}
+
 
 def _tag_tokens(hit):
     import re
@@ -56,32 +60,18 @@ def _story_relevance_reason(hit, role, avoid_tags=None, required_tags_any=None,
         if not tags & human:
             return f"{role} image lacks a human-centered subject"
     elif role == "action":
-        # Story 3 must show a male protagonist performing a concrete lift.
+        # Story 3 requires deadlift-specific source metadata. Generic gym,
+        # weightlifting, squat, dumbbell and curl tags are never sufficient.
+        conflicting_lift = sorted(tags & REJECT_ACTION_TAGS)
+        if conflicting_lift:
+            return "Story 3 source tags identify a non-deadlift lift: " + ", ".join(conflicting_lift)
+        required_action = {str(tag).lower() for tag in (required_action_tags_any or DEADLIFT_ACTION_TAGS)}
+        if not tags & required_action:
+            return "Story 3 source tags do not establish a deadlift movement"
+        # The remaining checks establish that the source is human-centred.
         # Generic gym, portrait, equipment, and unrelated task tags are not enough.
-        action_cues = {
-            "shoe", "shoes", "sport", "sports", "fitness", "gym", "training",
-            "exercise", "workout", "running", "run", "laces", "tying", "tie",
-            "work", "working", "task", "goal", "lifting", "lift", "weights",
-            "weightlifting", "barbell", "dumbbell", "dumbbells", "squat",
-            "squats", "deadlift", "deadlifting", "weightlifter", "pushup",
-            "pushups", "push-up", "pullup", "pullups", "pull-up",
-        }
         if not tags & human:
             return "Story action image lacks a human male protagonist"
-        if not tags & action_cues:
-            return "Story action image lacks an action-related source tag"
-        concrete_action_cues = {
-            "shoe", "shoes", "running", "run", "laces", "tying", "tie",
-            "work", "working", "task", "goal", "lifting", "lift", "weights",
-            "weightlifting", "barbell", "dumbbell", "dumbbells", "squat",
-            "squats", "deadlift", "deadlifting", "weightlifter", "pushup",
-            "pushups", "push-up", "pullup", "pullups", "pull-up",
-        }
-        if not tags & concrete_action_cues:
-            return "Story action image lacks a specific visible-action source tag"
-        required_action = {str(tag).lower() for tag in (required_action_tags_any or [])}
-        if required_action and not tags & required_action:
-            return "Story action image lacks a required lifting/action source tag"
     return None
 
 
@@ -108,16 +98,12 @@ def _metadata_relevance_score(hit, role):
     """Rank metadata-qualified candidates before downloading any image."""
     tags = _tag_tokens(hit)
     male = {"man", "men", "male", "gentleman", "guy"}
-    lifting = {
-        "lifting", "lift", "weights", "weightlifting", "barbell", "dumbbell",
-        "dumbbells", "squat", "squats", "deadlift", "deadlifting", "weightlifter",
-    }
     context = {"gym", "fitness", "training", "workout", "athlete", "strength"}
     score = 20 if tags & male else 0
     if role == "action":
-        score += 20 if tags & lifting else 0
+        score += 100 if tags & DEADLIFT_ACTION_TAGS else 0
         score += 4 * len(tags & context)
-        score += 3 * len(tags & {"barbell", "dumbbell", "dumbbells", "deadlift", "weightlifting"})
+        score += 3 if "barbell" in tags else 0
     return score
 
 
@@ -283,10 +269,9 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, cache_dir=None,
             # equipment. Search action-first variants, then deduplicate and rank
             # the combined metadata pool before downloading any image.
             search_queries = [
-                "man mid repetition deadlifting barbell in dark industrial gym, male athlete",
-                "Black man performing barbell squat in charcoal concrete gym, plain black clothing",
-                "male weightlifter lifting barbell, unbranded black shirt, dark neutral gym",
-                "man mid lift barbell in low key gym lighting, no logos, no red wall",
+                "African man performing barbell deadlift mid repetition in dark industrial gym",
+                "Black male athlete deadlifting barbell, side view, full body, dark neutral gym",
+                "man mid-repetition barbell deadlift with hips and knees extended, unbranded",
                 query,
             ]
         else:
@@ -315,13 +300,7 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, cache_dir=None,
             hits, used_ids, role, output_dir / f"pixabay_story_{index:02d}.jpg", opener,
             avoid_tags=frame.get("avoid_visual_tags", []),
             required_tags_any=frame.get("require_visual_tags_any", []),
-            required_action_tags_any=(
-                [
-                    "lifting", "lift", "weights", "weightlifting", "barbell",
-                    "dumbbell", "dumbbells", "squat", "squats", "deadlift",
-                    "deadlifting", "weightlifter",
-                ] if role == "action" else None
-            ),
+            required_action_tags_any=(sorted(DEADLIFT_ACTION_TAGS) if role == "action" else None),
         ))
 
     if len(stories) != 3 or len(used_ids) != 4:
