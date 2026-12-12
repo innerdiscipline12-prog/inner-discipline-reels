@@ -339,37 +339,47 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=
                 if hit_id not in seen_ids:
                     seen_ids.add(hit_id)
                     hits.append(hit)
-        # Pexels is a Story-3-only secondary source; it never relaxes metadata
-        # screening, pixel checks, download validation, or human visual review.
-        pixabay_action_candidate = _select_hit(
-            hits, used_ids, role, avoid_tags=frame.get("avoid_visual_tags", []),
-            required_tags_any=frame.get("require_visual_tags_any", []),
-            required_action_tags_any=sorted(DEADLIFT_ACTION_TAGS),
-        ) if role == "action" else True
-        if role == "action" and pexels_api_key and pixabay_action_candidate is None:
+        try:
+            story_asset = _acquire_qualified_photo(
+                hits, used_ids, role, output_dir / f"pixabay_story_{index:02d}.jpg", opener,
+                avoid_tags=frame.get("avoid_visual_tags", []),
+                required_tags_any=frame.get("require_visual_tags_any", []),
+                required_action_tags_any=(sorted(DEADLIFT_ACTION_TAGS) if role == "action" else None),
+            )
+        except PixabayAcquisitionError as pixabay_error:
+            # Pexels is a Story-3-only fallback. It runs only after Pixabay
+            # candidates fail metadata, download, or pixel-quality screening.
+            if role != "action" or not pexels_api_key:
+                raise
+            pexels_hits = []
+            pexels_failures = []
             for pexels_query in (
                 "African man performing barbell deadlift",
                 "Black male athlete deadlifting barbell gym",
                 "man deadlifting barbell side view",
             ):
                 try:
-                    for hit in _search_pexels(pexels_query, pexels_api_key, opener):
-                        if hit.get("id") not in seen_ids:
-                            seen_ids.add(hit.get("id"))
-                            hits.append(hit)
+                    pexels_hits.extend(_search_pexels(pexels_query, pexels_api_key, opener))
                 except PixabayAcquisitionError as exc:
-                    search_failures.append(str(exc))
-        if not hits:
-            detail = "; ".join(search_failures[-3:]) or "no candidates returned"
-            raise PixabayAcquisitionError(
-                f"No candidates returned for Story frame {index}: {detail}"
-            )
-        stories.append(_acquire_qualified_photo(
-            hits, used_ids, role, output_dir / f"pixabay_story_{index:02d}.jpg", opener,
-            avoid_tags=frame.get("avoid_visual_tags", []),
-            required_tags_any=frame.get("require_visual_tags_any", []),
-            required_action_tags_any=(sorted(DEADLIFT_ACTION_TAGS) if role == "action" else None),
-        ))
+                    pexels_failures.append(str(exc))
+            if not pexels_hits:
+                detail = "; ".join(pexels_failures[-3:]) or "Pexels returned no candidates"
+                raise PixabayAcquisitionError(
+                    f"Pixabay failed Story 3 and Pexels fallback returned no candidates: {pixabay_error}; {detail}"
+                ) from pixabay_error
+            try:
+                story_asset = _acquire_qualified_photo(
+                    pexels_hits, used_ids, role,
+                    output_dir / f"pexels_story_{index:02d}.jpg", opener,
+                    avoid_tags=frame.get("avoid_visual_tags", []),
+                    required_tags_any=frame.get("require_visual_tags_any", []),
+                    required_action_tags_any=sorted(DEADLIFT_ACTION_TAGS),
+                )
+            except PixabayAcquisitionError as pexels_error:
+                raise PixabayAcquisitionError(
+                    f"Pixabay and Pexels both failed Story 3 qualification: {pixabay_error}; {pexels_error}"
+                ) from pexels_error
+        stories.append(story_asset)
 
     if len(stories) != 3 or len(used_ids) != 4:
         raise PixabayAcquisitionError("V4 acquisition must return four distinct photos.")
