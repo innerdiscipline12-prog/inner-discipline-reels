@@ -94,9 +94,9 @@ class PixabayAcquisitionTests(unittest.TestCase):
             frames[1]["visual_search_query"],
             "African male hooded portrait, dark low-key cinematic lighting",
         )
-        self.assertIn("african", frames[2]["require_visual_tags_any"])
-        self.assertIn("black", frames[2]["require_visual_tags_any"])
-        self.assertNotIn("male", frames[2]["require_visual_tags_any"])
+        self.assertEqual(frames[2]["require_visual_tags_any"], ["man", "male", "men"])
+        self.assertNotIn("african", frames[2]["require_visual_tags_any"])
+        self.assertNotIn("black", frames[2]["require_visual_tags_any"])
         self.assertIn("dark gym", frames[2]["visual_search_query"])
         self.assertLessEqual(len(frames[2]["visual_search_query"]), 100)
 

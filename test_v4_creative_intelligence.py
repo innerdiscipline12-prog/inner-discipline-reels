@@ -71,6 +71,7 @@ class CreativeIntelligenceTests(unittest.TestCase):
         story = ci.build_creative_briefs({"observations": []})["briefs"]["story"]
         self.assertIn("dark cinematic", story["visual_direction"])
         self.assertEqual(len(story["structure"]["frames"]), 3)
+        hook, reflection, action = story["structure"]["frames"]
         for frame in story["structure"]["frames"]:
             self.assertEqual(frame["visual_direction"], story["visual_direction"])
             self.assertIn("notebook", frame["avoid_visual_tags"])
