@@ -341,7 +341,12 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=
                     hits.append(hit)
         # Pexels is a Story-3-only secondary source; it never relaxes metadata
         # screening, pixel checks, download validation, or human visual review.
-        if role == "action" and pexels_api_key:
+        pixabay_action_candidate = _select_hit(
+            hits, used_ids, role, avoid_tags=frame.get("avoid_visual_tags", []),
+            required_tags_any=frame.get("require_visual_tags_any", []),
+            required_action_tags_any=sorted(DEADLIFT_ACTION_TAGS),
+        ) if role == "action" else True
+        if role == "action" and pexels_api_key and pixabay_action_candidate is None:
             for pexels_query in (
                 "African man performing barbell deadlift",
                 "Black male athlete deadlifting barbell gym",
