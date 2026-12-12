@@ -273,6 +273,66 @@ class PixabayAcquisitionTests(unittest.TestCase):
         self.assertIsNone(acquisition._story_relevance_reason(
             male, "action", required_tags_any=required))
 
+    def test_pexels_normalizes_action_metadata_and_restricts_download_host(self):
+        payload = {
+            "photos": [{
+                "id": 7654, "url": "https://www.pexels.com/photo/7654/",
+                "photographer": "Contributor", "alt": "African man male deadlifting deadlift barbell gym",
+                "width": 900, "height": 1400,
+                "src": {"large2x": "https://images.pexels.com/photos/7654/photo.jpeg"},
+            }]
+        }
+        def opener(request, timeout=0):
+            self.assertEqual(request.get_header("Authorization"), "pexels-test-key")
+            return FakeResponse(json.dumps(payload).encode())
+        hits = acquisition._search_pexels("African man deadlifting", "pexels-test-key", opener)
+        self.assertEqual(len(hits), 1)
+        self.assertEqual(hits[0]["provider"], "Pexels")
+        self.assertIn("deadlifting", hits[0]["tags"])
+        self.assertIsNone(acquisition._story_relevance_reason(hits[0], "action"))
+        asset = acquisition._download(hits[0], self.root / "pexels.jpg", lambda request, timeout=0: FakeResponse(self.image_bytes))
+        self.assertEqual(asset["source"], "Pexels")
+        self.assertEqual(asset["pexels_id"], "pexels:7654")
+        self.assertTrue(Path(asset["path"]).is_file())
+
+    def test_pexels_story_three_fallback_is_used_only_when_pixabay_has_no_deadlift_candidate(self):
+        def opener(request, timeout=0):
+            if "api.pexels.com/v1/search" in request.full_url:
+                payload = {"photos": [{
+                    "id": 7654, "url": "https://www.pexels.com/photo/7654/",
+                    "photographer": "Contributor",
+                    "alt": "African man male deadlifting deadlift barbell gym fitness training",
+                    "width": 900, "height": 1400,
+                    "src": {"large2x": "https://images.pexels.com/photos/7654/photo.jpeg"},
+                }]}
+                return FakeResponse(json.dumps(payload).encode())
+            if "pixabay.com/api/?" in request.full_url:
+                parsed = __import__("urllib.parse", fromlist=["parse_qs"]).parse_qs(
+                    __import__("urllib.parse", fromlist=["urlparse"]).urlparse(request.full_url).query
+                )
+                query = parsed.get("q", [""])[0]
+                if "deadlift" in query.lower() or "deadlifting" in query.lower():
+                    hit = {
+                        "id": abs(hash(query)) % 100000 + 1,
+                        "largeImageURL": "https://cdn.pixabay.com/generic-gym.jpg",
+                        "pageURL": "https://pixabay.com/photos/generic/",
+                        "user": "Pixabay contributor",
+                        "tags": "african man male gym fitness training workout",
+                        "imageWidth": 900, "imageHeight": 1400,
+                    }
+                    return FakeResponse(json.dumps({"hits": [hit]}).encode())
+            return self._opener(request, timeout)
+        result = acquisition.acquire_v4_photos(
+            self.bundle, self.root / "mixed-downloads", api_key="pixabay-test-key",
+            pexels_api_key="pexels-test-key", cache_dir=self.root / "mixed-cache",
+            opener=opener,
+        )
+        action = result["stories"][2]
+        self.assertEqual(action["source"], "Pexels")
+        self.assertEqual(action["pexels_id"], "pexels:7654")
+        self.assertEqual(result["image_count"], 4)
+        self.assertEqual(result["source"], "Mixed")
+
     def test_missing_key_fails_closed(self):
         with patch.dict("os.environ", {}, clear=True):
             with self.assertRaises(acquisition.PixabayAcquisitionError):
