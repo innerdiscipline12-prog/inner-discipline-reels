@@ -106,7 +106,7 @@ CREATIVE_OPTIONS = {
             "story_visual_queries": [
                 "African man seated in dark concrete room, black clothing, dark cinematic portrait",
                 "African male hooded portrait, dark low-key cinematic lighting",
-                "African man mid-repetition deadlifting in dark industrial gym, unbranded",
+                "African man mid-repetition barbell deadlifting in dark industrial gym, unbranded",
             ],
             "avoid_visual_tags": [
                 "notebook", "paper", "pen", "writing", "journal", "pray", "prayer", "worship",
@@ -119,6 +119,7 @@ CREATIVE_OPTIONS = {
                 ],
                 "action": [
                     "boxing", "boxer", "kickboxer", "kickboxing", "fight", "fighter",
+                    "bicep", "biceps", "curl", "curls", "dumbbell", "dumbbells", "kettlebell",
                     "ufc", "mma", "towel", "towels", "gloves", "adidas", "nike", "puma", "reebok", "underarmour", "juventus", "jersey", "logo", "logos", "branded", "uniform",
                 ],
             },
