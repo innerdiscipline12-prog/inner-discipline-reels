@@ -104,6 +104,7 @@ jobs:
         if: github.event_name == 'push'
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
         run: python v4_render_smoke.py
       - name: Upload V4 visual review assets
         if: always() && github.event_name == 'push'
