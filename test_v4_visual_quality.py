@@ -20,7 +20,7 @@ class VisualQualityTests(unittest.TestCase):
         draw = ImageDraw.Draw(image)
         for x in range(0, size[0], 20):
             shade = min(150, 18 + int(130 * x / size[0]))
-            draw.rectangle((x, 0, x + 19, size[1]), fill=(shade, int(shade * 0.72), int(shade * 0.58)))
+            draw.rectangle((x, 0, x + 19, size[1]), fill=(shade, shade, shade))
         image.save(path)
         return path
 
@@ -30,6 +30,18 @@ class VisualQualityTests(unittest.TestCase):
         result = quality.inspect_source_image(path, label="story")
         self.assertFalse(result["passed"])
         self.assertTrue(any("green" in item for item in result["failures"]))
+
+    def test_rejects_red_dominant_story_three_background(self):
+        path = self.root / "red.png"
+        Image.new("RGB", (900, 1400), (180, 35, 25)).save(path)
+        result = quality.inspect_source_image(path, label="Story 3", max_red_share=quality.MAX_ACTION_RED_SHARE)
+        self.assertFalse(result["passed"])
+        self.assertTrue(any("red color field" in item for item in result["failures"]))
+
+    def test_accepts_neutral_dark_story_three_background(self):
+        path = self._cinematic_image(self.root / "neutral.png")
+        result = quality.inspect_source_image(path, label="Story 3", max_red_share=quality.MAX_ACTION_RED_SHARE)
+        self.assertTrue(result["passed"], result["failures"])
 
     def test_rejects_flat_source_background(self):
         path = self.root / "flat.png"
