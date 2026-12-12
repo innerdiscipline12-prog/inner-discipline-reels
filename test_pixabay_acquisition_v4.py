@@ -97,7 +97,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
         self.assertEqual(frames[2]["require_visual_tags_any"], ["man", "male", "men"])
         self.assertNotIn("african", frames[2]["require_visual_tags_any"])
         self.assertNotIn("black", frames[2]["require_visual_tags_any"])
-        self.assertIn("dark gym", frames[2]["visual_search_query"])
+        self.assertIn("dark industrial gym", frames[2]["visual_search_query"])
         self.assertLessEqual(len(frames[2]["visual_search_query"]), 100)
 
     def test_skips_bright_flat_candidate_and_uses_next_qualified_image(self):

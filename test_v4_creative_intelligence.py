@@ -87,7 +87,7 @@ class CreativeIntelligenceTests(unittest.TestCase):
             reflection["visual_search_query"],
             "African male hooded portrait, dark low-key cinematic lighting",
         )
-        self.assertIn("dark gym", action["visual_search_query"])
+        self.assertIn("dark industrial gym", action["visual_search_query"])
         self.assertIn("lifting weights", action["visual_search_query"])
         self.assertIn("African man", action["visual_search_query"])
         self.assertIn("boxing", action["avoid_visual_tags"])
