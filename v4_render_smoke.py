@@ -26,7 +26,7 @@ LOGO_PATH = ROOT / "logo.png"
 
 def public_acquisition_metadata(acquisition):
     assets = [acquisition["photo"], *acquisition["stories"]]
-    fields = ("pixabay_id", "pexels_id", "page_url", "photographer", "alt", "tags", "width", "height", "source")
+    fields = ("pixabay_id", "pexels_id", "openverse_id", "page_url", "photographer", "creator_url", "alt", "tags", "license", "license_version", "license_url", "attribution", "provider_source", "width", "height", "source")
     return {
         "source": acquisition["source"],
         "image_count": len(assets),
