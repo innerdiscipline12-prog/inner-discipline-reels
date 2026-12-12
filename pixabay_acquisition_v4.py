@@ -457,9 +457,13 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=
                         fallback_errors.append(str(exc))
 
             if story_asset is None:
+                candidate_tag_samples = [
+                    str(hit.get("tags", ""))[:220] for hit in openverse_hits[:10]
+                ]
                 raise PixabayAcquisitionError(
                     "No source produced a visually qualified African male deadlift image. "
                     f"Openverse returned {len(openverse_hits)} metadata candidates across broad searches. "
+                    f"Openverse candidate metadata samples: {candidate_tag_samples!r}. "
                     + "; ".join(fallback_errors[-5:])
                 ) from pixabay_error
         stories.append(story_asset)
