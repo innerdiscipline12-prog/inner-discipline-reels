@@ -20,6 +20,7 @@ from v4_visual_quality import MAX_ACTION_RED_SHARE, inspect_source_image
 
 API_URL = "https://pixabay.com/api/"
 PEXELS_API_URL = "https://api.pexels.com/v1/search"
+OPENVERSE_API_URL = "https://api.openverse.org/v1/images/"
 CACHE_TTL_SECONDS = 24 * 60 * 60
 MAX_DOWNLOAD_BYTES = 24 * 1024 * 1024
 
@@ -33,6 +34,7 @@ REJECT_TAGS = {
 
 # Story 3 is a barbell deadlift brief, not generic strength training.
 DEADLIFT_ACTION_TAGS = {"deadlift", "deadlifting"}
+AFRICAN_IDENTITY_TAGS = {"african", "black"}
 REJECT_ACTION_TAGS = {"curl", "curls", "bicep", "biceps", "dumbbell", "dumbbells", "kettlebell"}
 
 
@@ -73,6 +75,8 @@ def _story_relevance_reason(hit, role, avoid_tags=None, required_tags_any=None,
         # Generic gym, portrait, equipment, and unrelated task tags are not enough.
         if not tags & human:
             return "Story action image lacks a human male protagonist"
+        if not tags & AFRICAN_IDENTITY_TAGS:
+            return "Story 3 metadata does not establish an African/Black protagonist"
     return None
 
 
@@ -207,6 +211,8 @@ def _download(hit, destination, opener):
         provider == "Pixabay" and (host == "pixabay.com" or host.endswith(".pixabay.com"))
     ) or (
         provider == "Pexels" and (host == "pexels.com" or host.endswith(".pexels.com"))
+    ) or (
+        provider == "Openverse" and host == "api.openverse.org"
     )
     if parsed.scheme != "https" or not allowed:
         raise PixabayAcquisitionError(f"{provider} returned an unexpected image host.")
@@ -237,10 +243,60 @@ def _download(hit, destination, opener):
         "photographer": hit.get("user"),
         "alt": hit.get("alt", ""),
         "tags": hit.get("tags", ""),
+        "license": hit.get("license"),
+        "license_version": hit.get("license_version"),
+        "license_url": hit.get("license_url"),
+        "attribution": hit.get("attribution"),
+        "creator_url": hit.get("creator_url"),
+        "provider_source": hit.get("provider_source"),
         "width": hit.get("imageWidth"),
         "height": hit.get("imageHeight"),
         "source": provider,
     }
+
+
+def _search_openverse(query, opener):
+    """Anonymous Openverse search; only commercial-use-compatible results."""
+    params = urllib.parse.urlencode({
+        "q": query, "license_type": "commercial",
+        "license": "cc0,by,by-sa,pdm", "filter_dead": "true",
+        "mature": "false", "aspect_ratio": "tall", "page_size": 20,
+    })
+    request = urllib.request.Request(
+        f"{OPENVERSE_API_URL}?{params}",
+        headers={"User-Agent": "INNER-Discipline-V4/1.0 (openverse anonymous API)"},
+    )
+    try:
+        with opener(request, timeout=25) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError) as exc:
+        raise PixabayAcquisitionError(f"Openverse search failed for '{query}': {exc}") from exc
+    results = payload.get("results")
+    if not isinstance(results, list):
+        raise PixabayAcquisitionError("Openverse response did not contain a results list.")
+    normalized = []
+    allowed_licenses = {"cc0", "pdm", "by", "by-sa"}
+    for item in results:
+        license_code = str(item.get("license") or "").lower()
+        image_id = item.get("id")
+        if not image_id or license_code not in allowed_licenses:
+            continue
+        image_url = f"https://api.openverse.org/v1/images/{image_id}/thumb/?full_size=true"
+        tag_values = item.get("tags") or []
+        tag_names = [str(tag.get("name", "")) for tag in tag_values if isinstance(tag, dict)]
+        text_tags = " ".join([str(item.get("title") or ""), *tag_names])
+        normalized.append({
+            "id": f"openverse:{image_id}", "largeImageURL": image_url,
+            "pageURL": item.get("foreign_landing_url"), "user": item.get("creator"),
+            "creator_url": item.get("creator_url"), "tags": text_tags,
+            "alt": item.get("title") or "", "imageWidth": item.get("width"),
+            "imageHeight": item.get("height"), "provider": "Openverse",
+            "provider_source": item.get("source"), "license": license_code,
+            "license_version": item.get("license_version"),
+            "license_url": item.get("license_url"),
+            "attribution": item.get("attribution"),
+        })
+    return normalized
 
 
 def _search_pexels(query, api_key, opener):
@@ -376,9 +432,34 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=
                     required_action_tags_any=sorted(DEADLIFT_ACTION_TAGS),
                 )
             except PixabayAcquisitionError as pexels_error:
-                raise PixabayAcquisitionError(
-                    f"Pixabay and Pexels both failed Story 3 qualification: {pixabay_error}; {pexels_error}"
-                ) from pexels_error
+                openverse_hits = []
+                openverse_failures = []
+                for openverse_query in (
+                    "African Black male deadlifting barbell",
+                    "Black man deadlift barbell gym",
+                    "African man deadlift exercise",
+                ):
+                    try:
+                        openverse_hits.extend(_search_openverse(openverse_query, opener))
+                    except PixabayAcquisitionError as exc:
+                        openverse_failures.append(str(exc))
+                if not openverse_hits:
+                    detail = "; ".join(openverse_failures[-3:]) or "Openverse returned no commercial-use candidates"
+                    raise PixabayAcquisitionError(
+                        f"Pixabay and optional Pexels failed Story 3; Openverse returned no candidates: {pixabay_error}; {pexels_error}; {detail}"
+                    ) from pexels_error
+                try:
+                    story_asset = _acquire_qualified_photo(
+                        openverse_hits, used_ids, role,
+                        output_dir / f"openverse_story_{index:02d}.jpg", opener,
+                        avoid_tags=frame.get("avoid_visual_tags", []),
+                        required_tags_any=frame.get("require_visual_tags_any", []),
+                        required_action_tags_any=sorted(DEADLIFT_ACTION_TAGS),
+                    )
+                except PixabayAcquisitionError as openverse_error:
+                    raise PixabayAcquisitionError(
+                        f"Pixabay, Pexels, and Openverse failed Story 3 qualification: {pixabay_error}; {pexels_error}; {openverse_error}"
+                    ) from openverse_error
         stories.append(story_asset)
 
     if len(stories) != 3 or len(used_ids) != 4:
