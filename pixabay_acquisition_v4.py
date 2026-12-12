@@ -41,7 +41,8 @@ def _hit_rejection_reason(hit):
     return "blocked visual tags: " + ", ".join(blocked) if blocked else None
 
 
-def _story_relevance_reason(hit, role, avoid_tags=None, required_tags_any=None):
+def _story_relevance_reason(hit, role, avoid_tags=None, required_tags_any=None,
+                            required_action_tags_any=None):
     """Fail closed when Pixabay tags contradict the frame's visual brief."""
     tags = _tag_tokens(hit)
     avoided = sorted(tags & {str(tag).lower() for tag in (avoid_tags or [])})
@@ -55,15 +56,15 @@ def _story_relevance_reason(hit, role, avoid_tags=None, required_tags_any=None):
         if not tags & human:
             return f"{role} image lacks a human-centered subject"
     elif role == "action":
-        # Story frames must feature the male protagonist and a concrete action
-        # cue, not an isolated hand or unrelated symbolic subject.
+        # Story 3 must show a male protagonist performing a concrete lift.
+        # Generic gym, portrait, equipment, and unrelated task tags are not enough.
         action_cues = {
             "shoe", "shoes", "sport", "sports", "fitness", "gym", "training",
             "exercise", "workout", "running", "run", "laces", "tying", "tie",
             "work", "working", "task", "goal", "lifting", "lift", "weights",
             "weightlifting", "barbell", "dumbbell", "dumbbells", "squat",
-            "squats", "deadlift", "pushup", "pushups", "push-up", "pullup",
-            "pullups", "pull-up",
+            "squats", "deadlift", "deadlifting", "weightlifter", "pushup",
+            "pushups", "push-up", "pullup", "pullups", "pull-up",
         }
         if not tags & human:
             return "Story action image lacks a human male protagonist"
@@ -73,15 +74,19 @@ def _story_relevance_reason(hit, role, avoid_tags=None, required_tags_any=None):
             "shoe", "shoes", "running", "run", "laces", "tying", "tie",
             "work", "working", "task", "goal", "lifting", "lift", "weights",
             "weightlifting", "barbell", "dumbbell", "dumbbells", "squat",
-            "squats", "deadlift", "pushup", "pushups", "push-up", "pullup",
-            "pullups", "pull-up",
+            "squats", "deadlift", "deadlifting", "weightlifter", "pushup",
+            "pushups", "push-up", "pullup", "pullups", "pull-up",
         }
         if not tags & concrete_action_cues:
             return "Story action image lacks a specific visible-action source tag"
+        required_action = {str(tag).lower() for tag in (required_action_tags_any or [])}
+        if required_action and not tags & required_action:
+            return "Story action image lacks a required lifting/action source tag"
     return None
 
 
-def _select_hit(hits, used_ids, role=None, avoid_tags=None, required_tags_any=None):
+def _select_hit(hits, used_ids, role=None, avoid_tags=None, required_tags_any=None,
+                required_action_tags_any=None):
     candidates = []
     for hit in hits:
         if hit.get("id") in used_ids or not hit.get("largeImageURL"):
@@ -89,23 +94,53 @@ def _select_hit(hits, used_ids, role=None, avoid_tags=None, required_tags_any=No
         if _hit_rejection_reason(hit):
             continue
         if role:
-            reason = _story_relevance_reason(hit, role, avoid_tags=avoid_tags, required_tags_any=required_tags_any)
+            reason = _story_relevance_reason(
+                hit, role, avoid_tags=avoid_tags, required_tags_any=required_tags_any,
+                required_action_tags_any=required_action_tags_any,
+            )
             if reason:
                 continue
         candidates.append(hit)
     return candidates[0] if candidates else None
 
 
-def _acquire_qualified_photo(hits, used_ids, role, destination, opener, avoid_tags=None, required_tags_any=None):
-    """Try ranked candidates until one passes both metadata and pixel screening."""
+def _metadata_relevance_score(hit, role):
+    """Rank metadata-qualified candidates before downloading any image."""
+    tags = _tag_tokens(hit)
+    male = {"man", "men", "male", "gentleman", "guy"}
+    lifting = {
+        "lifting", "lift", "weights", "weightlifting", "barbell", "dumbbell",
+        "dumbbells", "squat", "squats", "deadlift", "deadlifting", "weightlifter",
+    }
+    context = {"gym", "fitness", "training", "workout", "athlete", "strength"}
+    score = 20 if tags & male else 0
+    if role == "action":
+        score += 20 if tags & lifting else 0
+        score += 4 * len(tags & context)
+        score += 3 * len(tags & {"barbell", "dumbbell", "dumbbells", "deadlift", "weightlifting"})
+    return score
+
+
+def _acquire_qualified_photo(hits, used_ids, role, destination, opener, avoid_tags=None,
+                             required_tags_any=None, required_action_tags_any=None):
+    """Try ranked candidates until one passes metadata and pixel screening."""
     rejected = []
-    for hit in hits:
-        if _select_hit([hit], used_ids, role=role, avoid_tags=avoid_tags, required_tags_any=required_tags_any) is None:
+    ranked_hits = [hit for _, hit in sorted(
+        enumerate(hits),
+        key=lambda item: (-_metadata_relevance_score(item[1], role), item[0]),
+    )]
+    for hit in ranked_hits:
+        if _select_hit(
+            [hit], used_ids, role=role, avoid_tags=avoid_tags,
+            required_tags_any=required_tags_any,
+            required_action_tags_any=required_action_tags_any,
+        ) is None:
             reason = _hit_rejection_reason(hit)
             if reason is None and role:
                 reason = _story_relevance_reason(
                     hit, role, avoid_tags=avoid_tags,
                     required_tags_any=required_tags_any,
+                    required_action_tags_any=required_action_tags_any,
                 )
             rejected.append(reason or "metadata screening rejected candidate")
             continue
@@ -240,11 +275,50 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, cache_dir=None,
         if not query:
             raise PixabayAcquisitionError(f"Story frame {index} has no visual search query.")
         role = str(frame.get("role", "")).strip().lower()
-        hits = _search(query, "vertical", api_key, cache_dir, opener)
+        if role == "action":
+            # Pixabay's broad natural-language search often returns portraits or
+            # equipment. Search action-first variants, then deduplicate and rank
+            # the combined metadata pool before downloading any image.
+            search_queries = [
+                "man actively lifting a barbell in a gym, male weightlifting action",
+                "African man performing a barbell squat, male strength training",
+                "Black man deadlifting a barbell in gym, male athlete workout",
+                "man lifting dumbbells during gym workout, visible weightlifting action",
+                query,
+            ]
+        else:
+            search_queries = [query]
+
+        hits = []
+        seen_ids = set()
+        search_failures = []
+        for search_query in search_queries:
+            try:
+                query_hits = _search(search_query, "vertical", api_key, cache_dir, opener)
+            except PixabayAcquisitionError as exc:
+                search_failures.append(str(exc))
+                continue
+            for hit in query_hits:
+                hit_id = hit.get("id")
+                if hit_id not in seen_ids:
+                    seen_ids.add(hit_id)
+                    hits.append(hit)
+        if not hits:
+            detail = "; ".join(search_failures[-3:]) or "no candidates returned"
+            raise PixabayAcquisitionError(
+                f"Pixabay returned no candidates for Story frame {index}: {detail}"
+            )
         stories.append(_acquire_qualified_photo(
             hits, used_ids, role, output_dir / f"pixabay_story_{index:02d}.jpg", opener,
             avoid_tags=frame.get("avoid_visual_tags", []),
             required_tags_any=frame.get("require_visual_tags_any", []),
+            required_action_tags_any=(
+                [
+                    "lifting", "lift", "weights", "weightlifting", "barbell",
+                    "dumbbell", "dumbbells", "squat", "squats", "deadlift",
+                    "deadlifting", "weightlifter",
+                ] if role == "action" else None
+            ),
         ))
 
     if len(stories) != 3 or len(used_ids) != 4:

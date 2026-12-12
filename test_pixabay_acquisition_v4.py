@@ -180,6 +180,30 @@ class PixabayAcquisitionTests(unittest.TestCase):
         self.assertIn("lifting weights", frames[2]["visual_search_query"])
         self.assertIn("dark gym", frames[2]["visual_search_query"])
 
+    def test_story_action_requires_specific_weightlifting_metadata_for_story_three(self):
+        required = ["lifting", "lift", "weights", "weightlifting", "barbell", "dumbbell",
+                    "dumbbells", "squat", "squats", "deadlift", "deadlifting", "weightlifter"]
+        male_portrait = {"tags": "african man male portrait black clothing"}
+        generic_gym = {"tags": "african man male gym fitness training workout"}
+        unrelated_task = {"tags": "man male checklist task writing"}
+        real_lift = {"tags": "african man male lifting weights barbell gym training"}
+        for candidate in (male_portrait, generic_gym, unrelated_task):
+            self.assertIsNotNone(acquisition._story_relevance_reason(
+                candidate, "action", required_tags_any=["man", "male", "men"],
+                required_action_tags_any=required))
+        self.assertIsNone(acquisition._story_relevance_reason(
+            real_lift, "action", required_tags_any=["man", "male", "men"],
+            required_action_tags_any=required))
+
+    def test_action_candidate_ranking_prefers_specific_lifting_metadata(self):
+        portrait = {"tags": "man male portrait"}
+        generic = {"tags": "man male gym fitness training"}
+        lifting = {"tags": "man male lifting weights barbell gym strength training"}
+        self.assertGreater(acquisition._metadata_relevance_score(lifting, "action"),
+                           acquisition._metadata_relevance_score(generic, "action"))
+        self.assertGreater(acquisition._metadata_relevance_score(generic, "action"),
+                           acquisition._metadata_relevance_score(portrait, "action"))
+
     def test_story_action_rejects_isolated_hand_without_male_protagonist(self):
         hand_only = {"tags": "hand touch art symbolism"}
         male_actor = {"tags": "African man male portrait working"}
