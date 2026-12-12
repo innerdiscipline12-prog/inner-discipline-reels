@@ -106,7 +106,7 @@ CREATIVE_OPTIONS = {
             "story_visual_queries": [
                 "African man seated in dark concrete room, black clothing, dark cinematic portrait",
                 "African male hooded portrait, dark low-key cinematic lighting",
-                "African man lifting weights in dark gym, black clothing, low-key cinematic lighting",
+                "Black man mid-repetition deadlifting a barbell in a dark industrial gym, plain unbranded black clothing, charcoal concrete background, no red wall, cinematic low-key lighting",
             ],
             "avoid_visual_tags": [
                 "notebook", "paper", "pen", "writing", "journal", "pray", "prayer", "worship",
@@ -119,7 +119,7 @@ CREATIVE_OPTIONS = {
                 ],
                 "action": [
                     "boxing", "boxer", "kickboxer", "kickboxing", "fight", "fighter",
-                    "ufc", "mma", "towel", "towels", "gloves",
+                    "ufc", "mma", "towel", "towels", "gloves", "adidas", "nike", "puma", "reebok", "underarmour", "juventus", "jersey", "logo", "logos", "branded", "uniform",
                 ],
             },
             "payoff": "A small completed action is stronger than a large unkept promise.",
