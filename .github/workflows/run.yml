@@ -47,6 +47,14 @@ on:
         required: true
         default: false
         type: boolean
+      creative_theme:
+        description: "Optional isolated creative direction for a generated candidate"
+        required: true
+        default: "none"
+        type: choice
+        options:
+          - none
+          - repeated_choices
 
 jobs:
   test:
@@ -120,6 +128,7 @@ jobs:
           STATE_BRANCH: generator-state
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          INNER_DISCIPLINE_CREATIVE_THEME: ${{ github.event.inputs.creative_theme || 'none' }}
         run: python generate.py
 
       - name: Run promo.py
