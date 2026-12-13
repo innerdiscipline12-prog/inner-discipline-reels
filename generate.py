@@ -28,9 +28,11 @@ from originality import assert_novel, retention_hook_score, select_novel_candida
 from external_footage import acquire_external_footage
 from cover_quality import (
     apply_cover_brand_lockup,
+    apply_repeated_choices_theme,
     assert_cover_exposure,
     select_cover,
     synchronize_title_with_cover,
+    cover_quality_score,
 )
 from cover_intro import embed_cover_intro
 from background_validation import filter_decodable_videos
@@ -324,7 +326,7 @@ SCENE_KEYWORDS = {
         "before the day", "start the day", "tomorrow", "night",
     ],
     "dangerous": [
-        "train", "training", "pressure", "hard", "body", "stairs",
+        "train", "training", "pressure", "hard", "body", "stairs", "choice", "repeat", "result",
         "conditioning", "complaining", "standard", "standards", "respect",
         "control", "craving", "move", "brutal", "standard", "private proof", "self control",
     ],
@@ -3832,6 +3834,12 @@ def write_metadata(script, out_path, bg_path=None):
         "retention_score": getattr(script, "v33_retention_score", None),
         "predicted_duration": getattr(script, "smart_duration", None),
         "performance_samples": getattr(script, "v33_performance_samples", 0),
+        "performance_status": (
+            "NO_PERFORMANCE_EVIDENCE"
+            if int(getattr(script, "v33_performance_samples", 0) or 0) == 0
+            else "OBSERVATIONAL_ONLY_NOT_A_WINNER"
+        ),
+        "winner_designated": False,
         "created_at": datetime.now().isoformat(timespec="seconds"),
     }
     with open(f"{base}_retention.json", "w", encoding="utf-8") as f:
@@ -4106,6 +4114,21 @@ def main():
     # Never speed up, clip, or remove deliberate pacing.
     for attempt in range(1, RETENTION_TTS_PREFLIGHT_MAX_ATTEMPTS + 1):
         candidate = build_script_with_quality_retries()
+        creative_theme = os.getenv("INNER_DISCIPLINE_CREATIVE_THEME", "none").strip().lower()
+        if creative_theme == "repeated_choices":
+            apply_repeated_choices_theme(candidate)
+            candidate.v33_retention_score = retention_candidate_score(candidate.lines, candidate.category, PERFORMANCE_PROFILE_V33)
+            candidate.v33_opening_score = opening_score(candidate.lines)
+            candidate.v33_hook_family = hook_family(candidate.lines[0])
+            candidate.v33_performance_samples = 0
+            if candidate.v33_opening_score < OPENING_SCORE_MIN or candidate.v33_retention_score < RETENTION_SCORE_MIN:
+                raise RuntimeError(
+                    "CREATIVE THEME FAILED EXISTING RETENTION GATES: "
+                    f"opening={candidate.v33_opening_score:.2f}, retention={candidate.v33_retention_score:.2f}"
+                )
+            print("CREATIVE THEME: repeated_choices; predictive score only; performance samples=0")
+        elif creative_theme != "none":
+            raise ValueError(f"Unknown INNER_DISCIPLINE_CREATIVE_THEME: {creative_theme}")
         candidate_files = []
         try:
             if getattr(candidate, "mode", "") == "smart_completion_engine_v31_2":
@@ -4176,12 +4199,18 @@ def main():
         " ".join(getattr(script, "lines", [])),
     ])
     recent_cover_phrases = load_rotation_state().get("recent_cover_quality_v1", [])[:28]
-    selected_cover, cover_score = select_cover(
-        str(getattr(script, "cover", "")),
-        cover_candidates,
-        context=cover_context,
-        recent=recent_cover_phrases,
-    )
+    if os.getenv("INNER_DISCIPLINE_CREATIVE_THEME", "none").strip().lower() == "repeated_choices":
+        selected_cover = "SAME CHOICES"
+        cover_score = cover_quality_score(selected_cover, cover_context)
+        if cover_score < 2.5:
+            raise ValueError("CREATIVE COVER RELEVANCE GATE FAILED: SAME CHOICES does not match the final script.")
+    else:
+        selected_cover, cover_score = select_cover(
+            str(getattr(script, "cover", "")),
+            cover_candidates,
+            context=cover_context,
+            recent=recent_cover_phrases,
+        )
     script.cover = selected_cover
     script.title = synchronize_title_with_cover(script)
     remember_rotation_item("recent_cover_quality_v1", selected_cover, 40)
