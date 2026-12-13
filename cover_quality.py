@@ -19,7 +19,7 @@ _STOP = {
     "WHY", "WILL", "WITH", "YOU", "YOUR",
 }
 _POWER = {
-    "ALONE", "BILL", "BROKEN", "COST", "CONTROL", "COMFORT", "DAMAGE",
+    "ALONE", "BILL", "BROKEN", "COST", "CONTROL", "COMFORT", "DAMAGE", "CHOICE", "REPEAT", "RESULT", "CHOICES", "REPEATED", "RESULTS",
     "DEAD", "DISCIPLINE", "DRIFT", "EXCUSES", "FAILURE", "FEAR", "FIGHT",
     "HARD", "HIDING", "IDENTITY", "LATER", "LOSE", "LOST", "MANUAL",
     "MIND", "NOISE", "PAIN", "PRESSURE", "PROOF", "QUIT", "REGRET",
@@ -41,7 +41,8 @@ def cover_quality_score(phrase: str, context: str = "") -> float:
         return -100.0
 
     context_words = set(_WORD_RE.findall(str(context or "").upper())) - _STOP
-    meaningful = set(words) - _STOP
+    semantic_stems = {"CHOICES": "CHOICE", "REPEATED": "REPEAT", "RESULTS": "RESULT"}
+    meaningful = {semantic_stems.get(word, word) for word in words} - _STOP
     overlap = len(meaningful & context_words)
     power = len(meaningful & _POWER)
     if not meaningful or (overlap == 0 and power == 0):
@@ -92,6 +93,22 @@ def select_cover(original: str, candidates: list[str], context: str = "", recent
 
 MIN_COVER_MEAN_LUMA = 18.0
 MIN_COVER_P90_LUMA = 45.0
+
+def apply_repeated_choices_theme(script):
+    """Apply the approved Run #831 creative direction as one coherent package."""
+    script.category = "mirror"
+    script.mood = "dangerous"
+    script.cover = "SAME CHOICES"
+    script.title = "SAME CHOICES | INNER DISCIPLINE"
+    script.lines = [
+        "YOU KEEP MAKING THE SAME CHOICE.",
+        "The same choice returns.",
+        "The same result follows.",
+        "Nothing changes until you choose differently.",
+    ]
+    script.task = "Show one continuous, controlled strength-training repetition."
+    script.pacing = "smart_cold"
+    return script
 
 
 def synchronize_title_with_cover(script):
