@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw
 from cover_quality import (
     apply_cover_brand_lockup,
     apply_repeated_choices_theme,
+    assert_repeated_choices_theme,
     assert_cover_exposure,
     cover_exposure_metrics,
     cover_quality_score,
@@ -51,6 +52,19 @@ class CoverQualityTests(unittest.TestCase):
         self.assertIn("same result", " ".join(script.lines).lower())
         self.assertIn("same choice", " ".join(script.lines).lower())
         self.assertEqual(script.mood, "dangerous")
+
+    def test_repeated_choices_theme_asserts_complete_script_package(self):
+        script = SimpleNamespace()
+        apply_repeated_choices_theme(script)
+        self.assertTrue(assert_repeated_choices_theme(script))
+
+    def test_repeated_choices_theme_rejects_unrelated_script_category_and_task(self):
+        script = SimpleNamespace()
+        apply_repeated_choices_theme(script)
+        script.category = "consequence"
+        script.lines = ["EXCUSES HAVE INTEREST.", "The bill always arrives."]
+        with self.assertRaisesRegex(ValueError, "REPEATED_CHOICES PACKAGE REJECTED"):
+            assert_repeated_choices_theme(script)
 
     def test_final_title_tracks_selected_cover_and_preserves_brand_suffix(self):
         script = SimpleNamespace(
