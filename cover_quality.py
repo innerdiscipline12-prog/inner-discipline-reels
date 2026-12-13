@@ -111,6 +111,34 @@ def apply_repeated_choices_theme(script):
     return script
 
 
+def assert_repeated_choices_theme(script):
+    """Fail closed unless every creative field matches the approved theme."""
+    expected_lines = [
+        "YOU KEEP MAKING THE SAME CHOICE.",
+        "The same choice returns.",
+        "The same result follows.",
+        "Nothing changes until you choose differently.",
+    ]
+    expected = {
+        "category": "mirror",
+        "mood": "dangerous",
+        "cover": "SAME CHOICES",
+        "title": "SAME CHOICES | INNER DISCIPLINE",
+        "task": "Show one continuous, controlled strength-training repetition.",
+        "pacing": "smart_cold",
+    }
+    mismatches = [
+        f"{field}={getattr(script, field, None)!r} (expected {value!r})"
+        for field, value in expected.items()
+        if getattr(script, field, None) != value
+    ]
+    if list(getattr(script, "lines", []) or []) != expected_lines:
+        mismatches.append("script lines do not match the approved repeated-choices script")
+    if mismatches:
+        raise ValueError("REPEATED_CHOICES PACKAGE REJECTED: " + "; ".join(mismatches))
+    return True
+
+
 def synchronize_title_with_cover(script):
     """Keep published title copy aligned with the final, quality-gated cover."""
     cover = " ".join(cover_words(getattr(script, "cover", "")))
