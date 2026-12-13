@@ -102,8 +102,22 @@ def verify_visible_training_action(path, require_action_tags=False, tags=""):
     capture = cv2.VideoCapture(str(path))
     if not capture.isOpened():
         return False, "video could not be opened for visual action verification"
-    hog = cv2.HOGDescriptor()
-    hog.setSVMDetector(cv2.HOGDescriptor_getDefaultPeopleDetector())
+    # HOG person detection is supplied by the pinned opencv-contrib build.
+    # Fail closed with a useful diagnostic if an incompatible cv2 module is loaded.
+    hog_type = getattr(cv2, "HOGDescriptor", None)
+    default_people_detector = getattr(cv2, "HOGDescriptor_getDefaultPeopleDetector", None)
+    if hog_type is None or not callable(default_people_detector):
+        capture.release()
+        return False, (
+            "OpenCV person detector API is unavailable; expected "
+            "opencv-contrib-python-headless==4.10.0.84"
+        )
+    try:
+        hog = hog_type()
+        hog.setSVMDetector(default_people_detector())
+    except (AttributeError, cv2.error) as exc:
+        capture.release()
+        return False, "OpenCV HOG detector initialization failed: " + str(exc)
     fps = capture.get(cv2.CAP_PROP_FPS) or 25.0
     frame_count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
     duration = frame_count / fps if fps > 0 else 0
