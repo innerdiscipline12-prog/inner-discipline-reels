@@ -26,7 +26,15 @@ import edge_tts
 
 from originality import assert_novel, retention_hook_score, select_novel_candidate
 from external_footage import acquire_external_footage
-from cover_quality import select_cover
+from cover_quality import (
+    apply_cover_brand_lockup,
+    apply_repeated_choices_theme,
+    assert_repeated_choices_theme,
+    assert_cover_exposure,
+    select_cover,
+    synchronize_title_with_cover,
+    cover_quality_score,
+)
 from cover_intro import embed_cover_intro
 from background_validation import filter_decodable_videos
 from cinematic_engine import inspect_frames, apply_cinematic_grade as cinematic_grade
@@ -278,9 +286,10 @@ LOGO_OPACITY = 0.38
 LOGO_SIZE = 48
 LOGO_BOTTOM_MARGIN = 100
 
-COVER_LOGO_SIZE = 48
-COVER_DARKEN = 0.36
-COVER_BLUR_RADIUS = 18
+COVER_LOGO_SIZE = 128
+COVER_LOGO_OPACITY = 225
+COVER_DARKEN = 0.78
+COVER_BLUR_RADIUS = 10
 
 ZOOM_STRENGTH = 0.088
 SHAKE_STRENGTH = 2
@@ -318,7 +327,7 @@ SCENE_KEYWORDS = {
         "before the day", "start the day", "tomorrow", "night",
     ],
     "dangerous": [
-        "train", "training", "pressure", "hard", "body", "stairs",
+        "train", "training", "pressure", "hard", "body", "stairs", "choice", "repeat", "result",
         "conditioning", "complaining", "standard", "standards", "respect",
         "control", "craving", "move", "brutal", "standard", "private proof", "self control",
     ],
@@ -3006,7 +3015,7 @@ def make_cinematic_cover_background(bg_path):
 
         arr = np.array(img).astype(np.float32)
         arr = (arr - 128) * 1.12 + 128
-        arr *= COVER_DARKEN
+        arr = arr * COVER_DARKEN + 14
         arr = np.clip(arr, 0, 255).astype(np.uint8)
 
         return Image.fromarray(arr).convert("RGB")
@@ -3052,7 +3061,7 @@ def draw_cover_text_on_image(img, cover_text):
         new_w = COVER_LOGO_SIZE
         new_h = int(COVER_LOGO_SIZE * aspect)
         logo = logo.resize((new_w, new_h), Image.LANCZOS)
-        logo.putalpha(150)
+        logo.putalpha(COVER_LOGO_OPACITY)
         img_rgba.paste(logo, ((W - new_w) // 2, H - new_h - LOGO_BOTTOM_MARGIN), logo)
 
     return img_rgba.convert("RGB")
@@ -3063,6 +3072,14 @@ def export_cover(script, out_path, bg_path=None):
     out = f"{base}_cover.png"
     img = make_cinematic_cover_background(bg_path) if bg_path else Image.new("RGB", (W, H), BLACK)
     img = draw_cover_text_on_image(img, script.cover)
+    # Keep the existing brain/clock mark, but render it as a complete brand
+    # lockup with a legible INNER DISCIPLINE wordmark on every cover.
+    img = apply_cover_brand_lockup(img, LOGO_PATH, FONT_PATH)
+    exposure = assert_cover_exposure(img)
+    print(
+        "COVER EXPOSURE GATE: PASS "
+        f"(mean={exposure['mean_luma']:.1f}, p90={exposure['p90_luma']:.1f})"
+    )
     img.save(out, quality=95)
     return out
 
@@ -3612,8 +3629,34 @@ def build_caption_v31(script):
     return caption + "\\n\\n" + hashtags
 
 
+def assert_caption_alignment(script, caption):
+    """Block captions that drift from the script's central message."""
+    theme = os.getenv("INNER_DISCIPLINE_CREATIVE_THEME", "none").strip().lower()
+    text = str(caption or "").lower()
+    if theme == "repeated_choices":
+        required = ("choice", "repeat", "result")
+        missing = [term for term in required if term not in text]
+        if missing:
+            raise ValueError("CAPTION ALIGNMENT REJECTED: missing repeated-choices concepts: " + ", ".join(missing))
+    script_text = " ".join(getattr(script, "lines", []) or []).lower()
+    if theme == "repeated_choices" and not all(term in script_text for term in ("choice", "same result")):
+        raise ValueError("CAPTION ALIGNMENT REJECTED: source script does not contain the approved repeated-choices message.")
+    return True
+
+
 def build_caption(script):
     """Retention-minded caption with strict cross-run near-duplicate rejection."""
+    if os.getenv("INNER_DISCIPLINE_CREATIVE_THEME", "none").strip().lower() == "repeated_choices":
+        caption = (
+            "The same choices keep producing the same results. "
+            "A pattern changes only when you interrupt the decision that keeps repeating. "
+            "Choose differently, then prove it through your next action."
+        )
+        assert_caption_alignment(script, caption)
+        tags = "#innerdiscipline #selfdiscipline #consistency"
+        print("CAPTION THEME: repeated_choices")
+        print("CAPTION ALIGNMENT: PASS")
+        return caption + "\n\n" + tags
     category = str(getattr(script, "category", "mirror")).lower()
     bank = {
         "mirror": [
@@ -3818,6 +3861,12 @@ def write_metadata(script, out_path, bg_path=None):
         "retention_score": getattr(script, "v33_retention_score", None),
         "predicted_duration": getattr(script, "smart_duration", None),
         "performance_samples": getattr(script, "v33_performance_samples", 0),
+        "performance_status": (
+            "NO_PERFORMANCE_EVIDENCE"
+            if int(getattr(script, "v33_performance_samples", 0) or 0) == 0
+            else "OBSERVATIONAL_ONLY_NOT_A_WINNER"
+        ),
+        "winner_designated": False,
         "created_at": datetime.now().isoformat(timespec="seconds"),
     }
     with open(f"{base}_retention.json", "w", encoding="utf-8") as f:
@@ -4092,6 +4141,23 @@ def main():
     # Never speed up, clip, or remove deliberate pacing.
     for attempt in range(1, RETENTION_TTS_PREFLIGHT_MAX_ATTEMPTS + 1):
         candidate = build_script_with_quality_retries()
+        creative_theme = os.getenv("INNER_DISCIPLINE_CREATIVE_THEME", "none").strip().lower()
+        if creative_theme == "repeated_choices":
+            apply_repeated_choices_theme(candidate)
+            assert_repeated_choices_theme(candidate)
+            print("CREATIVE THEME PACKAGE: repeated_choices verified")
+            candidate.v33_retention_score = retention_candidate_score(candidate.lines, candidate.category, PERFORMANCE_PROFILE_V33)
+            candidate.v33_opening_score = opening_score(candidate.lines)
+            candidate.v33_hook_family = hook_family(candidate.lines[0])
+            candidate.v33_performance_samples = 0
+            if candidate.v33_opening_score < OPENING_SCORE_MIN or candidate.v33_retention_score < RETENTION_SCORE_MIN:
+                raise RuntimeError(
+                    "CREATIVE THEME FAILED EXISTING RETENTION GATES: "
+                    f"opening={candidate.v33_opening_score:.2f}, retention={candidate.v33_retention_score:.2f}"
+                )
+            print("CREATIVE THEME: repeated_choices; predictive score only; performance samples=0")
+        elif creative_theme != "none":
+            raise ValueError(f"Unknown INNER_DISCIPLINE_CREATIVE_THEME: {creative_theme}")
         candidate_files = []
         try:
             if getattr(candidate, "mode", "") == "smart_completion_engine_v31_2":
@@ -4162,13 +4228,20 @@ def main():
         " ".join(getattr(script, "lines", [])),
     ])
     recent_cover_phrases = load_rotation_state().get("recent_cover_quality_v1", [])[:28]
-    selected_cover, cover_score = select_cover(
-        str(getattr(script, "cover", "")),
-        cover_candidates,
-        context=cover_context,
-        recent=recent_cover_phrases,
-    )
+    if os.getenv("INNER_DISCIPLINE_CREATIVE_THEME", "none").strip().lower() == "repeated_choices":
+        selected_cover = "SAME CHOICES"
+        cover_score = cover_quality_score(selected_cover, cover_context)
+        if cover_score < 2.5:
+            raise ValueError("CREATIVE COVER RELEVANCE GATE FAILED: SAME CHOICES does not match the final script.")
+    else:
+        selected_cover, cover_score = select_cover(
+            str(getattr(script, "cover", "")),
+            cover_candidates,
+            context=cover_context,
+            recent=recent_cover_phrases,
+        )
     script.cover = selected_cover
+    script.title = synchronize_title_with_cover(script)
     remember_rotation_item("recent_cover_quality_v1", selected_cover, 40)
     print("COVER QUALITY GATE: PASS")
     print("COVER WORD COUNT:", len(selected_cover.split()))
@@ -4193,6 +4266,16 @@ def main():
         bg = choose_background_for_script(script)
     else:
         print("V35 BACKGROUND SOURCE: external stock footage")
+
+    if os.getenv("INNER_DISCIPLINE_CREATIVE_THEME", "none").strip().lower() == "repeated_choices":
+        from external_footage import verify_visible_training_action
+        visible, visual_reason = verify_visible_training_action(bg, require_action_tags=False)
+        if not visible:
+            raise RuntimeError(
+                "VISIBLE TRAINING ACTION REJECTED: selected local/external background "
+                + visual_reason + ". Refusing gym-only or static equipment footage."
+            )
+        print("VISIBLE TRAINING ACTION GATE: PASS:", visual_reason)
 
     date_str = datetime.now().strftime("%Y%m%d_%H%M%S")
     out_path = os.path.join(OUTPUT_DIR, f"reel_v33_{script.mode}_{script.category}_{date_str}_{RUN_ID}.mp4")
