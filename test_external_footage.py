@@ -31,6 +31,10 @@ class ExternalFootageTests(unittest.TestCase):
         self.assertNotIn(secret, message)
         self.assertNotIn("pixabay.com/api/videos", message)
 
+    def test_training_action_metadata_rejects_gym_only_and_accepts_deadlift(self):
+        self.assertFalse(visual.has_explicit_training_action("man, male, gym, workout, fitness"))
+        self.assertTrue(visual.has_explicit_training_action("man, male, gym, deadlift, barbell"))
+
     def test_repeated_choices_theme_requests_action_specific_training_footage(self):
         class Script:
             mood = "dangerous"
@@ -41,6 +45,13 @@ class ExternalFootageTests(unittest.TestCase):
 
         with patch.dict(os.environ, {"INNER_DISCIPLINE_CREATIVE_THEME": "repeated_choices"}):
             self.assertEqual(visual.build_search_query(Script()), "man weightlifting gym repetition")
+
+    def test_visual_action_gate_rejects_missing_action_metadata(self):
+        ok, reason = visual.verify_visible_training_action(
+            "unused.mp4", require_action_tags=True, tags="man, gym, workout"
+        )
+        self.assertFalse(ok)
+        self.assertIn("missing explicit training-action metadata", reason)
 
     def test_build_search_query_uses_script_context_and_mood(self):
         class Script:
