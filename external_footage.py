@@ -86,6 +86,8 @@ STOP_WORDS = {
 
 def build_search_query(script, history=None):
     """Create a concise scene-search phrase, rotating away from recent searches."""
+    if os.getenv("INNER_DISCIPLINE_CREATIVE_THEME", "none").strip().lower() == "repeated_choices":
+        return "man weightlifting gym repetition"
     mood = str(getattr(script, "mood", "generic") or "generic").lower()
     variants = MOOD_QUERY_VARIANTS.get(
         mood, ("cinematic man discipline", "man training outdoors", "focused man working", "man walking alone")
@@ -438,7 +440,11 @@ def acquire_external_footage(script, temp_dir, cache_path, history_path):
     providers = []
     if pixabay_key:
         mood = str(getattr(script, "mood", "generic") or "generic").lower()
-        fallback_query = MOOD_FALLBACK_QUERIES.get(mood, "motivation")
+        fallback_query = (
+            "man strength training gym"
+            if os.getenv("INNER_DISCIPLINE_CREATIVE_THEME", "none").strip().lower() == "repeated_choices"
+            else MOOD_FALLBACK_QUERIES.get(mood, "motivation")
+        )
         providers.append(("pixabay", lambda: _pixabay_search(
             query, pixabay_key, cache_path, fallback_query=fallback_query
         )))
