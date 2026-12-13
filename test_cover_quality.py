@@ -9,6 +9,7 @@ from PIL import Image, ImageDraw
 
 from cover_quality import (
     apply_cover_brand_lockup,
+    apply_repeated_choices_theme,
     assert_cover_exposure,
     cover_exposure_metrics,
     cover_quality_score,
@@ -41,6 +42,15 @@ class CoverQualityTests(unittest.TestCase):
             "weakness compounds over time cost bill consequence",
         )
         self.assertIn(len(cover_words(selected)), (2, 3))
+
+    def test_repeated_choices_theme_keeps_cover_script_and_title_aligned(self):
+        script = SimpleNamespace()
+        apply_repeated_choices_theme(script)
+        self.assertEqual(script.cover, "SAME CHOICES")
+        self.assertEqual(script.title, "SAME CHOICES | INNER DISCIPLINE")
+        self.assertIn("same result", " ".join(script.lines).lower())
+        self.assertIn("same choice", " ".join(script.lines).lower())
+        self.assertEqual(script.mood, "dangerous")
 
     def test_final_title_tracks_selected_cover_and_preserves_brand_suffix(self):
         script = SimpleNamespace(
