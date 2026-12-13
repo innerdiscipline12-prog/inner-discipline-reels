@@ -3655,7 +3655,7 @@ def build_caption(script):
         tags = "#innerdiscipline #selfdiscipline #consistency"
         print("CAPTION THEME: repeated_choices")
         print("CAPTION ALIGNMENT: PASS")
-        return caption + "\\n\\n" + tags
+        return caption + "\n\n" + tags
     category = str(getattr(script, "category", "mirror")).lower()
     bank = {
         "mirror": [
