@@ -133,3 +133,68 @@ def assert_cover_exposure(image):
             f"p90={metrics['p90_luma']:.1f} (min {MIN_COVER_P90_LUMA:.1f})."
         )
     return metrics
+
+
+
+def apply_cover_brand_lockup(image, logo_path: str, font_path: str):
+    """Add the repository's existing mark plus a readable brand wordmark."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    base = image.convert("RGBA")
+    if not logo_path:
+        raise ValueError("Cover branding requires the existing logo asset.")
+    with Image.open(logo_path) as source:
+        mark = source.convert("RGBA")
+    mark.thumbnail((112, 112), Image.LANCZOS)
+
+    font = ImageFont.truetype(font_path, 48)
+    label = "INNER DISCIPLINE"
+    draw = ImageDraw.Draw(base)
+    text_box = draw.textbbox((0, 0), label, font=font, stroke_width=1)
+    text_w = text_box[2] - text_box[0]
+    text_h = text_box[3] - text_box[1]
+
+    gap = 22
+    pad_x = 22
+    pad_y = 18
+    content_h = max(mark.height, text_h)
+    panel_w = pad_x * 2 + mark.width + gap + text_w
+    panel_h = pad_y * 2 + content_h
+    if panel_w > base.width - 64:
+        raise ValueError(
+            f"Cover brand lockup is too wide ({panel_w}px) for {base.width}px canvas."
+        )
+
+    left = (base.width - panel_w) // 2
+    bottom_margin = 84
+    top = base.height - bottom_margin - panel_h
+    draw.rounded_rectangle(
+        (left, top, left + panel_w, top + panel_h),
+        radius=18,
+        fill=(0, 0, 0, 218),
+        outline=(255, 255, 255, 92),
+        width=2,
+    )
+
+    mark_x = left + pad_x
+    mark_y = top + (panel_h - mark.height) // 2
+    base.alpha_composite(mark, (mark_x, mark_y))
+
+    text_x = mark_x + mark.width + gap
+    text_y = top + (panel_h - text_h) // 2 - text_box[1]
+    draw = ImageDraw.Draw(base)
+    draw.text(
+        (text_x, text_y),
+        label,
+        font=font,
+        fill=(255, 255, 255, 255),
+        stroke_width=1,
+        stroke_fill=(0, 0, 0, 255),
+    )
+    underline_y = top + panel_h - 10
+    draw.rounded_rectangle(
+        (text_x, underline_y, min(left + panel_w - pad_x, text_x + 116), underline_y + 4),
+        radius=2,
+        fill=(255, 72, 42, 255),
+    )
+    return base.convert("RGB")
