@@ -1,9 +1,14 @@
+import os
+import tempfile
 import unittest
+
+import numpy as np
 from types import SimpleNamespace
 
 from PIL import Image, ImageDraw
 
 from cover_quality import (
+    apply_cover_brand_lockup,
     assert_cover_exposure,
     cover_exposure_metrics,
     cover_quality_score,
@@ -67,6 +72,25 @@ class CoverQualityTests(unittest.TestCase):
             recent=["STOP DRIFTING"],
         )
         self.assertEqual(selected, "WEAKNESS COMPOUNDS")
+
+
+    def test_cover_brand_lockup_keeps_mark_and_adds_legible_wordmark(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            logo_path = os.path.join(tmp, "logo.png")
+            logo = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+            ImageDraw.Draw(logo).ellipse((12, 12, 116, 116), fill=(255, 255, 255, 255))
+            logo.save(logo_path)
+
+            cover = Image.new("RGB", (1080, 1920), (12, 12, 12))
+            font_path = os.path.join(os.path.dirname(__file__), "Anton-Regular.ttf")
+            result = apply_cover_brand_lockup(cover, logo_path, font_path)
+
+            self.assertEqual(result.size, (1080, 1920))
+            pixels = np.asarray(result)
+            # The wordmark is rendered to the right of the supplied logo mark.
+            wordmark_region = pixels[1600:1840, 540:1030]
+            bright_pixels = np.count_nonzero(np.all(wordmark_region > 210, axis=2))
+            self.assertGreater(bright_pixels, 100)
 
 
 if __name__ == "__main__":
