@@ -26,7 +26,12 @@ import edge_tts
 
 from originality import assert_novel, retention_hook_score, select_novel_candidate
 from external_footage import acquire_external_footage
-from cover_quality import assert_cover_exposure, select_cover, synchronize_title_with_cover
+from cover_quality import (
+    apply_cover_brand_lockup,
+    assert_cover_exposure,
+    select_cover,
+    synchronize_title_with_cover,
+)
 from cover_intro import embed_cover_intro
 from background_validation import filter_decodable_videos
 from cinematic_engine import inspect_frames, apply_cinematic_grade as cinematic_grade
@@ -3064,6 +3069,9 @@ def export_cover(script, out_path, bg_path=None):
     out = f"{base}_cover.png"
     img = make_cinematic_cover_background(bg_path) if bg_path else Image.new("RGB", (W, H), BLACK)
     img = draw_cover_text_on_image(img, script.cover)
+    # Keep the existing brain/clock mark, but render it as a complete brand
+    # lockup with a legible INNER DISCIPLINE wordmark on every cover.
+    img = apply_cover_brand_lockup(img, LOGO_PATH, FONT_PATH)
     exposure = assert_cover_exposure(img)
     print(
         "COVER EXPOSURE GATE: PASS "
