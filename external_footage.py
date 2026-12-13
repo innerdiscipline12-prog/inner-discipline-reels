@@ -12,6 +12,9 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+
+import cv2
+import numpy as np
 from pathlib import Path
 
 from background_validation import validate_video_first_frame
@@ -70,6 +73,84 @@ OFF_BRAND_TAGS = {
     "fashion", "vacation", "tourism", "nightclub", "concert",
 }
 PIXABAY_MIN_RELEVANCE_SCORE = 5
+TRAINING_ACTION_TAGS = {
+    "deadlift", "deadlifting", "squat", "squatting", "weightlifting",
+    "weightlifting", "lifting", "benchpress", "bench", "pushup", "pushups",
+    "pullup", "pullups", "barbell", "dumbbell", "kettlebell", "snatch",
+    "cleanandjerk", "powerlifting", "lunge", "lunges", "burpee", "burpees",
+}
+
+
+def has_explicit_training_action(tags):
+    """Require action-level metadata; gym/workout/equipment words alone do not pass."""
+    tokens = set(re.findall(r"[a-z]+", str(tags or "").lower()))
+    compact = re.sub(r"[^a-z]", "", str(tags or "").lower())
+    return bool(tokens & TRAINING_ACTION_TAGS or any(
+        action in compact for action in ("benchpress", "cleanandjerk", "powerlifting")
+    ))
+
+
+def verify_visible_training_action(path, require_action_tags=False, tags=""):
+    """Require a visible person and sustained body movement in sampled video frames.
+
+    This is a conservative computer-vision gate, not a claim that a model understands
+    exercise form. For stock candidates, action-specific provider tags are an
+    additional mandatory signal; the pixels must independently show a moving person.
+    """
+    if require_action_tags and not has_explicit_training_action(tags):
+        return False, "missing explicit training-action metadata"
+    capture = cv2.VideoCapture(str(path))
+    if not capture.isOpened():
+        return False, "video could not be opened for visual action verification"
+    hog = cv2.HOGDescriptor()
+    hog.setSVMDetector(cv2.HOGDescriptor_getDefaultPeopleDetector())
+    fps = capture.get(cv2.CAP_PROP_FPS) or 25.0
+    frame_count = int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+    duration = frame_count / fps if fps > 0 else 0
+    if duration < 1.0:
+        capture.release()
+        return False, "clip too short for action verification"
+    samples = [duration * fraction for fraction in (0.15, 0.30, 0.45, 0.60, 0.75, 0.90)]
+    detections = []
+    gray_frames = []
+    for timestamp in samples:
+        capture.set(cv2.CAP_PROP_POS_MSEC, timestamp * 1000)
+        ok, frame = capture.read()
+        if not ok or frame is None:
+            continue
+        height, width = frame.shape[:2]
+        scale = min(1.0, 720.0 / max(height, width))
+        if scale < 1.0:
+            frame = cv2.resize(frame, (int(width * scale), int(height * scale)))
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        boxes, weights = hog.detectMultiScale(
+            frame, winStride=(8, 8), padding=(8, 8), scale=1.05
+        )
+        if len(boxes):
+            best = max(boxes, key=lambda box: box[2] * box[3])
+            detections.append((best, gray))
+            gray_frames.append(gray)
+    capture.release()
+    if len(detections) < 4:
+        return False, "a clearly visible person was not detected in at least four sampled frames"
+    motion_scores = []
+    for (box_a, frame_a), (box_b, frame_b) in zip(detections, detections[1:]):
+        x, y, w, h = box_a
+        x2, y2, w2, h2 = box_b
+        xa, ya = max(0, x), max(0, y)
+        xb, yb = min(frame_a.shape[1], x + w), min(frame_a.shape[0], y + h)
+        if xb <= xa or yb <= ya:
+            continue
+        flow = cv2.calcOpticalFlowFarneback(
+            frame_a[ya:yb, xa:xb], frame_b[ya:yb, xa:xb],
+            None, 0.5, 3, 15, 3, 5, 1.2, 0,
+        )
+        if flow.size:
+            magnitude = np.sqrt(flow[..., 0] ** 2 + flow[..., 1] ** 2)
+            motion_scores.append(float(np.median(magnitude)))
+    if not motion_scores or max(motion_scores) < 0.45:
+        return False, "visible person lacks sufficient body-region movement"
+    return True, "visible person and sustained movement detected"
 
 STOP_WORDS = {
     "about", "after", "again", "against", "because", "before", "being",
@@ -488,6 +569,17 @@ def acquire_external_footage(script, temp_dir, cache_path, history_path):
                 if not recent_filtered:
                     print("V35 PIXABAY: no brand-relevant male footage; refusing generic stock and trying next provider.")
                     continue
+            if os.getenv("INNER_DISCIPLINE_CREATIVE_THEME", "none").strip().lower() == "repeated_choices":
+                action_candidates = [
+                    item for item in recent_filtered
+                    if has_explicit_training_action(item.get("tags", ""))
+                ]
+                print("V35 TRAINING ACTION TAG GATE:", "ACCEPTED:", len(action_candidates),
+                      "REJECTED:", len(recent_filtered) - len(action_candidates))
+                recent_filtered = action_candidates
+                if not recent_filtered:
+                    print("V35: no candidate names a specific human training action; refusing gym-only footage.")
+                    continue
             valid = _rank_diverse_candidates(recent_filtered, history.get("items", []))
             recent_creator_names = [
                 str(item.get("creator", "")).strip()
@@ -503,6 +595,13 @@ def acquire_external_footage(script, temp_dir, cache_path, history_path):
                 destination = Path(temp_dir) / ("external_{}_{}.mp4".format(provider, candidate["id"]))
                 try:
                     size = _download_video(candidate, destination)
+                    if os.getenv("INNER_DISCIPLINE_CREATIVE_THEME", "none").strip().lower() == "repeated_choices":
+                        visible, visual_reason = verify_visible_training_action(
+                            destination, require_action_tags=True, tags=candidate.get("tags", "")
+                        )
+                        if not visible:
+                            destination.unlink(missing_ok=True)
+                            raise ValueError("VISIBLE TRAINING ACTION REJECTED: " + visual_reason)
                     digest = hashlib.sha256(destination.read_bytes()).hexdigest()
                     if digest in recent_hashes:
                         destination.unlink(missing_ok=True)
