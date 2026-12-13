@@ -29,6 +29,7 @@ from external_footage import acquire_external_footage
 from cover_quality import (
     apply_cover_brand_lockup,
     apply_repeated_choices_theme,
+    assert_repeated_choices_theme,
     assert_cover_exposure,
     select_cover,
     synchronize_title_with_cover,
@@ -4143,6 +4144,8 @@ def main():
         creative_theme = os.getenv("INNER_DISCIPLINE_CREATIVE_THEME", "none").strip().lower()
         if creative_theme == "repeated_choices":
             apply_repeated_choices_theme(candidate)
+            assert_repeated_choices_theme(candidate)
+            print("CREATIVE THEME PACKAGE: repeated_choices verified")
             candidate.v33_retention_score = retention_candidate_score(candidate.lines, candidate.category, PERFORMANCE_PROFILE_V33)
             candidate.v33_opening_score = opening_score(candidate.lines)
             candidate.v33_hook_family = hook_family(candidate.lines[0])
