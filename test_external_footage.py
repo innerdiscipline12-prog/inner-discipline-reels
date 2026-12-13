@@ -31,6 +31,17 @@ class ExternalFootageTests(unittest.TestCase):
         self.assertNotIn(secret, message)
         self.assertNotIn("pixabay.com/api/videos", message)
 
+    def test_repeated_choices_theme_requests_action_specific_training_footage(self):
+        class Script:
+            mood = "dangerous"
+            cover = "SAME CHOICES"
+            lines = ["The same choice returns.", "The same result follows."]
+            title = "SAME CHOICES | INNER DISCIPLINE"
+            task = "Show one continuous, controlled strength-training repetition."
+
+        with patch.dict(os.environ, {"INNER_DISCIPLINE_CREATIVE_THEME": "repeated_choices"}):
+            self.assertEqual(visual.build_search_query(Script()), "man weightlifting gym repetition")
+
     def test_build_search_query_uses_script_context_and_mood(self):
         class Script:
             mood = "broken"
