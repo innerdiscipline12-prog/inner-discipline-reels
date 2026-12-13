@@ -1,8 +1,8 @@
 moviepy==1.0.3
-numpy
+numpy==1.26.4
 Pillow==9.5.0
 edge-tts
 imageio
 imageio-ffmpeg
-opencv-python-headless
+opencv-contrib-python-headless==4.10.0.84
 gTTS
