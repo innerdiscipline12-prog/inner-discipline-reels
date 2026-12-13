@@ -3628,8 +3628,34 @@ def build_caption_v31(script):
     return caption + "\\n\\n" + hashtags
 
 
+def assert_caption_alignment(script, caption):
+    """Block captions that drift from the script's central message."""
+    theme = os.getenv("INNER_DISCIPLINE_CREATIVE_THEME", "none").strip().lower()
+    text = str(caption or "").lower()
+    if theme == "repeated_choices":
+        required = ("choice", "repeat", "result")
+        missing = [term for term in required if term not in text]
+        if missing:
+            raise ValueError("CAPTION ALIGNMENT REJECTED: missing repeated-choices concepts: " + ", ".join(missing))
+    script_text = " ".join(getattr(script, "lines", []) or []).lower()
+    if theme == "repeated_choices" and not all(term in script_text for term in ("choice", "same result")):
+        raise ValueError("CAPTION ALIGNMENT REJECTED: source script does not contain the approved repeated-choices message.")
+    return True
+
+
 def build_caption(script):
     """Retention-minded caption with strict cross-run near-duplicate rejection."""
+    if os.getenv("INNER_DISCIPLINE_CREATIVE_THEME", "none").strip().lower() == "repeated_choices":
+        caption = (
+            "The same choices keep producing the same results. "
+            "A pattern changes only when you interrupt the decision that keeps repeating. "
+            "Choose differently, then prove it through your next action."
+        )
+        assert_caption_alignment(script, caption)
+        tags = "#innerdiscipline #selfdiscipline #consistency"
+        print("CAPTION THEME: repeated_choices")
+        print("CAPTION ALIGNMENT: PASS")
+        return caption + "\\n\\n" + tags
     category = str(getattr(script, "category", "mirror")).lower()
     bank = {
         "mirror": [
@@ -4237,6 +4263,16 @@ def main():
         bg = choose_background_for_script(script)
     else:
         print("V35 BACKGROUND SOURCE: external stock footage")
+
+    if os.getenv("INNER_DISCIPLINE_CREATIVE_THEME", "none").strip().lower() == "repeated_choices":
+        from external_footage import verify_visible_training_action
+        visible, visual_reason = verify_visible_training_action(bg, require_action_tags=False)
+        if not visible:
+            raise RuntimeError(
+                "VISIBLE TRAINING ACTION REJECTED: selected local/external background "
+                + visual_reason + ". Refusing gym-only or static equipment footage."
+            )
+        print("VISIBLE TRAINING ACTION GATE: PASS:", visual_reason)
 
     date_str = datetime.now().strftime("%Y%m%d_%H%M%S")
     out_path = os.path.join(OUTPUT_DIR, f"reel_v33_{script.mode}_{script.category}_{date_str}_{RUN_ID}.mp4")
