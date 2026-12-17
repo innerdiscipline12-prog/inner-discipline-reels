@@ -340,13 +340,13 @@ def _search_pexels(query, api_key, opener):
 
 
 def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=None, cache_dir=None, opener=None):
-    """Acquire exactly one photo-post image and three distinct Story images.
+    """Acquire one photo-post image and three distinct Story images.
 
-    Raises rather than silently falling back when a configured key/API fails.
+    Pixabay is preferred when configured. Openverse is the keyless fallback for
+    every role, not just the action frame. Every provider goes through the same
+    metadata, licensing, download, pixel-quality and uniqueness gates.
     """
     api_key = api_key or os.environ.get("PIXABAY_API_KEY")
-    if not api_key:
-        raise PixabayAcquisitionError("PIXABAY_API_KEY is not configured.")
     pexels_api_key = pexels_api_key or os.environ.get("PEXELS_API_KEY")
     opener = opener or urllib.request.urlopen
     output_dir = Path(output_dir)
@@ -357,120 +357,131 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=
     if not photo_query or len(frames) != 3:
         raise PixabayAcquisitionError("Creative briefs must provide a photo query and exactly three Story frames.")
 
-    assets = {}
     used_ids = set()
-    photo_hits = _search(photo_query, "vertical", api_key, cache_dir, opener)
-    assets["photo"] = _acquire_qualified_photo(
-        photo_hits, used_ids, "photo", output_dir / "pixabay_photo.jpg", opener
-    )
 
+    def collect_openverse(queries):
+        hits = []
+        seen = set()
+        failures = []
+        for search_query in queries:
+            try:
+                found = _search_openverse(search_query, opener)
+            except PixabayAcquisitionError as exc:
+                failures.append(str(exc))
+                continue
+            for hit in found:
+                hit_id = hit.get("id")
+                if hit_id not in seen:
+                    seen.add(hit_id)
+                    hits.append(hit)
+        return hits, failures
+
+    def acquire_role(query, role, destination, *, avoid_tags=None,
+                     required_tags_any=None, required_action_tags_any=None):
+        errors = []
+        pixabay_queries = [query]
+        if role == "action":
+            pixabay_queries = [
+                "African man performing barbell deadlift mid repetition in dark industrial gym",
+                "Black male athlete deadlifting barbell, side view, full body, dark neutral gym",
+                "man mid-repetition barbell deadlift with hips and knees extended, unbranded",
+                query,
+            ]
+
+        if api_key:
+            pixabay_hits = []
+            seen = set()
+            for search_query in pixabay_queries:
+                try:
+                    found = _search(search_query, "vertical", api_key, cache_dir, opener)
+                except PixabayAcquisitionError as exc:
+                    errors.append(str(exc))
+                    continue
+                for hit in found:
+                    hit_id = hit.get("id")
+                    if hit_id not in seen:
+                        seen.add(hit_id)
+                        pixabay_hits.append(hit)
+            try:
+                return _acquire_qualified_photo(
+                    pixabay_hits, used_ids, role, destination, opener,
+                    avoid_tags=avoid_tags, required_tags_any=required_tags_any,
+                    required_action_tags_any=required_action_tags_any,
+                )
+            except PixabayAcquisitionError as exc:
+                errors.append(str(exc))
+
+        # Keep the existing optional Pexels path for the most demanding action
+        # frame, but never require its API key.
+        if role == "action" and pexels_api_key:
+            pexels_hits = []
+            for search_query in (
+                "African man performing barbell deadlift",
+                "Black male athlete deadlifting barbell gym",
+                "man deadlifting barbell side view",
+            ):
+                try:
+                    pexels_hits.extend(_search_pexels(search_query, pexels_api_key, opener))
+                except PixabayAcquisitionError as exc:
+                    errors.append(str(exc))
+            if pexels_hits:
+                try:
+                    return _acquire_qualified_photo(
+                        pexels_hits, used_ids, role, destination, opener,
+                        avoid_tags=avoid_tags, required_tags_any=required_tags_any,
+                        required_action_tags_any=required_action_tags_any,
+                    )
+                except PixabayAcquisitionError as exc:
+                    errors.append(str(exc))
+
+        if role == "action":
+            openverse_queries = [
+                "deadlift barbell", "deadlifting barbell gym",
+                "black man deadlift", "African man deadlift",
+                "Black male athlete deadlifting", query,
+            ]
+        elif role == "hook":
+            openverse_queries = [query, "man seated dark cinematic portrait"]
+        elif role == "reflection":
+            openverse_queries = [query, "man working discipline portrait"]
+        else:
+            openverse_queries = [query, "man discipline cinematic portrait"]
+
+        openverse_hits, openverse_errors = collect_openverse(openverse_queries)
+        errors.extend(openverse_errors)
+        if openverse_hits:
+            try:
+                return _acquire_qualified_photo(
+                    openverse_hits, used_ids, role, destination, opener,
+                    avoid_tags=avoid_tags, required_tags_any=required_tags_any,
+                    required_action_tags_any=required_action_tags_any,
+                )
+            except PixabayAcquisitionError as exc:
+                errors.append(str(exc))
+
+        raise PixabayAcquisitionError(
+            f"No visually qualified {role} image found. "
+            f"Openverse returned {len(openverse_hits)} candidates. "
+            + "; ".join(errors[-6:])
+        )
+
+    assets = {
+        "photo": acquire_role(
+            photo_query, "photo", output_dir / "photo_background.jpg"
+        )
+    }
     stories = []
     for index, frame in enumerate(frames, start=1):
         query = str(frame.get("visual_search_query", "")).strip()
         if not query:
             raise PixabayAcquisitionError(f"Story frame {index} has no visual search query.")
         role = str(frame.get("role", "")).strip().lower()
-        if role == "action":
-            # Pixabay's broad natural-language search often returns portraits or
-            # equipment. Search action-first variants, then deduplicate and rank
-            # the combined metadata pool before downloading any image.
-            search_queries = [
-                "African man performing barbell deadlift mid repetition in dark industrial gym",
-                "Black male athlete deadlifting barbell, side view, full body, dark neutral gym",
-                "man mid-repetition barbell deadlift with hips and knees extended, unbranded",
-                query,
-            ]
-        else:
-            search_queries = [query]
-
-        hits = []
-        seen_ids = set()
-        search_failures = []
-        for search_query in search_queries:
-            try:
-                query_hits = _search(search_query, "vertical", api_key, cache_dir, opener)
-            except PixabayAcquisitionError as exc:
-                search_failures.append(str(exc))
-                continue
-            for hit in query_hits:
-                hit_id = hit.get("id")
-                if hit_id not in seen_ids:
-                    seen_ids.add(hit_id)
-                    hits.append(hit)
-        try:
-            story_asset = _acquire_qualified_photo(
-                hits, used_ids, role, output_dir / f"pixabay_story_{index:02d}.jpg", opener,
-                avoid_tags=frame.get("avoid_visual_tags", []),
-                required_tags_any=frame.get("require_visual_tags_any", []),
-                required_action_tags_any=(sorted(DEADLIFT_ACTION_TAGS) if role == "action" else None),
-            )
-        except PixabayAcquisitionError as pixabay_error:
-            if role != "action":
-                raise
-            fallback_errors = [str(pixabay_error)]
-            story_asset = None
-
-            # Optional Pexels remains non-blocking; no key is required for Openverse.
-            if pexels_api_key:
-                pexels_hits = []
-                for pexels_query in (
-                    "African man performing barbell deadlift",
-                    "Black male athlete deadlifting barbell gym",
-                    "man deadlifting barbell side view",
-                ):
-                    try:
-                        pexels_hits.extend(_search_pexels(pexels_query, pexels_api_key, opener))
-                    except PixabayAcquisitionError as exc:
-                        fallback_errors.append(str(exc))
-                if pexels_hits:
-                    try:
-                        story_asset = _acquire_qualified_photo(
-                            pexels_hits, used_ids, role,
-                            output_dir / f"pexels_story_{index:02d}.jpg", opener,
-                            avoid_tags=frame.get("avoid_visual_tags", []),
-                            required_tags_any=frame.get("require_visual_tags_any", []),
-                            required_action_tags_any=sorted(DEADLIFT_ACTION_TAGS),
-                        )
-                    except PixabayAcquisitionError as exc:
-                        fallback_errors.append(str(exc))
-
-            if story_asset is None:
-                openverse_hits = []
-                for openverse_query in (
-                    "deadlift barbell",
-                    "deadlifting barbell gym",
-                    "black man deadlift",
-                    "African man deadlift",
-                    "Black male athlete deadlifting",
-                ):
-                    try:
-                        openverse_hits.extend(_search_openverse(openverse_query, opener))
-                    except PixabayAcquisitionError as exc:
-                        fallback_errors.append(str(exc))
-                if openverse_hits:
-                    try:
-                        story_asset = _acquire_qualified_photo(
-                            openverse_hits, used_ids, role,
-                            output_dir / f"openverse_story_{index:02d}.jpg", opener,
-                            avoid_tags=frame.get("avoid_visual_tags", []),
-                            required_tags_any=frame.get("require_visual_tags_any", []),
-                            required_action_tags_any=sorted(DEADLIFT_ACTION_TAGS),
-                        )
-                    except PixabayAcquisitionError as exc:
-                        fallback_errors.append(str(exc))
-
-            if story_asset is None:
-                candidate_tag_samples = [
-                    f"{hit.get('id')} {hit.get('imageWidth')}x{hit.get('imageHeight')} "
-                    f"{str(hit.get('tags', ''))[:180]}" for hit in openverse_hits[:15]
-                ]
-                raise PixabayAcquisitionError(
-                    "No source produced a visually qualified African male deadlift image. "
-                    f"Openverse returned {len(openverse_hits)} metadata candidates across broad searches. "
-                    f"Openverse candidate metadata samples: {candidate_tag_samples!r}. "
-                    + "; ".join(fallback_errors[-5:])
-                ) from pixabay_error
-        stories.append(story_asset)
+        stories.append(acquire_role(
+            query, role, output_dir / f"story_{index:02d}_background.jpg",
+            avoid_tags=frame.get("avoid_visual_tags", []),
+            required_tags_any=frame.get("require_visual_tags_any", []),
+            required_action_tags_any=(sorted(DEADLIFT_ACTION_TAGS) if role == "action" else None),
+        ))
 
     if len(stories) != 3 or len(used_ids) != 4:
         raise PixabayAcquisitionError("V4 acquisition must return four distinct photos.")
@@ -478,3 +489,4 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=
     return {"photo": assets["photo"], "stories": stories,
             "source": sources[0] if len(sources) == 1 else "Mixed",
             "sources": sources, "image_count": 4}
+
