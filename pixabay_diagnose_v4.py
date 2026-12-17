@@ -38,20 +38,30 @@ def main():
     if not query:
         raise RuntimeError("Story action frame has no visual_search_query.")
 
-    params = urllib.parse.urlencode({
-        "key": key, "q": query, "image_type": "photo",
-        "orientation": "vertical", "safesearch": "true",
-        "min_width": 600, "min_height": 900,
-        "per_page": 40, "order": "popular",
-    })
-    request = urllib.request.Request(
-        f"{API_URL}?{params}", headers={"User-Agent": "INNER-Discipline-V4-Diagnostics/1.0"}
-    )
-    with urllib.request.urlopen(request, timeout=25) as response:
-        payload = json.loads(response.read().decode("utf-8"))
-    hits = payload.get("hits")
-    if not isinstance(hits, list):
-        raise RuntimeError("Pixabay response did not contain a hits list.")
+    # Mirror the acquisition search terms, starting broad enough for Pixabay
+    # to return action-tagged candidates. This diagnostic remains read-only.
+    queries = ["deadlift", "barbell deadlift", "deadlifting", "man deadlifting", query]
+    hits_by_id = {}
+    query_counts = {}
+    for search_query in queries:
+        params = urllib.parse.urlencode({
+            "key": key, "q": search_query, "image_type": "photo",
+            "orientation": "vertical", "safesearch": "true",
+            "min_width": 600, "min_height": 900,
+            "per_page": 40, "order": "popular",
+        })
+        request = urllib.request.Request(
+            f"{API_URL}?{params}", headers={"User-Agent": "INNER-Discipline-V4-Diagnostics/1.0"}
+        )
+        with urllib.request.urlopen(request, timeout=25) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        hits = payload.get("hits")
+        if not isinstance(hits, list):
+            raise RuntimeError("Pixabay response did not contain a hits list.")
+        query_counts[search_query] = len(hits)
+        for hit in hits:
+            hits_by_id.setdefault(hit.get("id"), hit)
+    hits = list(hits_by_id.values())
 
     cache_key = hashlib.sha256(f"{query}|vertical|photo".encode()).hexdigest()
     cache_file = ROOT / ".pixabay_cache" / f"{cache_key}.json"
@@ -104,6 +114,7 @@ def main():
         "diagnostic_only": True,
         "publishing_enabled": False,
         "query": query,
+        "query_counts": query_counts,
         "role": frame.get("role"),
         "required_tags_any": frame.get("require_visual_tags_any", []),
         "avoid_visual_tags": frame.get("avoid_visual_tags", []),
