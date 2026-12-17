@@ -417,7 +417,7 @@ class PixabayAcquisitionTests(unittest.TestCase):
         }]}}
         def opener(request, timeout=0):
             self.assertIn("commons.wikimedia.org/w/api.php", request.full_url)
-            self.assertIn("User-Agent", request.header_items()[0][0] if request.header_items() else "User-Agent")
+            self.assertTrue(request.get_header("User-agent") or request.get_header("User-Agent"))
             return FakeResponse(json.dumps(payload).encode())
         hits = acquisition._search_wikimedia("deadlift barbell man", opener)
         self.assertEqual(len(hits), 1)
@@ -433,6 +433,58 @@ class PixabayAcquisitionTests(unittest.TestCase):
         self.assertEqual(asset["source"], "Wikimedia Commons")
         self.assertEqual(asset["wikimedia_id"], "wikimedia:9876")
         self.assertTrue(Path(asset["path"]).is_file())
+
+    def test_keyless_acquisition_falls_back_to_wikimedia_when_openverse_is_unauthorized(self):
+        from urllib.parse import parse_qs, urlparse
+        from urllib.error import HTTPError
+        next_id = 10000
+
+        def opener(request, timeout=0):
+            nonlocal next_id
+            url = request.full_url
+            if "api.openverse.org/v1/images/?" in url:
+                raise HTTPError(url, 401, "Unauthorized", None, None)
+            if "commons.wikimedia.org/w/api.php?" in url:
+                query = parse_qs(urlparse(url).query).get("gsrsearch", [""])[0].lower()
+                if "deadlift" in query:
+                    tags = "African man male deadlifting deadlift barbell gym"
+                    title = "File:African man deadlifting barbell.jpg"
+                    categories = ["Category:Deadlift", "Category:Men"]
+                else:
+                    tags = "African man male seated portrait working"
+                    title = "File:African man seated portrait.jpg"
+                    categories = ["Category:Men", "Category:Portraits"]
+                next_id += 1
+                page = {
+                    "pageid": next_id, "title": title,
+                    "categories": [{"title": item} for item in categories],
+                    "imageinfo": [{
+                        "url": f"https://upload.wikimedia.org/wikipedia/commons/{next_id}.jpg",
+                        "descriptionurl": f"https://commons.wikimedia.org/wiki/{title.replace(' ', '_')}",
+                        "width": 900, "height": 1400,
+                        "extmetadata": {
+                            "LicenseShortName": {"value": "CC BY-SA 4.0"},
+                            "LicenseUrl": {"value": "https://creativecommons.org/licenses/by-sa/4.0/"},
+                            "Artist": {"value": "Contributor"},
+                            "Attribution": {"value": "Photo by Contributor, CC BY-SA 4.0"},
+                            "ImageDescription": {"value": tags},
+                        },
+                    }],
+                }
+                return FakeResponse(json.dumps({"query": {"pages": [page]}}).encode())
+            if "upload.wikimedia.org" in url:
+                return FakeResponse(self.image_bytes)
+            raise AssertionError(f"Unexpected keyless provider request: {url}")
+
+        with patch.dict("os.environ", {}, clear=True):
+            result = acquisition.acquire_v4_photos(
+                self.bundle, self.root / "wikimedia-keyless",
+                cache_dir=self.root / "wikimedia-cache", opener=opener,
+            )
+        self.assertEqual(result["image_count"], 4)
+        self.assertEqual(result["sources"], ["Wikimedia Commons"])
+        self.assertEqual(len({result["photo"]["wikimedia_id"],
+                              *[item["wikimedia_id"] for item in result["stories"]]}), 4)
 
     def test_keyless_openverse_fallback_runs_after_pixabay_rejects_story_three(self):
         image_id = "4bc43a04-ef46-4544-a0c1-63c63f56e276"
