@@ -283,8 +283,44 @@ def _download(hit, destination, opener):
     }
 
 
-def _search_openverse(query, opener):
-    """Anonymous Openverse search; only commercial-use-compatible results."""
+def _openverse_access_token(client_id, client_secret, opener):
+    """Exchange Openverse OAuth client credentials for a short-lived bearer token."""
+    if not client_id or not client_secret:
+        raise PixabayAcquisitionError(
+            "Openverse authentication requires both OPENVERSE_CLIENT_ID and "
+            "OPENVERSE_CLIENT_SECRET GitHub secrets."
+        )
+    body = urllib.parse.urlencode({
+        "grant_type": "client_credentials",
+        "client_id": client_id,
+        "client_secret": client_secret,
+    }).encode("ascii")
+    request = urllib.request.Request(
+        "https://api.openverse.org/v1/auth_tokens/token/",
+        data=body,
+        headers={
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": "INNER-Discipline-V4/1.0",
+        },
+        method="POST",
+    )
+    try:
+        with opener(request, timeout=25) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError) as exc:
+        raise PixabayAcquisitionError(
+            f"Openverse OAuth token request failed: {exc}"
+        ) from exc
+    token = str(payload.get("access_token") or "").strip()
+    if not token:
+        raise PixabayAcquisitionError(
+            "Openverse OAuth response did not contain an access_token."
+        )
+    return token
+
+
+def _search_openverse(query, opener, access_token=None):
+    """Search Openverse; use OAuth when configured and retain strict license filters."""
     # Keep licensing and safety filters strict, but avoid API-side size/aspect
     # filters: they can eliminate otherwise usable portraits before our own
     # dimension and visual-quality checks get a chance to inspect them.
@@ -293,9 +329,11 @@ def _search_openverse(query, opener):
         "filter_dead": "true", "mature": "false", "category": "photograph",
         "page_size": 40,
     })
+    headers = {"User-Agent": "INNER-Discipline-V4/1.0"}
+    if access_token:
+        headers["Authorization"] = f"Bearer {access_token}"
     request = urllib.request.Request(
-        f"{OPENVERSE_API_URL}?{params}",
-        headers={"User-Agent": "INNER-Discipline-V4/1.0 (openverse anonymous API)"},
+        f"{OPENVERSE_API_URL}?{params}", headers=headers,
     )
     try:
         with opener(request, timeout=25) as response:
@@ -497,13 +535,31 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=
 
     used_ids = set()
 
+    openverse_token_state = {"loaded": False, "value": None}
+
     def collect_openverse(queries):
         hits = []
         seen = set()
         failures = []
         for search_query in queries:
             try:
-                found = _search_openverse(search_query, opener)
+                if not openverse_token_state["loaded"]:
+                    client_id = os.environ.get("OPENVERSE_CLIENT_ID", "").strip()
+                    client_secret = os.environ.get("OPENVERSE_CLIENT_SECRET", "").strip()
+                    if bool(client_id) != bool(client_secret):
+                        raise PixabayAcquisitionError(
+                            "Configure both OPENVERSE_CLIENT_ID and OPENVERSE_CLIENT_SECRET "
+                            "GitHub secrets, or remove both to use anonymous access."
+                        )
+                    if client_id and client_secret:
+                        openverse_token_state["value"] = _openverse_access_token(
+                            client_id, client_secret, opener
+                        )
+                    openverse_token_state["loaded"] = True
+                found = _search_openverse(
+                    search_query, opener,
+                    access_token=openverse_token_state["value"],
+                )
             except PixabayAcquisitionError as exc:
                 failures.append(str(exc))
                 if "401" in str(exc) or "429" in str(exc):
