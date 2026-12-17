@@ -340,6 +340,33 @@ class PixabayAcquisitionTests(unittest.TestCase):
         self.assertEqual(result["image_count"], 4)
         self.assertEqual(result["source"], "Mixed")
 
+    def test_openverse_oauth_uses_form_encoded_client_credentials(self):
+        captured = {}
+        def opener(request, timeout=0):
+            captured["url"] = request.full_url
+            captured["method"] = request.get_method()
+            captured["content_type"] = request.get_header("Content-type")
+            captured["body"] = request.data.decode("ascii")
+            return FakeResponse(json.dumps({"access_token": "opaque-test-token"}).encode())
+        token = acquisition._openverse_access_token("client-id", "client-secret", opener)
+        self.assertEqual(token, "opaque-test-token")
+        self.assertEqual(captured["method"], "POST")
+        self.assertEqual(captured["content_type"], "application/x-www-form-urlencoded")
+        from urllib.parse import parse_qs
+        form = parse_qs(captured["body"])
+        self.assertEqual(form["grant_type"], ["client_credentials"])
+        self.assertEqual(form["client_id"], ["client-id"])
+        self.assertEqual(form["client_secret"], ["client-secret"])
+
+    def test_openverse_search_sends_bearer_token_when_configured(self):
+        def opener(request, timeout=0):
+            self.assertEqual(request.get_header("Authorization"), "Bearer safe-token")
+            return FakeResponse(json.dumps({"results": []}).encode())
+        self.assertEqual(
+            acquisition._search_openverse("deadlift", opener, access_token="safe-token"),
+            [],
+        )
+
     def test_openverse_search_requires_commercial_license_and_normalizes_attribution(self):
         image_id = "4bc43a04-ef46-4544-a0c1-63c63f56e276"
         payload = {"results": [{
