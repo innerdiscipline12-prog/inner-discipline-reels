@@ -148,6 +148,10 @@ def _acquire_qualified_photo(hits, used_ids, role, destination, opener, avoid_ta
         except (PixabayAcquisitionError, OSError, ValueError) as exc:
             rejected.append(f"{hit.get('id')}: {exc}")
             Path(destination).unlink(missing_ok=True)
+            if "429" in str(exc) or "too many requests" in str(exc).lower():
+                raise PixabayAcquisitionError(
+                    f"{role} provider rate-limited image downloads; stopping candidate requests safely: {exc}"
+                ) from exc
             continue
         if not visual["passed"]:
             rejected.append(f"{hit.get('id')}: " + "; ".join(visual["failures"]))
@@ -319,8 +323,18 @@ def _search_openverse(query, opener):
     return normalized
 
 
-def _search_wikimedia(query, opener):
+def _search_wikimedia(query, opener, cache_dir=None):
     """Anonymous Wikimedia Commons search with commercial reuse attribution."""
+    cache_file = None
+    if cache_dir is not None:
+        cache_dir = Path(cache_dir)
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        cache_key = hashlib.sha256(f"wikimedia|{query}".encode()).hexdigest()
+        cache_file = cache_dir / f"wikimedia_{cache_key}.json"
+        cached = _read_cache(cache_file)
+        if cached is not None:
+            return cached
+
     params = urllib.parse.urlencode({
         "action": "query", "format": "json", "formatversion": 2,
         "generator": "search", "gsrsearch": query, "gsrnamespace": 6,
@@ -399,6 +413,11 @@ def _search_wikimedia(query, opener):
             "license_url": license_url,
             "attribution": attribution,
         })
+    if cache_file is not None:
+        cache_file.write_text(
+            json.dumps({"cached_at": time.time(), "hits": normalized}),
+            encoding="utf-8",
+        )
     return normalized
 
 
@@ -469,6 +488,8 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=
                 found = _search_openverse(search_query, opener)
             except PixabayAcquisitionError as exc:
                 failures.append(str(exc))
+                if "401" in str(exc) or "429" in str(exc):
+                    break
                 continue
             for hit in found:
                 hit_id = hit.get("id")
@@ -571,18 +592,13 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=
         # Wikimedia Commons is the anonymous, no-secret fallback when Openverse
         # is unavailable. Its metadata must establish the same role relevance,
         # and its license metadata must permit commercial adaptation.
-        if role == "action":
-            wikimedia_queries = ["deadlift", "deadlifting", "barbell deadlift"]
-        elif role == "hook":
-            wikimedia_queries = ["man", "male", "men", "portrait"]
-        elif role == "reflection":
-            wikimedia_queries = ["man", "male", "men", "working"]
-        else:
-            wikimedia_queries = ["man", "male", "men", "portrait"]
+        # One broad, role-specific Commons query per asset keeps anonymous
+        # API traffic low; metadata screening still rejects unrelated results.
+        wikimedia_queries = ["deadlift"] if role == "action" else ["man"]
         wikimedia_hits = []
         for search_query in wikimedia_queries:
             try:
-                wikimedia_hits.extend(_search_wikimedia(search_query, opener))
+                wikimedia_hits.extend(_search_wikimedia(search_query, opener, cache_dir=cache_dir))
             except PixabayAcquisitionError as exc:
                 errors.append(str(exc))
         if wikimedia_hits:
