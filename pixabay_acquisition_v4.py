@@ -571,7 +571,14 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=
         # Wikimedia Commons is the anonymous, no-secret fallback when Openverse
         # is unavailable. Its metadata must establish the same role relevance,
         # and its license metadata must permit commercial adaptation.
-        wikimedia_queries = openverse_queries
+        if role == "action":
+            wikimedia_queries = ["deadlift", "deadlifting", "barbell deadlift"]
+        elif role == "hook":
+            wikimedia_queries = ["man", "male", "men", "portrait"]
+        elif role == "reflection":
+            wikimedia_queries = ["man", "male", "men", "working"]
+        else:
+            wikimedia_queries = ["man", "male", "men", "portrait"]
         wikimedia_hits = []
         for search_query in wikimedia_queries:
             try:
