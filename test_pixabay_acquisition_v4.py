@@ -471,7 +471,21 @@ class PixabayAcquisitionTests(unittest.TestCase):
                         },
                     }],
                 }
-                return FakeResponse(json.dumps({"query": {"pages": [page]}}).encode())
+                pages = [page]
+                if "deadlift" not in query:
+                    for _ in range(7):
+                        next_id += 1
+                        pages.append({
+                            **page,
+                            "pageid": next_id,
+                            "title": f"File:African man male portrait {next_id}.jpg",
+                            "imageinfo": [{
+                                **page["imageinfo"][0],
+                                "url": f"https://upload.wikimedia.org/wikipedia/commons/{next_id}.jpg",
+                                "descriptionurl": f"https://commons.wikimedia.org/wiki/File:{next_id}.jpg",
+                            }],
+                        })
+                return FakeResponse(json.dumps({"query": {"pages": pages}}).encode())
             if "upload.wikimedia.org" in url:
                 return FakeResponse(self.image_bytes)
             raise AssertionError(f"Unexpected keyless provider request: {url}")
