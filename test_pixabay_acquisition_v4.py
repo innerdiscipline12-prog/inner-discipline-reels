@@ -439,10 +439,61 @@ class PixabayAcquisitionTests(unittest.TestCase):
         self.assertEqual(result["image_count"], 4)
         self.assertIn("Openverse", result["sources"])
 
-    def test_missing_key_fails_closed(self):
+    def test_missing_key_uses_openverse_and_still_fails_closed_without_qualified_results(self):
+        def opener(request, timeout=0):
+            if "api.openverse.org/v1/images/?" in request.full_url:
+                return FakeResponse(json.dumps({"results": []}).encode())
+            return FakeResponse(self.image_bytes)
         with patch.dict("os.environ", {}, clear=True):
             with self.assertRaises(acquisition.PixabayAcquisitionError):
-                acquisition.acquire_v4_photos(self.bundle, self.root / "out")
+                acquisition.acquire_v4_photos(
+                    self.bundle, self.root / "out", cache_dir=self.root / "cache",
+                    opener=opener,
+                )
+
+    def test_keyless_openverse_can_supply_all_four_distinct_qualified_images(self):
+        from urllib.parse import parse_qs, urlparse
+        openverse_searches = 0
+        def opener(request, timeout=0):
+            nonlocal openverse_searches
+            url = request.full_url
+            if "api.openverse.org/v1/images/?" in url:
+                openverse_searches += 1
+                query = parse_qs(urlparse(url).query).get("q", [""])[0].lower()
+                if "deadlift" in query:
+                    tags = ["African", "Black", "man", "male", "deadlift", "deadlifting", "barbell", "gym"]
+                elif "seated" in query or "hook" in query or "portrait" in query:
+                    tags = ["African", "man", "male", "seated", "dark", "portrait"]
+                elif "working" in query or "reflection" in query:
+                    tags = ["man", "male", "working", "discipline", "portrait"]
+                else:
+                    tags = ["man", "male", "discipline", "cinematic", "portrait"]
+                image_id = f"keyless-{openverse_searches}"
+                payload = {"results": [{
+                    "id": image_id, "title": " ".join(tags),
+                    "foreign_landing_url": "https://commons.wikimedia.org/wiki/File:test.jpg",
+                    "creator": "Contributor", "creator_url": "https://example.org/creator",
+                    "license": "by", "license_version": "4.0",
+                    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+                    "attribution": "Photo by Contributor, CC BY 4.0",
+                    "source": "wikimedia", "width": 900, "height": 1400,
+                    "tags": [{"name": tag} for tag in tags],
+                }]}
+                return FakeResponse(json.dumps(payload).encode())
+            if "api.openverse.org/v1/images/" in url:
+                return FakeResponse(self.image_bytes)
+            raise AssertionError(f"Unexpected provider request: {url}")
+
+        with patch.dict("os.environ", {}, clear=True):
+            result = acquisition.acquire_v4_photos(
+                self.bundle, self.root / "keyless", cache_dir=self.root / "cache",
+                opener=opener,
+            )
+        self.assertEqual(result["image_count"], 4)
+        self.assertEqual(len({result["photo"]["openverse_id"],
+                              *[item["openverse_id"] for item in result["stories"]]}), 4)
+        self.assertEqual(result["sources"], ["Openverse"])
+        self.assertEqual(len(list((self.root / "keyless").glob("*.jpg"))), 4)
 
     def test_search_results_are_cached_for_24_hours(self):
         cache = self.root / "cache"
