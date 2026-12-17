@@ -6,8 +6,10 @@ the renderer never hotlinks to Pixabay and no publishing action is performed.
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import os
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -21,6 +23,7 @@ from v4_visual_quality import MAX_ACTION_RED_SHARE, inspect_source_image
 API_URL = "https://pixabay.com/api/"
 PEXELS_API_URL = "https://api.pexels.com/v1/search"
 OPENVERSE_API_URL = "https://api.openverse.org/v1/images/"
+WIKIMEDIA_API_URL = "https://commons.wikimedia.org/w/api.php"
 CACHE_TTL_SECONDS = 24 * 60 * 60
 MAX_DOWNLOAD_BYTES = 24 * 1024 * 1024
 
@@ -214,6 +217,8 @@ def _download(hit, destination, opener):
         provider == "Pexels" and (host == "pexels.com" or host.endswith(".pexels.com"))
     ) or (
         provider == "Openverse" and host == "api.openverse.org"
+    ) or (
+        provider == "Wikimedia Commons" and host == "upload.wikimedia.org"
     )
     if parsed.scheme != "https" or not allowed:
         raise PixabayAcquisitionError(f"{provider} returned an unexpected image host.")
@@ -239,7 +244,7 @@ def _download(hit, destination, opener):
         raise PixabayAcquisitionError(f"Selected Pixabay file is not a valid image: {exc}") from exc
     return {
         "path": str(destination),
-        ({"Pixabay": "pixabay_id", "Pexels": "pexels_id", "Openverse": "openverse_id"}.get(provider, "source_id")): hit.get("id"),
+        ({"Pixabay": "pixabay_id", "Pexels": "pexels_id", "Openverse": "openverse_id", "Wikimedia Commons": "wikimedia_id"}.get(provider, "source_id")): hit.get("id"),
         "page_url": hit.get("pageURL"),
         "photographer": hit.get("user"),
         "alt": hit.get("alt", ""),
@@ -311,6 +316,89 @@ def _search_openverse(query, opener):
             f"passed the commercial-license allowlist {sorted(allowed_licenses)}; "
             f"license counts={license_counts!r}."
         )
+    return normalized
+
+
+def _search_wikimedia(query, opener):
+    """Anonymous Wikimedia Commons search with commercial reuse attribution."""
+    params = urllib.parse.urlencode({
+        "action": "query", "format": "json", "formatversion": 2,
+        "generator": "search", "gsrsearch": query, "gsrnamespace": 6,
+        "gsrlimit": 40, "prop": "imageinfo|categories",
+        "iiprop": "url|size|extmetadata", "iiurlwidth": 1600,
+        "cllimit": 30,
+    })
+    request = urllib.request.Request(
+        f"{WIKIMEDIA_API_URL}?{params}",
+        headers={"User-Agent": "INNER-Discipline-V4/1.0 (licensed image discovery)"},
+    )
+    try:
+        with opener(request, timeout=25) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, OSError, ValueError) as exc:
+        raise PixabayAcquisitionError(
+            f"Wikimedia Commons search failed for '{query}': {exc}"
+        ) from exc
+
+    pages = (payload.get("query") or {}).get("pages") or []
+    if isinstance(pages, dict):
+        pages = list(pages.values())
+    normalized = []
+    for page in pages:
+        imageinfo = (page.get("imageinfo") or [])
+        if not imageinfo:
+            continue
+        info = imageinfo[0]
+        metadata = info.get("extmetadata") or {}
+
+        def field(name):
+            value = metadata.get(name) or {}
+            return html.unescape(re.sub(r"<[^>]+>", " ", str(value.get("value", "")))).strip()
+
+        license_name = field("LicenseShortName")
+        license_lower = license_name.lower()
+        # Cropping/resizing is part of the renderer, so exclude NoDerivatives
+        # and NonCommercial works. Only CC0, public-domain, CC BY and CC BY-SA
+        # images can enter the candidate pool.
+        if any(token in license_lower for token in ("noncommercial", "non-commercial", "by-nc", "by-nd", "no derivative")):
+            continue
+        if not (
+            "cc0" in license_lower
+            or "public domain" in license_lower
+            or re.search(r"cc\s*by(?:-sa)?\b", license_lower)
+        ):
+            continue
+
+        title = str(page.get("title") or "")
+        category_names = [
+            str(item.get("title", "")).replace("Category:", "")
+            for item in (page.get("categories") or [])
+        ]
+        description = field("ImageDescription")
+        artist = field("Artist")
+        credit = field("Credit")
+        tags = " ".join([title, *category_names, description])
+        license_url = field("LicenseUrl") or field("License")
+        attribution = field("Attribution") or credit or (
+            f"{artist} — {license_name}" if artist else license_name
+        )
+        normalized.append({
+            "id": f"wikimedia:{page.get('pageid')}",
+            "largeImageURL": info.get("url"),
+            "pageURL": info.get("descriptionurl"),
+            "user": artist,
+            "creator_url": None,
+            "tags": tags,
+            "alt": description or title,
+            "imageWidth": info.get("width"),
+            "imageHeight": info.get("height"),
+            "provider": "Wikimedia Commons",
+            "provider_source": "Wikimedia Commons",
+            "license": license_name,
+            "license_version": "",
+            "license_url": license_url,
+            "attribution": attribution,
+        })
     return normalized
 
 
@@ -474,6 +562,26 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=
             try:
                 return _acquire_qualified_photo(
                     openverse_hits, used_ids, role, destination, opener,
+                    avoid_tags=avoid_tags, required_tags_any=required_tags_any,
+                    required_action_tags_any=required_action_tags_any,
+                )
+            except PixabayAcquisitionError as exc:
+                errors.append(str(exc))
+
+        # Wikimedia Commons is the anonymous, no-secret fallback when Openverse
+        # is unavailable. Its metadata must establish the same role relevance,
+        # and its license metadata must permit commercial adaptation.
+        wikimedia_queries = openverse_queries
+        wikimedia_hits = []
+        for search_query in wikimedia_queries:
+            try:
+                wikimedia_hits.extend(_search_wikimedia(search_query, opener))
+            except PixabayAcquisitionError as exc:
+                errors.append(str(exc))
+        if wikimedia_hits:
+            try:
+                return _acquire_qualified_photo(
+                    wikimedia_hits, used_ids, role, destination, opener,
                     avoid_tags=avoid_tags, required_tags_any=required_tags_any,
                     required_action_tags_any=required_action_tags_any,
                 )
