@@ -521,10 +521,14 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=
         errors = []
         pixabay_queries = [query]
         if role == "action":
+            # Pixabay tokenizes multiword queries narrowly. Start with the
+            # action term so genuinely tagged deadlift photographs are discoverable;
+            # metadata and image-quality gates below remain unchanged.
             pixabay_queries = [
-                "African man performing barbell deadlift mid repetition in dark industrial gym",
-                "Black male athlete deadlifting barbell, side view, full body, dark neutral gym",
-                "man mid-repetition barbell deadlift with hips and knees extended, unbranded",
+                "deadlift",
+                "barbell deadlift",
+                "deadlifting",
+                "man deadlifting",
                 query,
             ]
 
