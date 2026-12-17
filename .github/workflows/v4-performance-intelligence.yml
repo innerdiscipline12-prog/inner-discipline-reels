@@ -30,6 +30,7 @@ on:
       - "v4_visual_quality.py"
       - "test_v4_visual_quality.py"
       - "pixabay_acquisition_v4.py"
+      - "pixabay_diagnose_v4.py"
       - "test_pixabay_acquisition_v4.py"
       - "facebook_feedback.py"
       - "test_facebook_feedback.py"
