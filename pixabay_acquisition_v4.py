@@ -258,10 +258,13 @@ def _download(hit, destination, opener):
 
 def _search_openverse(query, opener):
     """Anonymous Openverse search; only commercial-use-compatible results."""
+    # Keep licensing and safety filters strict, but avoid API-side size/aspect
+    # filters: they can eliminate otherwise usable portraits before our own
+    # dimension and visual-quality checks get a chance to inspect them.
     params = urllib.parse.urlencode({
         "q": query, "license_type": "commercial",
         "filter_dead": "true", "mature": "false", "category": "photograph",
-        "size": "large", "aspect_ratio": "tall", "page_size": 20,
+        "page_size": 40,
     })
     request = urllib.request.Request(
         f"{OPENVERSE_API_URL}?{params}",
@@ -298,6 +301,16 @@ def _search_openverse(query, opener):
             "license_url": item.get("license_url"),
             "attribution": item.get("attribution"),
         })
+    if not normalized:
+        license_counts = {}
+        for item in results:
+            code = str(item.get("license") or "missing").lower()
+            license_counts[code] = license_counts.get(code, 0) + 1
+        raise PixabayAcquisitionError(
+            f"Openverse query '{query}' returned {len(results)} results but none "
+            f"passed the commercial-license allowlist {sorted(allowed_licenses)}; "
+            f"license counts={license_counts!r}."
+        )
     return normalized
 
 
@@ -441,11 +454,19 @@ def acquire_v4_photos(brief_bundle, output_dir, *, api_key=None, pexels_api_key=
                 "Black male athlete deadlifting", query,
             ]
         elif role == "hook":
-            openverse_queries = [query, "man seated dark cinematic portrait"]
+            openverse_queries = [
+                query, "man seated portrait", "male seated portrait",
+                "man portrait",
+            ]
         elif role == "reflection":
-            openverse_queries = [query, "man working discipline portrait"]
+            openverse_queries = [
+                query, "man working portrait", "male working portrait",
+                "man thinking portrait",
+            ]
         else:
-            openverse_queries = [query, "man discipline cinematic portrait"]
+            openverse_queries = [
+                query, "man portrait", "male portrait", "man working",
+            ]
 
         openverse_hits, openverse_errors = collect_openverse(openverse_queries)
         errors.extend(openverse_errors)
