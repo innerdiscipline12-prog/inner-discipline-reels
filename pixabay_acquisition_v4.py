@@ -362,7 +362,7 @@ def _search_wikimedia(query, opener, cache_dir=None):
     })
     request = urllib.request.Request(
         f"{WIKIMEDIA_API_URL}?{params}",
-        headers={"User-Agent": "INNER-Discipline-V4/1.0 (licensed image discovery)"},
+        headers={"User-Agent": "INNER-Discipline-V4/1.0 (https://github.com/innerdiscipline12-prog/inner-discipline-reels; licensed image discovery)"},
     )
     try:
         with _open_with_rate_limit_retry(opener, request, timeout=25) as response:
@@ -416,7 +416,7 @@ def _search_wikimedia(query, opener, cache_dir=None):
         )
         normalized.append({
             "id": f"wikimedia:{page.get('pageid')}",
-            "largeImageURL": info.get("url"),
+            "largeImageURL": info.get("thumburl") or info.get("url"),
             "pageURL": info.get("descriptionurl"),
             "user": artist,
             "creator_url": None,
