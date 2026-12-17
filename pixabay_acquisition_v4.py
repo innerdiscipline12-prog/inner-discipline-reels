@@ -167,7 +167,25 @@ def _acquire_qualified_photo(hits, used_ids, role, destination, opener, avoid_ta
 
 
 class PixabayAcquisitionError(RuntimeError):
-    """Raised when Pixabay cannot supply a valid, usable photo."""
+    """Raised when a licensed image provider cannot supply a valid photo."""
+
+
+def _open_with_rate_limit_retry(opener, request, timeout, retries=1):
+    """Respect provider Retry-After responses without issuing request bursts."""
+    for attempt in range(retries + 1):
+        try:
+            return opener(request, timeout=timeout)
+        except HTTPError as exc:
+            if exc.code != 429 or attempt >= retries:
+                raise
+            retry_after = None
+            if exc.headers:
+                retry_after = exc.headers.get("Retry-After")
+            try:
+                delay = max(1.0, float(retry_after))
+            except (TypeError, ValueError):
+                delay = float(2 ** (attempt + 1))
+            time.sleep(delay)
 
 
 def _read_cache(cache_file: Path):
@@ -198,7 +216,7 @@ def _search(query, orientation, api_key, cache_dir, opener):
         f"{API_URL}?{params}", headers={"User-Agent": "INNER-Discipline-V4/1.0"}
     )
     try:
-        with opener(request, timeout=25) as response:
+        with _open_with_rate_limit_retry(opener, request, timeout=25) as response:
             payload = json.loads(response.read().decode("utf-8"))
     except (HTTPError, URLError, TimeoutError, OSError, ValueError) as exc:
         raise PixabayAcquisitionError(f"Pixabay search failed for '{query}': {exc}") from exc
@@ -228,7 +246,7 @@ def _download(hit, destination, opener):
         raise PixabayAcquisitionError(f"{provider} returned an unexpected image host.")
     try:
         request = urllib.request.Request(url, headers={"User-Agent": "INNER-Discipline-V4/1.0"})
-        with opener(request, timeout=35) as response:
+        with _open_with_rate_limit_retry(opener, request, timeout=35) as response:
             data = response.read(MAX_DOWNLOAD_BYTES + 1)
     except (HTTPError, URLError, TimeoutError, OSError) as exc:
         raise PixabayAcquisitionError(f"Could not download selected {provider} photo: {exc}") from exc
@@ -347,7 +365,7 @@ def _search_wikimedia(query, opener, cache_dir=None):
         headers={"User-Agent": "INNER-Discipline-V4/1.0 (licensed image discovery)"},
     )
     try:
-        with opener(request, timeout=25) as response:
+        with _open_with_rate_limit_retry(opener, request, timeout=25) as response:
             payload = json.loads(response.read().decode("utf-8"))
     except (HTTPError, URLError, TimeoutError, OSError, ValueError) as exc:
         raise PixabayAcquisitionError(
