@@ -90,12 +90,8 @@ def main():
         if not asset.is_file():
             raise FileNotFoundError(f"Required brand asset missing: {asset}")
 
-    api_key = os.environ.get("PIXABAY_API_KEY", "").strip()
-    if not api_key:
-        raise RuntimeError(
-            "PIXABAY_API_KEY is required for visual-review generation; "
-            "local footage fallback is disabled."
-        )
+    api_key = os.environ.get("PIXABAY_API_KEY", "").strip() or None
+    pexels_api_key = os.environ.get("PEXELS_API_KEY", "").strip() or None
 
     if OUTPUT_DIR.exists():
         shutil.rmtree(OUTPUT_DIR)
@@ -107,8 +103,9 @@ def main():
 
     with tempfile.TemporaryDirectory(prefix="inner-discipline-v4-") as temp:
         acquisition = acquire_v4_photos(
-            bundle, Path(temp) / "pixabay", api_key=api_key,
-            cache_dir=ROOT / ".pixabay_cache",
+            bundle, Path(temp) / "acquired", api_key=api_key,
+            pexels_api_key=pexels_api_key,
+            cache_dir=ROOT / ".image_search_cache",
         )
         photo_background = Path(acquisition["photo"]["path"])
         story_backgrounds = [Path(item["path"]) for item in acquisition["stories"]]
