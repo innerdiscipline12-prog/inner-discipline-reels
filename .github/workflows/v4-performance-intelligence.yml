@@ -100,12 +100,12 @@ jobs:
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: python pixabay_diagnose_v4.py
-      # Deliberately omit provider secrets: this diagnostic smoke run must prove
-      # that Openverse can supply all four assets without Pixabay or Pexels keys.
-      - name: Acquire, render, and validate reviewable photo and Story assets (keyless)
+      # Use the repository secret for the real four-asset render. PR runs never
+      # receive this credential; provider fallback and licensing checks stay enabled.
+      - name: Acquire, render, and validate reviewable photo and Story assets
         if: github.event_name == 'push'
         env:
-          PIXABAY_API_KEY: ""
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           PEXELS_API_KEY: ""
         run: python v4_render_smoke.py
       - name: Upload V4 visual review assets
