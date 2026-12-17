@@ -390,6 +390,50 @@ class PixabayAcquisitionTests(unittest.TestCase):
             acquisition._download(bad, self.root / "bad.jpg",
                                   lambda request, timeout=0: FakeResponse(self.image_bytes))
 
+    def test_wikimedia_commons_filters_licenses_and_normalizes_deadlift_metadata(self):
+        payload = {"query": {"pages": [{
+            "pageid": 9876, "title": "File:African man deadlifting a barbell.jpg",
+            "categories": [{"title": "Category:Deadlift"}, {"title": "Category:Men"}],
+            "imageinfo": [{
+                "url": "https://upload.wikimedia.org/wikipedia/commons/a/a1/deadlift.jpg",
+                "descriptionurl": "https://commons.wikimedia.org/wiki/File:deadlift.jpg",
+                "width": 900, "height": 1400,
+                "extmetadata": {
+                    "LicenseShortName": {"value": "CC BY-SA 4.0"},
+                    "LicenseUrl": {"value": "https://creativecommons.org/licenses/by-sa/4.0/"},
+                    "Artist": {"value": "<a href='https://example.org/artist'>Contributor</a>"},
+                    "Attribution": {"value": "Photo by Contributor, CC BY-SA 4.0"},
+                    "ImageDescription": {"value": "African man deadlifting a barbell"},
+                },
+            }],
+        }, {
+            "pageid": 9877, "title": "File:Unlicensed image.jpg",
+            "imageinfo": [{
+                "url": "https://upload.wikimedia.org/wikipedia/commons/a/a1/unlicensed.jpg",
+                "descriptionurl": "https://commons.wikimedia.org/wiki/File:unlicensed.jpg",
+                "width": 900, "height": 1400,
+                "extmetadata": {"LicenseShortName": {"value": "CC BY-NC 4.0"}},
+            }],
+        }]}}
+        def opener(request, timeout=0):
+            self.assertIn("commons.wikimedia.org/w/api.php", request.full_url)
+            self.assertIn("User-Agent", request.header_items()[0][0] if request.header_items() else "User-Agent")
+            return FakeResponse(json.dumps(payload).encode())
+        hits = acquisition._search_wikimedia("deadlift barbell man", opener)
+        self.assertEqual(len(hits), 1)
+        hit = hits[0]
+        self.assertEqual(hit["provider"], "Wikimedia Commons")
+        self.assertEqual(hit["license"], "CC BY-SA 4.0")
+        self.assertIn("deadlift", hit["tags"].lower())
+        self.assertIsNone(acquisition._story_relevance_reason(hit, "action"))
+        asset = acquisition._download(
+            hit, self.root / "wikimedia.jpg",
+            lambda request, timeout=0: FakeResponse(self.image_bytes),
+        )
+        self.assertEqual(asset["source"], "Wikimedia Commons")
+        self.assertEqual(asset["wikimedia_id"], "wikimedia:9876")
+        self.assertTrue(Path(asset["path"]).is_file())
+
     def test_keyless_openverse_fallback_runs_after_pixabay_rejects_story_three(self):
         image_id = "4bc43a04-ef46-4544-a0c1-63c63f56e276"
         openverse_payload = {"results": [{
