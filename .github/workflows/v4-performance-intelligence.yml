@@ -1,6 +1,6 @@
 name: V4 Performance Intelligence Tests
 # Hardening branch checks include explicit V33/V4 isolation and publisher policy tests.
-# Diagnostic branch push validation: tests plus isolated Pixabay/Openverse visual acquisition; no publishing.
+# Pixabay-only diagnostic branch validation: tests plus isolated four-image visual acquisition; no publishing.
 
 on:
   push:
@@ -10,6 +10,7 @@ on:
       - v4-integration-candidate
       - v4-story-visual-propagation-fix
       - v4-pixabay-diagnostics
+      - v4-pixabay-only-cleanup
     paths:
       - "performance_intelligence.py"
       - "generate.py"
@@ -73,7 +74,7 @@ permissions:
 
 jobs:
   intelligence-tests:
-    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/v4-integration-hardening' || github.ref == 'refs/heads/v4-integration-candidate' || github.ref == 'refs/heads/v4-story-visual-propagation-fix' || github.ref == 'refs/heads/v4-pixabay-diagnostics'
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/v4-integration-hardening' || github.ref == 'refs/heads/v4-integration-candidate' || github.ref == 'refs/heads/v4-story-visual-propagation-fix' || github.ref == 'refs/heads/v4-pixabay-diagnostics' || github.ref == 'refs/heads/v4-pixabay-only-cleanup'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -107,9 +108,6 @@ jobs:
         if: github.event_name == 'push'
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-          PEXELS_API_KEY: ""
-          OPENVERSE_CLIENT_ID: ${{ secrets.OPENVERSE_CLIENT_ID }}
-          OPENVERSE_CLIENT_SECRET: ${{ secrets.OPENVERSE_CLIENT_SECRET }}
         run: python v4_render_smoke.py
       - name: Upload V4 visual review assets
         if: always() && github.event_name == 'push'
