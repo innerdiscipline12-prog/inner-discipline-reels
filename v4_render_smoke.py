@@ -26,7 +26,7 @@ LOGO_PATH = ROOT / "logo.png"
 
 def public_acquisition_metadata(acquisition):
     assets = [acquisition["photo"], *acquisition["stories"]]
-    fields = ("pixabay_id", "pexels_id", "openverse_id", "wikimedia_id", "page_url", "photographer", "creator_url", "alt", "tags", "license", "license_version", "license_url", "attribution", "provider_source", "width", "height", "source")
+    fields = ("pixabay_id", "page_url", "photographer", "alt", "tags", "width", "height", "source")
     return {
         "source": acquisition["source"],
         "image_count": len(assets),
@@ -91,7 +91,6 @@ def main():
             raise FileNotFoundError(f"Required brand asset missing: {asset}")
 
     api_key = os.environ.get("PIXABAY_API_KEY", "").strip() or None
-    pexels_api_key = os.environ.get("PEXELS_API_KEY", "").strip() or None
 
     if OUTPUT_DIR.exists():
         shutil.rmtree(OUTPUT_DIR)
@@ -104,7 +103,6 @@ def main():
     with tempfile.TemporaryDirectory(prefix="inner-discipline-v4-") as temp:
         acquisition = acquire_v4_photos(
             bundle, Path(temp) / "acquired", api_key=api_key,
-            pexels_api_key=pexels_api_key,
             cache_dir=ROOT / ".image_search_cache",
         )
         photo_background = Path(acquisition["photo"]["path"])
